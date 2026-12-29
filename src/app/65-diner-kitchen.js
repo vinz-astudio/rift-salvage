@@ -1,18 +1,24 @@
   // ---- Restaurant Simulation (Furniture Layout, Slower Rep, Patience, Tips, Poison, Dark Gourmands) ----
   function getLayoutBonuses() {
     const furnMap = Object.fromEntries(D.FURNITURE.map(f => [f.id, f]));
-    let tables = 0, speedBonus = 0, patienceBonus = 0, repBonus = 0;
+    let tables = 0, speedBonus = 0, patienceBonus = 0;
+    const rugs = new Set();      // a rug costs no floor, so each design counts once: two of one rug bring what one brings
     for (const node of state.layout) {
       const f = furnMap[node.id];
       if (!f) continue;
+      if (D.isRug(f)) { if (rugs.has(f.id)) continue; rugs.add(f.id); }
       if (f.cat === 'table') tables++;
       if (f.cat !== 'stove') speedBonus += f.speedBonus || 0;
       patienceBonus += f.patienceBonus || 0;
-      repBonus += f.repBonus || 0;
     }
     const door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
-    patienceBonus += door?.patienceBonus || 0; repBonus += door?.repBonus || 0;
-    return { tables, speedBonus, patienceBonus, repBonus };
+    patienceBonus += door?.patienceBonus || 0;
+    return { tables, speedBonus, patienceBonus };
+  }
+  // The decor of the rating (D.FAME): each kind of furniture standing in the diner once, however many there are, and the front.
+  function decorSum() {
+    const ids = new Set(state.layout.map(n => n.id)), door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
+    return D.FURNITURE.reduce((sum, f) => sum + (ids.has(f.id) ? f.repBonus || 0 : 0), 0) + (door?.repBonus || 0);
   }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
   // The fastest stove for a method. With `load` (stoveLoad) the one that is done first, counting the orders each kind already has:
@@ -56,17 +62,16 @@
     const gain = D.FAME.newDish[Math.max(0, Math.min(6, d.edibleStars || 0))] || 0;
     if (!gain || (f.foods[foods] || 0) >= D.FAME.sameFoods || f.n >= D.FAME.newDishPerDay) { f.foods[foods] = (f.foods[foods] || 0) + 1; return 0; }
     f.foods[foods] = (f.foods[foods] || 0) + 1; f.n++;
-    moveFame('up', gain);
-    pushEvent(_t`🌟 ${why}「${d.name}」让这家店更有名了（名声 +${gain}）`);
-    return gain;
+    const moved = moveFame('up', gain);   // nothing above D.FAME.top
+    if (moved) pushEvent(_t`🌟 ${why}「${d.name}」让这家店更有名了（名声 +${moved}）`);
+    return moved;
   }
   function fameForRecipe(ur, dish) {
     const f = state.fameNew ||= seedFameNew(state.dishes);
     f.seen.push(dishKey(dish)); f.foods[foodsKey(dish)] = (f.foods[foodsKey(dish)] || 0) + 1;
-    const gain = D.FAME.recipe[Math.max(0, Math.min(5, ur.tier || 0))];
-    moveFame('up', gain);
-    pushEvent(_t`🌟 学会收藏菜谱「${dish.name}」（名声 +${gain}）`);
-    return gain;
+    const moved = moveFame('up', D.FAME.recipe[Math.max(0, Math.min(5, ur.tier || 0))]);
+    if (moved) pushEvent(_t`🌟 学会收藏菜谱「${dish.name}」（名声 +${moved}）`);
+    return moved;
   }
   function dishMethods(dish) {
     if (dish.methods?.length) return dish.methods;
@@ -391,10 +396,10 @@
     const baseExp = D.getExpectedChefSkill(state.rep);
     // Now and then a guest is pickier.
     const expected = Math.max(1, baseExp + (!firstDay() && Math.random() < 0.35 ? 1 : 0));
-    const weak = (seat.cookSkill ?? getActiveChefSkill()) < expected, plain = mealStars(seat) < D.FAME.expect(state.rep) - D.FAME.even;
+    const weak = (seat.cookSkill ?? getActiveChefSkill()) < expected, plain = mealStars(seat) < D.FAME.expect(state.rep) - .25;
     if (weak) { seat.unhappy = true; slip(seat, 'taste'); }
-    // One rule for the face and the reputation (Vinz): cooking or stars below what the guest expects make a sick face, and such a meal never raises
-    // the reputation. Good food after a slip of the service gets a plain face.
+    // Cooking or stars below what the guest expects make a sick face; only weak cooking is a slip (the stars count in the rating by themselves).
+    // Good food after a slip of the service gets a plain face.
     seat.tasteResult = weak || plain ? 'broken' : seat.unhappy || seat.slips?.length ? 'meh' : 'love';
     if (byBoss) { chefReady = false; state.returnTrip = 1; }
   }

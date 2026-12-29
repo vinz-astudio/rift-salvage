@@ -27,7 +27,8 @@ for (const v of ['marks', 'board']) shutView(v, `扩建到 ${D.FEATURE_LEVEL.ran
 assert(visit('me').includes('id="meLook"'), 'the card, sign-in and settings are always open');
 s.floor = D.FEATURE_LEVEL.friends - 1; assert(visit('friends').includes('join-page'), 'friends open at level ' + D.FEATURE_LEVEL.friends + ' and need an account');
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
-s.rep = 150000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
+assert.equal(json(['fame1', 'fame2'].map(id => H.MARKS.find(m => m.id === id).need)), '[20000,60000]', 'the reputation medals ask for what a good rating holds');
+s.rep = 30000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
 s.floor = D.FEATURE_LEVEL.rank - 1; G.save(); assert(H.isOpen(s), 'boards open at level ' + D.FEATURE_LEVEL.rank); assert(!waits().includes('[data-claim="story"]'), 'the finished diner is not done yet');
 s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, false, 'guests see strolling, friends and duels too');
 

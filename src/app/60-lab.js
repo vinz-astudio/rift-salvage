@@ -365,7 +365,7 @@
   function plateDish() {
     const d = wip();
     if (!canServe() || !takeRaw()) return;
-    const r = D.evaluateDish(d.pot), vessel = D.ITEMS[d.vessel] ? d.vessel : 'cracked_bowl';
+    const r = D.evaluateDish(d.pot, d.steps), vessel = D.ITEMS[d.vessel] ? d.vessel : 'cracked_bowl';
     _t.own?.(plainName(d.name));
     const dish = {
       id: Date.now(), name: plainName(d.name).trim() || autoName(d), isUR: false,
@@ -382,11 +382,11 @@
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
     advanceDailyQuest('cook_dish', 1);
-    cue('cook'); lab.last = { dish, fit: r.fit }; lab.view = 'result';
+    cue('cook'); lab.last = { dish, fit: r.fit, almost: r.almost }; lab.view = 'result';
     saveState(); updateHUD(); renderLab();
   }
   // What the stars mean, in words.
-  const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它')][Math.max(0, Math.min(5, d.edibleStars || 0))] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
+  const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它'), _t('传说中的 6 星！原来真的有人做得出来')][Math.max(0, Math.min(6, d.edibleStars || 0))] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
   // The finished dish as it is served, with a key for another way to lay it out (plating.js). The chosen way is kept with the dish.
   // zoom: the picture is a key that shows it large (price page).
   const plateHtml = (dish, size, zoom = false) => {
@@ -433,13 +433,13 @@
     return by.size ? `<ul class="done-finds">${[...by].map(([id, words]) => `<li><b>${D.ITEMS[id].name}</b>${words.map(w => `<span>${w}</span>`).join('')}</li>`).join('')}</ul>` : '';
   }
   function renderLabResult(root) {
-    const { dish, fit } = lab.last, lacks = missingStations(dish.methods);
+    const { dish, fit, almost } = lab.last, lacks = missingStations(dish.methods);
     const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>`;
     const fact = (v, k, cls = '') => `<div class="${cls}"><b>${v}</b><small>${k}</small></div>`;
     root.innerHTML = `
       <div class="lab-card lab-done">
         <div class="done-name">${starCorner(dish)}<small>${_t('已收进菜单')}</small><b>${dish.name}</b></div>
-        <div class="done-plate">${plateHtml(dish, 220)}<span>${dishWord(dish)}</span></div>
+        <div class="done-plate">${plateHtml(dish, 220)}<span>${almost ? _t('这道菜，好像还差一口气。') : dishWord(dish)}</span></div>
         <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${fact(fit.good, _t('合口味'), 'good')}${fact(fit.bad, _t('不合口味'), 'bad')}${fact(fit.secret, _t('新发现'), 'secret')}</div>
         ${findsHtml(fit.finds)}
         <div class="card-head">${_t('做法')}<small>${_t`需厨艺 Lv.${dish.reqLevel}`}</small></div>

@@ -116,7 +116,7 @@
       if (G.mainMode !== 'rest') return toScene('btnModeRest', DINER);
       return leaveWindow() || ['#btnEditLayout', _t('点右下角的「布置」')];
     }
-    if (has('#draftBar:not([hidden])')) return ['#draftPut', _t('拖到合适的位置，点「完成」放下')];
+    // A piece that stays selected after a drop shows its own card: only the card of the wanted piece is aimed at.
     if (has(`#buildTray .ready[data-tray="${id}"]`)) return ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')];
     if (has(`#buildTray [data-tray="${id}"]`) && has('#buildPlace:not(:disabled)')) return ['#buildPlace', _t('点「摆放」')];
     if (!has(`[data-build="${tab}"].active`)) return [`[data-build="${tab}"]`, _t`点「${tabName}」`];
@@ -275,7 +275,7 @@
       _t('「素材库存」写着每样还有几份、多久会用完。'),
       _t('先收集最快用完的那一类，就不会断货。')] },
     { id: 'stock', ch: 1, title: _t('补满厨房的食材'), gold: 120, items: { ash_bamboo: 6, ash_salt: 6 }, done: () => n('recipe_buy'), next: toBuy, why: [
-      _t('缺料时客人点不到菜，会不高兴地离开，还扣名声。'),
+      _t('缺料时客人点不到菜，会不高兴地离开，评分就会降。'),
       _t('先看「按菜谱采购」，市场没有的再去订。自己种的不用花钱。')] },
     { id: 'upgrade', ch: 1, title: _t('升级一次餐厅设施'), gold: 150, done: () => Object.entries(D.UPGRADES).some(([key]) => S().upgrades[key] > (key === 'decor' ? 0 : 1)), next: toUpgrade, why: [
       _t('出菜更快、客人更耐心、更省食材，选一项来升。'),
@@ -286,7 +286,7 @@
     { id: 'floor', ch: 1, title: _t('第一次扩建'), gold: 500, done: () => S().floor > 0, next: toFloor, why: [
       _t('店面变大，就能放更多桌子。'),
       _t('金币不够时，多做几道菜，别让食材断货。')] },
-    { id: 'table', ch: 1, title: _t('多摆一张餐桌'), gold: 200, done: () => tables() > 2 && !G.editMode, next: () => tables() > 2 && !has('#draftBar:not([hidden])') ? leaveWindow() || ['', ''] : toPlace('table', _t('餐桌'), TABLE), why: [
+    { id: 'table', ch: 1, title: _t('多摆一张餐桌'), gold: 200, done: () => tables() > 2 && !G.editMode, next: () => tables() > 2 ? leaveWindow() || ['', ''] : toPlace('table', _t('餐桌'), TABLE), why: [
       _t('桌子越多，同时用餐的客人越多。库存里已经有一张。'),
       _t('留出走道，让人走得到。')], pack: { gold: 800, energy: 4, items: { monster_loin: 4, glow_spore_cap: 4, crystal_crab: 3, rad_chili: 3 } } },
     { id: 'gear', ch: 2, title: _t('穿上一件装备'), gold: 100, gear: ['scrap_helm'], done: () => Object.keys(S().adv.equip).length > 0, next: toGear, why: [
@@ -372,12 +372,12 @@
     { id: 'serve', aim: '#btnServeDish', in: ['dish'], pages: [['', _t('出菜以后就写进菜单，客人来了就能点。')]] },
     { id: 'quick', aim: '#grow-*', in: ['sow'], pages: [['', _t('速生作物 15 秒就熟，急用时种它。')]] },
     { id: 'sow', aim: '#grow-*', in: ['guest', 'fix'], pages: [['', _t('这里写着能收几份、要种多久、用什么养料。')], ['', _t('关掉游戏，它也会继续长。')]] },
-    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.window, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('吃得满意会加名声。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
+    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.window, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('客人满意，评分就高，名声跟着涨。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
     { id: 'box', aim: '#btnAddCol', pages: [['', _t`箱子越宽，一次带回家的越多，一样只用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
     { id: 'hire', aim: '[data-hire=*', pages: [['@.candidate', _t('厨师做菜，服务员端菜和收桌子。')], ['@.candidate', _t('签约费只付一次，日薪每小时付一次。')], ['@.candidate', _t('付不出日薪，忠诚会下降，降到零就离职。')]] },
     { id: 'tools', aim: '[data-make=*', pages: [['@.card-row', _t('每件厨具都带来新的手法，能做出新的菜。')], ['@.card-row', _t('下面是要用的材料：绿色够了，红色还缺。')]] },
     { id: 'layout', aim: '#btnEditLayout', pages: [['', _t('「布置」可以摆放、移动和收回家具。')]] },
-    { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')], ['', _t('格子太小，就用双指放大画面。')]] },
+    { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')], ['', _t('格子太小，就用双指放大画面。')], ['', _t('列表里有库存的卡片，也可以直接按住拖进去。')]] },
     { id: 'way', aim: '#btnLabMethod', in: ['soup'], pages: [['', _t('手法决定口感，也决定熟得多快。')], ['', _t('直火很快，容易焦。水煮比较慢，好控制。')]] },
     { id: 'pantry', aim: '[data-stock]', pages: [['.stock-sum', _t('这里先说哪一类最缺，点分类就只看那一类。')], ['', _t('右边是现有几份，下面写着多久会用完。')], ['', _t('点开就看得到它去哪里找。')]] },
     { id: 'buy', aim: '#btnBuyOnce:not(:disabled)', pages: [['', _t('照菜单的需要，一次买齐。请了厨师，也会定时自动进货。')]] },
@@ -609,7 +609,7 @@
     return el && box ? el.closest(box) || el : el;
   }
   // Round the thing to press, and dark over the rest. No dark where the player has to watch the scene: a pan on the fire, a rift, a piece of furniture on its way.
-  const WATCH = ['#draftPut', '#buildTray .ready', '#buildPlace', '#btnExploreHole', '#stageBox .cand', '#fight'], watching = sel => WATCH.includes(sel) || sel.startsWith('.rift-hole') || !!has('#btnLabRun.running');
+  const WATCH = ['#buildTray .ready', '#buildPlace', '#btnExploreHole', '#stageBox .cand', '#fight'], watching = sel => WATCH.includes(sel) || sel.startsWith('.rift-hole') || !!has('#btnLabRun.running');
   // A press beside the light takes the dark away: in the opening until the next thing to press, later until the next step. The ring stays.
   let lifted = null, tries = 0, edge = null, light = null;
   const liftKey = () => !active() || here() ? 'step' : aim;

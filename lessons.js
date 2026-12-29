@@ -24,11 +24,12 @@
   const permit = page('trip', 'btnProbTable', 'explore', '', _t('探索执照'), '', '#btnUpExplore:not(:disabled)', _t('经验和金币都够了就点「升级」'));
   const toDiner = () => G.editMode ? leaveWindow() : G.mainMode !== 'rest' ? toScene('btnModeRest', DINER) : leaveWindow();
   const diner = text => () => toDiner() || ['', text];
-  // A piece in hand is put down, and one that was picked but not owned is made or bought, before the next card is asked for.
+  // A piece stays selected after a drop and shows its own card; only a ready card of stock is dragged, and the list card is pressed otherwise.
+  // One that was picked but not owned is made or bought, before the next card is asked for.
   const build = (tab, name, sel, text) => () => {
     if (!G.editMode) return toDiner() || ['#btnEditLayout', _t('点右下角的「布置」')];
     return tab && !has(`[data-build="${tab}"].active`) ? [`[data-build="${tab}"]`, _t`点「${name}」`] : !tab ? at(sel, text)
-      : has('#draftBar:not([hidden])') ? ['#draftPut', _t('拖到合适的位置，点「完成」放下')] : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildPlace:not(:disabled)') ? ['#buildPlace', _t('点「摆放」')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
+      : has('#buildTray .ready') ? ['#buildTray .ready', _t('按住这张卡片，拖进餐厅')] : has('#buildPlace:not(:disabled)') ? ['#buildPlace', _t('点「摆放」')] : has('#buildGet:not(:disabled)') ? ['#buildGet', _t('点这里做一件或买一件')] : at(sel, text);
   };
   const farm = (key, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'farm' ? toScene('btnFarm', FARM) : at($('farmSheet').hidden ? key : '', text);
   const order = () => {
@@ -69,6 +70,8 @@
   };
   const foods = d => Object.keys(d.materials || {}).filter(id => D.ITEMS[id] && !D.isSpice(id)).length;
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
+  // A piece that stands on a rug now (rugs are the floor's bottom layer, D.isRug).
+  const onRug = () => S().layout.some(n => !D.isRug(n) && S().layout.some(r => D.isRug(r) && D.floorCells(n).some(([x, y]) => D.covers(r, x, y)))) ? 1 : 0;
   const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;
   const pots = () => S().unlockedUtensils.filter(id => D.UTENSILS.some(u => u.id === id && !u.starter)).length;
   const GRADES = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
@@ -88,10 +91,10 @@
     ], [
       ['named', _t('挂着招牌招待 30 位客人'), _t('先给餐馆起个名字，之后来的客人才算。'), () => n('serve_named'), 30, () => toDiner() || (S().dinerName ? ['', _t('餐厅会自己营业，去忙别的也行')] : ['#dinerSign', _t('点招牌，写上名字')])],
       ['story', _t('听人把话说完'), _t('气泡右下角有「下一步」，就是还没说完。点气泡接着听。'), () => n('talk_next'), 2, diner(_t('点一个人，再点气泡里的「下一步」'))],
-      ['perfect', _t('让 1 位客人样样满意'), _t('等得短、菜好吃，又是客人想吃的，名声一次加 3。'), () => n('perfect'), 1, diner(_t('菜的星级越高、等得越短，越容易做到'))]
+      ['perfect', _t('让 1 位客人样样满意'), _t('等得短、菜好吃，又是客人想吃的，这位客人就完全满意，评分更高。'), () => n('perfect'), 1, diner(_t('菜的星级越高、等得越短，越容易做到'))]
     ], [
       ['serve2', _t('招待 60 位客人'), _t('多摆桌子、多请人，客人就不用等。'), () => n('serve_customer'), 60, diner(_t('餐厅会自己营业，去忙别的也行'))],
-      ['fame', _t('名声达到 100'), _t('名声越高，客人越多。每件不满意的事扣 1。'), () => S().rep, 100, diner(_t('让菜的星级更高，名声涨得更快'))],
+      ['fame', _t('名声达到 100'), _t('名声越高，客人越多。名声像餐厅评分，看最近 300 位客人。'), () => S().rep, 100, diner(_t('让菜的星级更高，名声涨得更快'))],
       ['known', _t('让招牌出名：名声达到 300'), _t('餐馆要有名字才算。'), () => S().dinerName ? S().rep : 0, 300, () => toDiner() || (S().dinerName ? ['', _t('让菜的星级更高，名声涨得更快')] : ['#dinerSign', _t('点招牌，写上名字')])]
     ]] },
     { id: 'manage', title: _t('运作经营'), art: 'hire', pack: { rust_plate: 4, scrap_wire: 4 }, levels: [[
@@ -109,7 +112,7 @@
       ['pause', _t('暂停或恢复一道菜'), _t('缺食材或赚得少的菜，可以先停卖。'), () => n('menu_toggle'), 1, prices('[data-toggle-dish]', _t('点菜旁边的「贩卖中」'))]
     ], [
       ['three', _t('同时卖 3 道菜'), _t('菜单越丰富，客人越容易点到想吃的。'), onSale, 3, cook(_t('多做几道菜，出菜后会自动加进菜单'))],
-      ['close', _t('试一次「缺料自动停业」'), _t('打开后，没有菜可做时就不接客，不会扣名声。'), () => n('autoclose'), 1, prices('#btnAutoClose', _t('点「缺料自动停业」旁边的键'))],
+      ['close', _t('试一次「缺料自动停业」'), _t('打开后，没有菜可做时就不接客，没人空着肚子走，评分不受影响。'), () => n('autoclose'), 1, prices('#btnAutoClose', _t('点「缺料自动停业」旁边的键'))],
       ['rename', _t('给自己研发的菜改名'), _t('出菜以后也能改。收藏菜谱和在别家学来的菜不能改。'), () => n('rename_dish'), 1, prices('[data-rename-dish]', _t('选一道自己研发的菜，点菜名旁边的「改名」'))]
     ], [
       ['six', _t('同时卖 6 道菜'), _t('有厨师时，卖着的菜会自动买材料。'), onSale, 6, cook(_t('多做几道菜，出菜后会自动加进菜单'))],
@@ -140,12 +143,14 @@
     ]] },
     { id: 'decorate', title: _t('布置餐厅'), art: 'table', pack: { char_wood: 6, rust_plate: 4 }, levels: [[
       ['move', _t('移动一件家具'), _t('长按店里的家具就能拖动。'), () => n('move'), 1, build('', '', '', _t('长按一件家具，拖到别的格子'))],
-      ['turn', _t('把一件家具转向'), _t('点一下家具，再点「转向」。'), () => n('turn'), 1, build('', '', '#draftBar:not([hidden]) #draftTurn', _t('点一件家具，再点「转向」'))],
+      ['turn', _t('把一件家具转向'), _t('点一下家具，再点「转向」。'), () => n('turn'), 1, build('', '', '#buildKeys:not([hidden]) #draftTurn:not([hidden])', _t('点一件家具，再点「转向」'))],
       ['zoom', _t('放大或缩小一次画面'), _t('布置时，双指张开或捏合。用电脑时滚动鼠标滚轮。'), () => n('zoom'), 1, build('', '', '', _t('在餐厅画面上张开双指，或滚动滚轮'))]
     ], [
       ['closeup', _t('放大后摆好一件家具'), _t('放大了，格子更好对准。拖到画面边上，画面会跟着走。'), () => n('zoom_move'), 1, build('', '', '', _t('先放大画面，再长按一件家具，拖到别的格子'))],
-      ['place', _t('添 1 件新家具'), _t('选一件家具，在它的卡片上点「制作」，再点「摆放」。然后按住卡片，拖进餐厅。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
-      ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))]
+      ['place', _t('添 1 件新家具'), _t('选一件家具，点「制作」，再点「摆放」，把卡片拖进餐厅。有库存的，直接按住列表里的卡片拖进去。'), () => n('place_furniture'), 1, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('点一件材料够的家具'))],
+      ['style', _t('换一次墙面、地面或门面'), _t('「墙与地」和「门面」里有免费的颜色可以换。'), () => n('restyle'), 1, build('front', _t('门面'), '[data-fcolor]:not(.on)', _t('点一个颜色，换掉大门的漆'))],
+      ['rug', _t('在地毯上摆 1 件家具'), _t('「地毯」里的地毯铺在地上，桌子、炉灶和摆设都能压在上面。'), onRug, 1, () => (S().layout.some(D.isRug)
+        ? build('', '', '', _t('长按一件家具，拖到地毯上')) : build('rug', _t('地毯'), '#buildBody [data-card]:not(:disabled)', _t('选一张材料够的地毯，铺进餐厅')))()]
     ], [
       ['tables', _t('店里摆 5 张餐桌'), _t('桌子越多，同时用餐的客人越多。要留走道。'), tables, 5, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('摆桌子，放不下时先扩建店面'))],
       ['hang', _t('摆 1 件挂饰或店外摆设'), _t('挂饰在「窗与挂饰」，店外摆设在「摆设」。店外摆设能招来更多客人。'), () => n('hang') + n('outdoor'), 1, () => build(has('[data-build="wall"].active') ? 'wall' : 'decor', _t('摆设'), has('[data-build="wall"].active') ? '#buildBody [data-card]:not(:disabled)' : D.OUTDOOR_ITEMS.map(x => `#buildBody [data-card="${x.id}"]:not(:disabled)`).join(), _t('选一件挂饰，或标着「招客」的店外摆设'))()]

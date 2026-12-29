@@ -55,7 +55,7 @@
     finds: {},   // likes the player found by cooking, only for foods that have some: { food: { f: flavours, t: textures, n: ones the codex entry has not shown yet } }
     furnitureInv: { f_scrap_table: 1 },
     layout: [
-      { uid: 100, id: 'f_counter', x: 3, y: 0, rot: 0 },
+      { uid: 100, id: 'f_counter', x: 2, y: 0, rot: 3 },
       { uid: 101, id: 'f_scrap_table', x: 0, y: 2 },
       { uid: 102, id: 'f_scrap_table', x: 2, y: 2 },
       { uid: 103, id: 'f_barrel_stove', x: 1, y: 0, rot: 1 }
@@ -78,7 +78,9 @@
     books: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [], fame: { since: 0, day: '', today: [0, 0, 0, 0, 0], min: [] } },   // the diner's gold and reputation, see book()
     specials: { day: '', energy: 0, swap: 0, due: {}, met: [], ate: [], lure: 0 },   // special guests (D.SPECIAL_GUESTS): today's gifts given, the seconds each kind still waits for its first visit, the kinds met, dishes the elder ate, the end of the inspector's lure
     regulars: {},           // by picture: on how many of the diner's days they ate here, and how the last visit went
-    fameLoss: null,         // seconds into the running minute, and what unhappy guests may still cost in it
+    ratings: '',            // the last D.FAME.guests guests, one mark each (D.FAME.mark): the rating the reputation moves towards
+    rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
+    fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
@@ -107,6 +109,7 @@
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
+    news: '14.15',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
@@ -145,7 +148,9 @@
   }
   const areaLabel = f => f.id.startsWith('o_') ? _t('仅室外') : f.outdoor ? _t('室内外皆可') : _t('仅室内');
   const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
-  const furnitureIcon = f => f?.pair != null
+  // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
+  const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
+  const furnitureIcon = f => f?.rug != null ? rugIcon(f.rug) : f?.pair != null
     ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
     : f && f.id in outdoorIcons
       ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
@@ -190,7 +195,7 @@
     if (!ct) return;
     const { cols, rows } = D.FLOORS[save.floor] || D.FLOORS[0];
     const inside = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows;
-    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && n.x === x && n.y === y);
+    const free = (x, y) => inside(x, y) && !save.layout.some(n => n !== ct && !D.isRug(n) && D.covers(n, x, y));
     const ok = (x, y, rot) => { const t = D.cashierTile({ x, y, rot }); return free(t.x, t.y); };
     const turn = (x, y) => [0, 1, 2, 3].map(k => ((ct.rot || 0) + k) % 4).find(r => ok(x, y, r));
     let rot = turn(ct.x, ct.y);
@@ -256,6 +261,15 @@
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
+  function tellNews(save) {
+    if (save.news === '14.15') return;
+    save.news = '14.15';
+    const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
+    social.mail = Array.isArray(social.mail) ? social.mail : [];
+    if (!social.mail.some(m => m.id === 'news-14.15') && !(social.gone || []).includes('news-14.15'))
+      social.mail.unshift({ id: 'news-14.15', tab: 'game', kind: 'notice', title: _t('🎉 v14.15 更新啦'), text: _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。'), at: Date.now(), read: false });
+  }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
   // (f9 is f8 now, f23 is f17). Such a save gets fill: story.js puts the scenes of the levels it has reached in the list, once, so they do not all play.
   // plan: it read the opening of then, which had no plan in it, and is shown the short card of the plan once. old: a save from before the story (loadState).
@@ -299,7 +313,10 @@
       if (!D.growPlan(p?.id) || !Number.isFinite(p.end) || p.end < 0) return { id: 'blue_corn', end: 0 };
       const out = { id: p.id, end: p.end };
       if (p.n > 0 && p.ms > 0) Object.assign(out, { n: uncut(p.id, Math.min(mostGrown(p.id), Math.trunc(p.n)), p.ms, 99, D.growPlan, F.bulk.sizes), ms: Math.trunc(p.ms) });
+      if (F.bulk.sizes.includes(p.x) && p.x > 1) out.x = p.x;
       if (p.auto && D.ITEMS[p.id].tier <= F.helper.upTo[save.farmLv - 1]) Object.assign(out, { auto: true, own: [p.own, p.id].find(id => D.growPlan(id) && !D.growPlan(id).quick) || F.free });
+      if (out.auto && F.bulk.sizes.includes(p.ownN) && p.ownN > 1) out.ownN = p.ownN;
+      if (out.auto && ['order', 'less', 'corn'].includes(p.why)) out.why = p.why;
       return out;
     });
     // Every plot of a hall is there from the day it opens.
@@ -400,6 +417,7 @@
     save.boost = Math.max(0, Math.trunc(Number(save.boost)) || 0);
     delete save.activeBox;
     repayBelt(save);
+    tellNews(save);
     save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
@@ -475,7 +493,7 @@
       const { cols, rows } = D.FLOORS[save.floor];
       let spot = null;
       for (let y = 0; y < rows && !spot; y++) for (let x = cols - 1; x >= 0 && !spot; x--) {
-        if (!save.layout.some(n => n.x === x && n.y === y)) spot = { x, y };
+        if (!save.layout.some(n => !D.isRug(n) && D.covers(n, x, y))) spot = { x, y };
       }
       spot ||= { x: cols - 1, y: 0 };
       save.layout.unshift({ uid: save.nextUid++, id: 'f_counter', x: spot.x, y: spot.y, rot: 0 });
@@ -493,6 +511,14 @@
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.
     const fn = save.fameNew;
     if (!fn || !Array.isArray(fn.seen) || !fn.foods || typeof fn.foods !== 'object') save.fameNew = seedFameNew(save.dishes);
+    // The rating (D.FAME). A save from before it has no ratings: it collects its first guests before its reputation moves, so nothing falls on the first day.
+    // Marks that are not marks are dropped. The reputation itself is never cut, not even above D.FAME.top.
+    if (typeof save.ratings !== 'string') { save.ratings = ''; save.rateHold = D.FAME.guests; }
+    save.ratings = [...save.ratings].filter(ch => D.FAME.marks.includes(ch)).join('').slice(-D.FAME.guests);
+    save.rateHold = whole(save.rateHold, D.FAME.guests);
+    const fd = obj(save.fameDay) ? save.fameDay : {};
+    save.fameDay = { day: typeof fd.day === 'string' ? fd.day : '', base: Math.max(0, Number(fd.base) || 0), lost: Math.max(0, Number(fd.lost) || 0) };
+    delete save.fameLoss;
     return save;
   }
 
