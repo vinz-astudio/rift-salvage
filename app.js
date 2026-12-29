@@ -402,7 +402,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!D.growPlan(p?.id) || !Number.isFinite(p.end) || p.end < 0) return { id: 'blue_corn', end: 0 };
       const out = { id: p.id, end: p.end };
       if (p.n > 0 && p.ms > 0) Object.assign(out, { n: uncut(p.id, Math.min(mostGrown(p.id), Math.trunc(p.n)), p.ms, 99, D.growPlan, F.bulk.sizes), ms: Math.trunc(p.ms) });
+      if (F.bulk.sizes.includes(p.x) && p.x > 1) out.x = p.x;
       if (p.auto && D.ITEMS[p.id].tier <= F.helper.upTo[save.farmLv - 1]) Object.assign(out, { auto: true, own: [p.own, p.id].find(id => D.growPlan(id) && !D.growPlan(id).quick) || F.free });
+      if (out.auto && F.bulk.sizes.includes(p.ownN) && p.ownN > 1) out.ownN = p.ownN;
+      if (out.auto && ['order', 'less', 'corn'].includes(p.why)) out.why = p.why;
       return out;
     });
     // Every plot of a hall is there from the day it opens.
@@ -8703,21 +8706,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const from = F.helper.upTo.findIndex(t => t >= D.ITEMS[id].tier) + 1;
     return D.growPlan(id)?.quick || !from ? 0 : Math.max(F.helper.lv, from);
   }
+  // What a plot of a helper remembers: the player's last food there, and how many batches of it.
+  const helped = (own, n) => ({ auto: true, own, ...(n > 1 ? { ownN: n } : {}) });
   function plantBatch(i, id, times, at, robot = false) {
     const p = state.farm[i], plan = growPlan(id), needs = growNeeds(id, times, robot);
     if (needs.block) return needs.block;
     payNeeds(id, needs);
     if (!robot) { noteGuide('plant'); noteBest('plant_tier', D.ITEMS[id].tier); }
     const ms = growMs(plan) * times;
-    state.farm[i] = { id, end: at + ms, n: plan.count * times, ms };
-    if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], { auto: true, own: robot ? p.own : id });
+    state.farm[i] = { id, end: at + ms, n: plan.count * times, ms, ...(times > 1 ? { x: times } : {}) };
+    if (p?.auto && robotGrows(id)) Object.assign(state.farm[i], robot ? helped(p.own, p.ownN) : helped(id, times), robot && robot !== 'own' ? { why: robot } : {});
     return '';
   }
   function harvestPlot(i, robot = false) {
     const p = state.farm[i], n = batchCount(p);
     deliver(p.id, n);
     if (!robot) { noteGuide('harvest'); rollRare('harvest'); }
-    state.farm[i] = { id: p.id, end: 0, ...(p.auto ? { auto: true, own: p.own } : {}) };
+    state.farm[i] = { id: p.id, end: 0, ...(p.auto ? helped(p.own, p.ownN) : {}) };
     return n;
   }
   function harvestMaker(i) {
@@ -8936,11 +8941,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // ---- Robots work by the real clock, also while the game is closed (the same hours as the diner, see D.AWAY).
   const autoPlots = () => farmPlots().filter(p => p.auto).length;
+  // What a helper plants next, as [food, batches, why]: what the diner's order lacks, then what the player last chose there, with as many
+  // batches (fewer when short of samples or feed), then corn. It rests when the warehouse has enough.
   function robotChoice(p) {
-    const easy = id => D.growPlan(id) && robotGrows(id) && known(id);
-    const wants = Object.keys(state.farmOrder?.need || {}).filter(id => easy(id) && hourPieces(id) && orderLeft(id) > onTheWay(id)).sort((a, b) => orderLeft(b) - orderLeft(a));
-    return [...wants, ...[p.own, F.free].filter(id => id && (state.vault[id] || 0) + onTheWay(id) < robotEnough())].find(id => !growNeeds(id, 1, true).block);
+    const easy = id => D.growPlan(id) && robotGrows(id) && known(id), room = id => (state.vault[id] || 0) + onTheWay(id) < robotEnough();
+    const can = (id, n) => !growNeeds(id, n, true).block;
+    const want = Object.keys(state.farmOrder?.need || {}).filter(id => easy(id) && hourPieces(id) && orderLeft(id) > onTheWay(id)).sort((a, b) => orderLeft(b) - orderLeft(a)).find(id => can(id, 1));
+    if (want) return [want, 1, 'order'];
+    if (p.own && room(p.own)) {
+      const times = bulkSizes(p.own).filter(n => n <= (p.ownN || 1)).reverse().find(n => can(p.own, n));
+      if (times) return [p.own, times, times < (p.ownN || 1) ? 'less' : 'own'];
+    }
+    if (room(F.free) && can(F.free, 1)) return [F.free, 1, p.own === F.free ? 'own' : 'corn'];
   }
+  // What a plot of a helper says about itself.
+  const BOT_WHY = { order: _t('补订单'), own: _t('照设定'), less: _t('减批'), corn: _t('改种玉米') };
+  const botWhy = p => !p?.auto ? '' : p.end ? BOT_WHY[p.why || 'own'] : (state.vault[p.own] || 0) + onTheWay(p.own) >= robotEnough() ? _t('够了休息') : _t('缺料休息');
   function stepRobots(at) {
     let worked = false;
     farmPlots().forEach((p, i) => {
@@ -8948,8 +8964,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (p.end > at) break;
         const from = p.end ? Math.max(p.end, at - 60000) : at;
         if (p.end) { harvestPlot(i, true); worked = true; }
-        const id = robotChoice(p);
-        if (!id || plantBatch(i, id, 1, from, true)) break;
+        const next = robotChoice(p);
+        if (!next || plantBatch(i, next[0], next[1], from, next[2])) break;
         worked = true;
         p = state.farm[i];
       }
@@ -8965,7 +8981,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const p = farmPlots()[i];
     if (!p || !robotGrows(p.id)) return;
     if (on && autoPlots() >= (state.farmHelpers || 0) * F.helper.plots) { toast(_t('帮手都有活了，先收回一块地或再请一位')); return; }
-    if (on) Object.assign(p, { auto: true, own: p.id }); else { delete p.auto; delete p.own; }
+    delete p.ownN; delete p.why;
+    if (on) Object.assign(p, helped(p.id, p.x)); else { delete p.auto; delete p.own; }
     farmChanged();
   }
 
@@ -9046,7 +9063,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (let i = 0; i < plots.length; i++) {
       const p = plots[i], el = $('batch' + i);
       if (!el) continue;
-      if (growthCell(p) !== Number(el.dataset.cell) || (p.end > 0 && p.end <= Date.now()) !== (el.dataset.ripe === '1') || el.dataset.item !== p.id) return redraw();
+      if (growthCell(p) !== Number(el.dataset.cell) || botWhy(p) !== (el.dataset.why || '') || (p.end > 0 && p.end <= Date.now()) !== (el.dataset.ripe === '1') || el.dataset.item !== p.id) return redraw();
       if (p.end) el.innerHTML = (p.auto ? BOT : '') + itemIco(D.ITEMS[p.id]) + ' ' + farmTime(p);
     }
     farmMakers().forEach((m, i) => {
@@ -9187,7 +9204,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const have = state.farmHelpers || 0, next = F.helper.hire[have], lv = state.farmLv || 1, locked = lv < F.helper.lv;
     return farmHead(_t`帮手 ${have}/${F.helper.hire.length}`, _t('点一块正在生长的地，交给帮手照看。')) +
       '<div class="bot-steps" role="list" aria-label="' + _t('帮手能种的最高稀有度') + '">' + F.helper.upTo.map((t, i) => i + 1 < F.helper.lv ? '' : `<div role="listitem" class="${i + 1 === lv ? 'now' : i + 1 < lv ? 'past' : ''}"><small>${_t`工厂 Lv.${i + 1}`}</small>${D.rarity(t)}</div>`).join('') + '</div>' +
-      gains([[_t('正在照看'), _t`${autoPlots()}/${have * F.helper.plots} 块地`], [_t('先种什么'), _t('餐厅订单，再种你交代的')], [_t('种到多少'), _t`仓库有 ${robotEnough()} 份就休息`], [_t('III 级以上'), _t('要留 1 份样本')], [_t('离线时'), _t`再干 ${D.AWAY.maxHours} 小时`]].map(([a, b]) => [D.rarityText(a), b])) +
+      gains([[_t('正在照看'), _t`${autoPlots()}/${have * F.helper.plots} 块地`], [_t('先种什么'), _t('餐厅订单，再种你交代的')], [_t('种几批'), _t('订单 1 批，其余照你上次')], [_t('种到多少'), _t`仓库有 ${robotEnough()} 份就休息`], [_t('种不了时'), _t('减批数，再改种玉米')], [_t('III 级以上'), _t('要留 1 份样本')], [_t('离线时'), _t`再干 ${D.AWAY.maxHours} 小时`]].map(([a, b]) => [D.rarityText(a), b])) +
       (next ? partChips(next) + goKey('hireHelper', locked ? _t`工厂 Lv.${F.helper.lv} 解锁` : _t('请一位帮手'), !locked && canPay(next)) : '');
   }
   const NEW = ' <i class="new-tag">' + _t('新') + '</i>';
@@ -9251,14 +9268,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       plots.some(q => !q.end) ? _t('点空闲地块播种或投喂') : plots.length < F.plots ? _t('采集废电线，修复下一块地') : _t('都在生长，离线也会继续');
     const beds = farmSpots().map((spot, j) => {
       const q = plots[j], ready = q?.end && q.end <= now, cell = growthCell(q), def = q && D.ITEMS[q.id];
-      const label = q ? BEDS[D.growPlan(q.id).bed].label + (q.end ? ' ' + def.name : '') : _t('废墟');
+      const label = q ? BEDS[D.growPlan(q.id).bed].label + (q.end ? ' ' + def.name : '') : _t('废墟'), why = botWhy(q);
       const status = q ? (q.auto ? BOT : '') + (q.end ? itemIco(def) + ' ' : '') + farmTime(q) : j === plots.length ? _t('修复') + ' ' + itemIco(D.ITEMS.scrap_wire) + farmCost(j) : '';
       const icon = cell > 8 ? `<span class="plot-art tank" style="background-position:${(cell - 9) * 50}% 0"></span>` :
         `<span class="plot-art" style="background-position:${cell % 3 * 50}% ${Math.floor(cell / 3) * 50}%"></span>`;
       const drawn = q && (q.id === 'blue_corn' || q.id === 'neon_eel' || cell > 2 && cell < 6), bears = q?.end && !drawn && (ready || cell > 8);
-      return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}" style="${at(spot)}"><button id="plot${j}" aria-label="${label} ${status.replace(/<[^>]*>/g, '')}" class="plot ${q ? '' : 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
+      return `<div class="farm-spot ${j > plots.length ? 'buried' : ''}" style="${at(spot)}"><button id="plot${j}" aria-label="${label} ${status.replace(/<[^>]*>/g, '')}${why && ' · ' + why}" class="plot ${q ? '' : 'rubble'} ${ready ? 'ripe' : q && !q.end ? 'fallow' : ''}">
         ${icon}${bears ? `<span class="bears" aria-hidden="true">${`<i>${itemIco(def)}</i>`.repeat(ready ? 3 : 1)}</span>` : ''}${q?.end && (cell > 8 || q.id === 'neon_eel') ? '<i class="bubbles"></i>' : ''}
-        <small id="batch${j}" data-cell="${cell}" data-item="${q?.id || ''}" data-ripe="${ready ? 1 : 0}">${status}</small></button></div>`;
+        <small id="batch${j}" data-cell="${cell}" data-item="${q?.id || ''}" data-ripe="${ready ? 1 : 0}" data-why="${why}">${status}</small>${why && `<span class="bot-why" aria-hidden="true">${why}</span>`}</button></div>`;
     }), shop = hallTop('make').flatMap(y => MAKER_SPOTS(makers.length).map(([l, t], j) => {
       const m = makers[j], ready = m.end && m.end <= now, status = m.end ? itemIco(D.ITEMS[m.id]) + ' ' + farmTime(m) : '+ ' + _t('待加工');
       return `<div class="farm-spot maker" style="${at([l, y + t])}"><button id="make${j}" aria-label="${_t('加工机')} ${status.replace(/<[^>]*>/g, '')}" class="plot ${ready ? 'ripe' : m.end ? 'busy' : 'fallow'}">
