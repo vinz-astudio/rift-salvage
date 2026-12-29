@@ -972,7 +972,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           // The two supporting lines have slopes +/- 1/2. Their offsets
           // give the front corner. A rectangular base has depth width/2.
           let a=0,b=0;
-          for (let x=lo;x<=hi;x++) if (bottom[x]>=0) {
+          // The floating card of the hologram is not a foot: only the stand is measured.
+          const [from,to] = id==='f_holo_menu' ? [left,right] : [lo,hi];
+          for (let x=from;x<=to;x++) if (bottom[x]>=0) {
             a=Math.max(a,bottom[x]+1+(x+1-cx)/2);
             b=Math.max(b,bottom[x]+1+(cx-x)/2);
           }
@@ -991,11 +993,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (img.complete && img.naturalWidth) bases.set(key,base);
       return base;
     }
-    function grounded(id,rot,img,cols,idx,x,y,alpha,mirror) {
+    // How large a picture may be drawn so that its feet stay on its cells.
+    function artScale(id,rot,[img,cols,idx,mirror]) {
       const [w,h]=footprint({id,rot}), b=artBase(id,img,cols,idx);
       const rx=mirror?b.ry:b.rx, ry=mirror?b.rx:b.ry;
-      const maxSize = w*h===4 ? 260 : w*h===2 ? 188 : id.startsWith('o_') ? 104 : ITEM;
-      const k=Math.min(maxSize/ITEM_PX,(B*w-1.5)/rx,(B*h-1.5)/ry,(A*(w+h)/2-2)/b.reach);
+      const maxSize = w*h===4 ? 260 : w*h===2 ? 188 : id.startsWith('o_') ? 104 : id==='f_holo_menu' ? 108 : ITEM;
+      // A hologram is light: it may hang over the neighbouring cells.
+      const reach = id==='f_holo_menu' ? Infinity : (A*(w+h)/2-2)/b.reach;
+      return Math.min(maxSize/ITEM_PX,(B*w-1.5)/rx,(B*h-1.5)/ry,reach);
+    }
+    // One size for all four directions, so a piece never grows or shrinks when it is turned.
+    function grounded(id,rot,x,y,alpha) {
+      const [img,cols,idx,mirror]=picture(id,rot), b=artBase(id,img,cols,idx);
+      const rx=mirror?b.ry:b.rx, ry=mirror?b.rx:b.ry;
+      const k=Math.min(...[0,1,2,3].map(r=>artScale(id,r,picture(id,r))));
       c.save();
       c.globalAlpha=alpha;
       if (id!=='f_carpet_rug') {
@@ -1020,17 +1031,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const pic = plate && global.Plating?.mini(plate.dish, plate.methods, PLATE, empty);
       if (pic) c.drawImage(pic, x - PLATE / 2, y - PLATE * .93, PLATE, PLATE); else item(BOWL, x, y);
     }
-    function drawFurn4(id,x,y,rot=0,alpha=1) {
+    function picture(id,rot) {
       const r=((rot||0)%4+4)%4, back=r>=2;
       const native = back ? (id==='f_counter'?3:BACK_NATIVE[id]??2) : FRONT_NATIVE[id]??0;
-      if (id==='f_trophy_shelf' && r===1) return grounded(id,r,images.trophiesLeft,1,0,x,y,alpha,false);
-      if (id==='o_arrow' && r===1) return grounded(id,r,images.asymBack,4,8,x,y,alpha,false);
-      if (ASYM_LEFT[id]!=null && r===1) return grounded(id,r,images.asymLeft,4,ASYM_LEFT[id],x,y,alpha,false);
-      if (back && ASYM_BACK[id]!=null && r!==native) return grounded(id,r,images.asymBack,4,ASYM_BACK[id],x,y,alpha,false);
-      if (PAIRS[id]!=null) return grounded(id,r,images.details,4,PAIRS[id]+Number(back && !TABLES.has(id)),x,y,alpha,r!==native);
-      if (OUTDOOR_ART[id]) return grounded(id,r,images.outdoor,4,OUTDOOR_ART[id][Number(back)],x,y,alpha,r!==native);
-      if (back && FURN_BACK[id]!=null) return grounded(id,r,images.furnBack,4,FURN_BACK[id],x,y,alpha,r!==native);
-      grounded(id,r,images.furn,5,FURN[id],x,y,alpha,r%2!==native%2);
+      if (id==='f_trophy_shelf' && r===1) return [images.trophiesLeft,1,0,false];
+      if (id==='o_arrow' && r===1) return [images.asymBack,4,8,false];
+      if (ASYM_LEFT[id]!=null && r===1) return [images.asymLeft,4,ASYM_LEFT[id],false];
+      if (back && ASYM_BACK[id]!=null && r!==native) return [images.asymBack,4,ASYM_BACK[id],false];
+      if (PAIRS[id]!=null) return [images.details,4,PAIRS[id]+Number(back && !TABLES.has(id)),r!==native];
+      if (OUTDOOR_ART[id]) return [images.outdoor,4,OUTDOOR_ART[id][Number(back)],r!==native];
+      if (back && FURN_BACK[id]!=null) return [images.furnBack,4,FURN_BACK[id],r!==native];
+      return [images.furn,5,FURN[id],r%2!==native%2];
+    }
+    function drawFurn4(id,x,y,rot=0,alpha=1) {
+      grounded(id,((rot||0)%4+4)%4,x,y,alpha);
     }
     function puff(x, y, age, k) {
       c.globalAlpha = Math.sin(age * Math.PI) * .55; c.fillStyle = '#fff8ea';
