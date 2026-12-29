@@ -5879,12 +5879,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const reserved = () => state.guests.filter(g => g.held).length;
     while (state.queue[0]?.held && vacantTables().length > reserved()) admitGuest(state.queue.shift());
     const free = () => vacantTables().length - state.guests.filter(g => g.phase !== 'escort').length;
-    while (state.queue.length && free() > 0) admitGuest(state.queue.shift());
+    // The head of the queue comes in with a table kept for them: nobody from the street can take it on the way.
+    while (state.queue.length && free() > 0) admitGuest({ ...state.queue.shift(), held: true });
     if (room <= 0 || Math.random() >= guestsPerHour() / 3600) return;
     const g = newGuest(), kind = !g.isDark && specialKind();
     if (kind?.id === 'convoy') { convoyComes(kind, free()); return; }
     // Passers-by see a full queue and walk on.
-    const sits = free() > 0 || vacantTables().length && Math.random() < D.FOOTFALL.rival;
+    // With people queuing, a passer-by never goes for a table: they join the end of the line or walk on.
+    const sits = !state.queue.length && (free() > 0 || vacantTables().length > reserved() && Math.random() < D.FOOTFALL.rival);
     if (!sits && state.queue.length >= D.FOOTFALL.queueMax(state.rep, tableCount())) return;
     if (kind) { makeSpecial(kind, g, { spriteId: kind.look, custName: kind.name }); pushEvent(_t`🌟 ${kind.name} 来了`); }
     if (sits) admitGuest(g); else state.queue.push(g);

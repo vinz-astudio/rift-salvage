@@ -226,9 +226,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const F = D.FOOTFALL;
       while (s.queue[0]?.held && vacant().length > s.guests.filter(g => g.held).length) admit(s.queue.shift());
       const free = () => vacant().length - s.guests.filter(g => g.phase !== 'escort').length;
-      while (s.queue.length && free() > 0) admit(s.queue.shift());
+      while (s.queue.length && free() > 0) admit({ ...s.queue.shift(), held: true });   // no passer-by can take the head's table
       if (Math.random() >= F.perHour(rep) * (1 + atDoor.lure) / 3600) return;
-      if (free() > 0 || vacant().length && Math.random() < F.rival) admit(newGuest()); else if (s.queue.length < F.queueMax(rep, tables.length)) s.queue.push(newGuest());
+      if (!s.queue.length && (free() > 0 || vacant().length > s.guests.filter(g => g.held).length && Math.random() < F.rival)) admit(newGuest()); else if (s.queue.length < F.queueMax(rep, tables.length)) s.queue.push(newGuest());
     }
 
     // The diner has been open for a while when we walk in.

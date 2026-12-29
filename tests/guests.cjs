@@ -196,6 +196,17 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   }
   assert(rivals > 20, 'guests do race for tables: ' + rivals);
 }
+{ // People queuing outside come first: a passer-by never takes, or races for, a table from the street.
+  setup({ tables: 2 });
+  state.queue = [fresh()]; const head = state.queue[0].uid;
+  Object.assign(D.FOOTFALL, { perHour: () => 3600 * 100, rival: 1 }); const random = Math.random; Math.random = () => .5;
+  state.seats[1] = eating(1); tick(); Math.random = random;
+  assert.deepEqual(state.guests.map(g => g.uid), [head], 'only the head of the queue comes in');
+  assert.equal(state.queue.length, 1, 'the passer-by joins the line');
+  Object.assign(D.FOOTFALL, { perHour: () => 1e-9, rival: 0 });
+  // The head has left the queue: the table stays theirs against someone who came in later.
+  const late = add(); assert.equal(late.target, null); assert.equal(state.guests[0].target, 0);
+}
 { // No seat cap: every placed table takes a guest, however many there are.
   setup({ tables: 14 });
   for (let i = 0; i < 14; i++) add();
