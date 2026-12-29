@@ -138,12 +138,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
   ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
 
-  // Two fronts for each level of `lure`; the one brings reputation, the other patience.
+  // Two fronts for each level of `lure`; the one brings decor (the rating, FAME), the other patience.
   const FRONT_STYLES = [
     { id: 'wood', name: _t('拼木门面'), cost: 0,    lure: 0,    style: 0, desc: _t('基础木框入口') },
-    { id: 'arch', name: _t('复古拱门'), cost: 800,  lure: 0.10, repBonus: 1, style: 1, desc: _t('招客 +10% · 涨名声 +1%') },
+    { id: 'arch', name: _t('复古拱门'), cost: 800,  lure: 0.10, repBonus: 1, style: 1, desc: _t('招客 +10% · 装潢 +1') },
     { id: 'wide', name: _t('双开宽门'), cost: 1000, lure: 0.10, patienceBonus: 0.02, style: 2, desc: _t('招客 +10% · 耐心消耗 -2%') },
-    { id: 'neon', name: _t('霓虹门楼'), cost: 5000, lure: 0.24, repBonus: 3, style: 3, desc: _t('招客 +24% · 涨名声 +3%') },
+    { id: 'neon', name: _t('霓虹门楼'), cost: 5000, lure: 0.24, repBonus: 3, style: 3, desc: _t('招客 +24% · 装潢 +3') },
     { id: 'rift', name: _t('星穹牌坊'), cost: 5500, lure: 0.24, patienceBonus: 0.06, style: 4, desc: _t('招客 +24% · 耐心消耗 -6%') }
   ];
   const FRONT_COLORS = [
@@ -275,7 +275,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.cat === 'table' && _t('+1 座位'), f.does,
     f.speedBonus && (f.cat === 'stove' ? _t`本炉速度 +${Math.round(f.speedBonus * 100)}%` : _t`出餐 +${Math.round(f.speedBonus * 100)}%`),
     f.patienceBonus && _t`耐心消耗 -${Math.round(f.patienceBonus * 100)}%`,
-    f.repBonus && _t`涨名声 +${f.repBonus}%`,
+    f.repBonus && _t`装潢 +${f.repBonus}`,
     f.lure && _t`可放店外（招客 +${Math.round(f.lure * 100)}%）`,
     f.cat === 'rug' && _t('上面还能摆家具 · 同款只算一次')
   ].filter(Boolean).join(' · ');
@@ -664,22 +664,45 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // In a famous diner some guests take their time and pay more: 5% of them at 1000 reputation, half at 10000 and above.
   const LINGER = { chance: rep => Math.min(.5, (rep || 0) / 20000), eat: 28, spread: 13, pay: 1.1 };
   const POISON_REP = 10;
-  // Reputation is how good the diner is known to be. Every guest expects the service such a diner should give (expect: 0 to 5.5, on the scale
-  // of dish stars: 150 is 1, 750 is 2, 3750 is 3, 18750 is 4, 93750 is 5) and compares it with what they got (served: the dish's stars, less
-  // `slip` for each slip, plus `best` when everything was right; a guest who leaves without a meal got 0). About the same (closer than `even`)
-  // changes nothing. Better raises it by `up` per star of the gap. Worse lowers it by `down` per star of the gap, times 1 + expect, so a let-down
-  // costs more the higher the expectation was. The higher the reputation, the harder it is to raise. It never falls below `floor`.
+  // Reputation works like a restaurant rating. The last `guests` guests give a score of 0 to 100: dishes (up to 50, by the stars each guest ate:
+  // `points`), satisfaction (up to 30: no slip counts 1, one slip half, more slips, leaving angry or falling ill nothing) and decor (up to 20: half
+  // the sum of the decor of the different pieces that stand in the diner). The score says what reputation the diner deserves (`deserved`: 60 is
+  // 4000, 80 is 20000, 100 is `top`), and after every guest the reputation moves a little towards it, up or down (`pull`). Falling, it loses at most
+  // `dayShare` of what it had when the day began. It never falls below `floor`; nothing raises it above `top`.
   const FAME = {
-    floor: 20, slip: .75, best: .5, even: .25, up: 2, down: .75,
-    expect: rep => Math.max(0, Math.min(5.5, 1 + Math.log(Math.max(1, rep) / 150) / Math.log(5))),
-    served: (stars, slips, perfect) => Math.max(0, (stars || 0) - FAME.slip * (slips || 0) + (perfect ? FAME.best : 0)),
-    // Guests of a famous diner wait longer for everything: a table, their food and the bill. A fifth more per star expected, twice as long at most.
-    patience: rep => 1 + Math.min(1, FAME.expect(rep || 0) / 5),
-    // The change for one guest; fractions are rounded by chance where it is used.
-    change: (rep, served) => { const e = FAME.expect(rep), gap = served - e; return Math.abs(gap) < FAME.even ? 0 : gap > 0 ? FAME.up * gap : FAME.down * gap * (1 + e); },
-    // Losses in one minute stop at about this much, so one bad spell does not wipe out a diner.
-    perMinute: rep => Math.ceil(FOOTFALL.perHour(rep) / 60 * (1 + FAME.expect(rep))),
-    stars: rep => Math.min(STARS_TOP, Math.ceil(FAME.expect(rep) + FAME.even)),     // the fewest dish stars that still raise it, when nothing goes wrong
+    floor: 20, top: 100000, guests: 300, dayShare: .05,
+    points: [0, 10, 20, 28, 36, 43, 50],
+    // One guest in state.ratings is one of these marks: 3 x (stars eaten + 1) + 0, 1 or 2 for satisfaction 1, .5 or 0. Stars -1: nothing eaten.
+    marks: 'abcdefghijklmnopqrstuvwx',
+    content: (slips, gone) => gone || slips >= 2 ? 0 : slips ? .5 : 1,
+    mark: (stars, happy) => FAME.marks[3 * (stars == null || stars < 0 ? 0 : Math.min(6, Math.round(stars)) + 1) + (happy >= 1 ? 0 : happy > 0 ? 1 : 2)],
+    // { dish, happy, decor, score, n } of a string of marks and the decor sum. Nobody yet: dishes and satisfaction 0.
+    rate(ratings, decorSum) {
+      let n = 0, ate = 0, points = 0, happy = 0;
+      for (const ch of String(ratings || '')) {
+        const k = FAME.marks.indexOf(ch);
+        if (k < 0) continue;
+        n++; happy += [1, .5, 0][k % 3];
+        if (k >= 3) { ate++; points += FAME.points[Math.floor(k / 3) - 1]; }
+      }
+      const dish = ate ? points / ate : 0, glad = n ? 30 * happy / n : 0, decor = Math.min(20, Math.max(0, decorSum || 0) / 2);
+      return { dish, happy: glad, decor, score: dish + glad + decor, n };
+    },
+    // The part of the score that is furthest from its best: 'dish', 'happy' or 'decor'.
+    weakest: r => [['dish', 50 - r.dish], ['happy', 30 - r.happy], ['decor', 20 - r.decor]].reduce((a, b) => b[1] > a[1] + 1e-9 ? b : a)[0],
+    deserved: score => Math.max(FAME.floor, Math.min(FAME.top, Math.round(160 * 5 ** (score / 20 - 1)))),
+    score: rep => rep > 0 ? Math.max(0, Math.min(100, 20 * (1 + Math.log(rep / 160) / Math.log(5)))) : 0,
+    // The change after one guest; fractions are rounded by chance where it is used.
+    pull: (rep, score) => 2 * (score - FAME.score(rep)) / 20,
+    // The dish stars a guest expects: those whose points fill what the reputation promises beyond full satisfaction and decor (score - 50), at most 5.
+    expect(rep) {
+      const p = FAME.score(rep || 0) - 50, t = FAME.points;
+      if (p <= 0) return 0;
+      for (let s = 1; s <= 5; s++) if (p <= t[s]) return s - 1 + (p - t[s - 1]) / (t[s] - t[s - 1]);
+      return 5;
+    },
+    // Guests of a famous diner wait longer for everything: a table, their food and the bill. Twice as long at a score of 100.
+    patience: rep => 1 + FAME.score(rep || 0) / 100,
     // Once: a new dish of 0 to 5 stars (6 only for an ultra-rare recipe, which is rewarded by FAME.recipe, never here), at most `newDishPerDay` a
     // day; the same foods with the same methods never count twice, the same
     // foods (seasoning left out) at most `sameFoods` times. A recipe that is learned: collection recipes by rarity I to VI.
@@ -1475,7 +1498,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'taste', level: 4, look: 6, sign: '🍃', name: _t('尝味娃'), wants: _t('不带毒、味不重的菜'), gives: _t('告诉你一种食材的隐藏喜好'), catch: _t('只付 4 成') },
     { id: 'swap', level: 5, look: 12, sign: '🔁', name: _t('换货客'), wants: _t('只用 I 到 III 级食材的菜'), gives: _t('用 3 份更高一级的食材抵账'), catch: _t('不给金币，每天最多 2 次') },
     { id: 'check', level: 6, look: 3, sign: '🧹', name: _t('巡检'), wants: _t('走时脏桌不超过 1 张'), gives: _t('名声，1 小时客流 +10%'), catch: _t('脏桌 3 张以上，罚金币') },
-    { id: 'elder', level: 7, look: 14, sign: '⭐', name: _t('老舌头'), wants: _t('没吃过的菜，星级比客人期待高 1 星'), gives: _t('两倍的新菜名声'), catch: _t('不满意，名声多扣一倍') },
+    { id: 'elder', level: 7, look: 14, sign: '⭐', name: _t('老舌头'), wants: _t('没吃过的菜，星级比客人期待高 1 星'), gives: _t('两倍的新菜名声'), catch: _t('不满意，评价算两次') },
     { id: 'convoy', level: 9, look: 2, sign: '👥', name: _t('车队领队'), wants: _t('4 张空桌和 4 份同一道菜'), gives: _t('4 餐多付 3 成'), catch: _t('没有 4 张空桌就走，不扣名声') }
   ];
   const SPECIAL_GUEST_RULE = { chance: .05, first: 1200, rushSec: 15, rushFast: 10, rushPay: 2.5, tastePay: .4, convoyPay: 1.3, swapPieces: 3, swapTop: 2, perDay: 2, lure: .1, lureMs: 3600000, fineShare: .05, convoySize: 4 };

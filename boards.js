@@ -17,7 +17,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const KEYS = BOARDS.flatMap(b => b.keys), low = key => key.startsWith('boss');    // score: damage in this week's event (events.js)
   const LEAST = { ...Object.fromEntries(A.BOSSES.map(b => [rankKey(b.key), 5])) };   // seconds; same numbers in firestore.rules
   const note = {
-    codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。'),
+    codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。名声像餐厅评分，看最近 300 位客人，会升也会降。'),
     boss: _t('困难难度最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
   };
   const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : num(v);

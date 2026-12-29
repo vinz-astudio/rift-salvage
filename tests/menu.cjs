@@ -222,10 +222,10 @@ const cookFor = chef => {
   return n;
 };
 const times = [1, 5, 10].map(cookFor);
-{ // Wishes: a guest whose wish is on the menu always gets it. A missing one may end the visit, unhappy: no stock used, reputation -1.
+{ // Wishes: a guest whose wish is on the menu always gets it. A missing one may end the visit, unhappy: no stock used, the rating pulls reputation down.
   const beef = { ...dish, id: 1, name: 'beef' }, fish = { ...dish, id: 2, name: 'fish', materials: { rad_fish: 1 } };
   const visit = (wish, dishes) => {
-    Object.assign(state, { queue:[],dirtyTables:[],checkoutQueue:[],rep: 500, fameLoss: null, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, guests: [], seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
+    Object.assign(state, { queue:[],dirtyTables:[],checkoutQueue:[],rep: 500, ratings: '', rateHold: 0, fameDay: null, events: [], vault: { cracked_bowl: 1, rotten_beef: 5, rad_fish: 5 }, guests: [], seats: Array(8).fill(null), dishes, menu: Object.fromEntries(dishes.map(d => [d.id, { active: true, price: 5 }])) });
     const s = untilSeated(); s.wish = wish; s.thinkDuration = 3;
     const stock = () => state.vault.rotten_beef + state.vault.rad_fish;
     assert.equal(stock(), 10, 'nothing is taken before the order'); assert.equal(s.dishName, undefined);
@@ -317,12 +317,12 @@ function timedOrder(decor = 0) {
 }
 {
   const s=timedOrder();
-  state.returnTrip=3; state.rep=3000; state.fameLoss=null;   // 3000 promises about 2.9 stars: leaving without a meal costs 0.75 x 2.86 x 3.86, 8 or 9
+  state.returnTrip=3; state.rep=3000; state.ratings=''; state.rateHold=0; state.fameDay=null;   // 3000 is a rating of 56.4; one guest who left with nothing makes it 0: 2 x 56.4 / 20, 5 or 6
   for(let i=0;i<8;i++) tick();
   assert(!state.seats.includes(s),'late order must expire');
-  assert(state.rep>=2991&&state.rep<=2992,'a guest who leaves angry got nothing: '+state.rep);
+  assert(state.rep>=2994&&state.rep<=2995,'a guest who leaves angry got nothing: '+state.rep);
   assert.equal(state.vault.rotten_beef,0);
-  assert(state.events.some(x=>/名声 -[89]）/.test(x)));
+  assert(state.events.some(x=>/名声 -[56]）/.test(x)));
   const r=state.rep; tick();assert.equal(state.rep,r,'charge only once');
 }
 console.log('Chef-only patience, queue, walking, decor, deadline and delivery passed');
@@ -362,15 +362,15 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   };
   assert.equal(seated(0), 0, 'a little-known diner waits for guests');
   assert.equal(seated(1e5), 1, 'a famous diner fills the seat at once');
-  // At checkout food below what the reputation promises costs reputation (it is still paid for), food above it adds some. tests/guests.cjs has the rest.
+  // At checkout the guest goes into the rating (it is still paid for): 800 is a rating of 40, which a satisfied guest of a 1-star dish gives. tests/guests.cjs has the rest.
   const pay = (unhappy, tasteResult, edibleStars = 1, rep = 800) => {
-    Object.assign(state, { guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep, fameLoss: null, vault: {},
+    Object.assign(state, { guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep, ratings: '', rateHold: 0, fameDay: null, vault: {},
       checkoutQueue: [{ uid: 1, custName: 'g', dishName: 'd', price: 10, edibleStars, darkStars: 0, unhappy, tasteResult, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0 }] });
     const gold = state.gold; tick(); return [state.rep - rep, state.gold - gold];
   };
-  const bad = pay(true, 'broken'); assert(bad[0] <= -4 && bad[0] >= -5 && bad[1] === 10, 'bad food is paid for but costs reputation: ' + bad);
-  assert(pay(false, 'love', 3)[0] > 0, 'food better than promised adds reputation'); assert.equal(pay(false, 'love', 2)[0], 0, 'food as good as promised changes nothing');
-  assert.equal(pay(true, 'broken', 5)[0], 0, 'a guest who was sick never raises it, whatever the stars');
+  const bad = pay(true, 'broken'); assert(bad[0] === -2 && bad[1] === 10, 'an unhappy guest pays but pulls the rating down (10 + 15 = 25: 1.5, rounded up here): ' + bad);
+  assert(pay(false, 'love', 3)[0] > 0, 'a rating above what the reputation deserves raises it'); assert.equal(pay(false, 'love', 1)[0], 0, 'the rating it deserves changes nothing');
+  assert.equal(pay(false, 'broken', 1)[0], 0, 'the sick face itself is no slip: the stars count');
   c.__r = random; vm.runInContext('Math.random = __r', c);
   console.log('Reputation footfall and unhappy-guest penalty passed');
 }

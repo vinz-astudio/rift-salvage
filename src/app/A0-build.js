@@ -380,7 +380,7 @@
   function furnitureTotals() {
     const lb = getLayoutBonuses(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
     return _t`全店合计：耐心消耗 -${pct(calm)}%` + top(decor + lb.patienceBonus >= .75 - 1e-9) + _t` · 出餐 +${pct(lb.speedBonus)}%` + top(D.chefSpeed(state.upgrades.chef) - lb.speedBonus <= .2 + 1e-9)
-      + _t` · 涨名声 +${Math.min(20, lb.repBonus)}%` + top(lb.repBonus >= 20) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
+      + _t` · 装潢 ${Math.min(40, decorSum())}/40` + top(decorSum() >= 40) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
   }
   // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
