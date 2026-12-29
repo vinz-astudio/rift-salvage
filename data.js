@@ -1420,7 +1420,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
 
   // Strolling other players' diners. learnChance applies from the learnAfter-th order of the same dish on,
-  // rising by learnStep per further order up to learnMax.
+  // rising by learnStep per further order up to learnMax. That is a one-star dish: learnSlow stretches it for one to
+  // five stars (s times the orders for every rise, a chance of 1/s). On average about 14, 28, 51, 79 and 116 orders.
+  // Collection recipes are not stretched: their own roll (D.tasteRecipeChance) is rare enough.
+  // Before learnSlowFrom every dish counts as one star. Monday 2027-01-04 00:00 UTC+8, where the weekly event turns over.
   // A trader sometimes walks into the diner: at most one visit per gapMin minutes, chance per second after that, waits waitSec for an answer.
   // Buying by recipe: portions kept of each dish, most of one item, the share of the gold the chef may spend
   // on his own each hour, and the highest tier the market sells.
@@ -1442,7 +1445,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function orderPrice(id, bought = 0, all = bought, size = 1) { return Math.ceil(getItemBasePrice(id) * (ORDER.start + ORDER.rise * (Math.floor(bought / (ORDER.lot * size)) + Math.floor(all / (ORDER.allLot * size))))); }
   function orderCost(id, bought = 0, qty = 1, all = bought, size = 1) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, bought + i, all + i, size); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
-  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 20,
+  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, learnSlow: [1, 2.5, 5, 8, 12], learnSlowFrom: Date.UTC(2027, 0, 3, 16), reviewMax: 80, strollPool: 20,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
     // Paid orders one player can place at one diner per day, and how far back late ones are counted.
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
