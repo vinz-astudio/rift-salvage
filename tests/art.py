@@ -39,7 +39,7 @@ for a in art['assets']:
         sig = c.tobytes()
         assert sig not in seen, (name, 'duplicate')
         seen.add(sig)
-assert total < 10_400_000, total   # raised for the nine rugs of rugs.webp (flat textures and their pictures, up to .3 MB), for asym-back.webp true 4-direction sprites, the five sign boards of the diner (.11 MB), the cruise poster in layers (.16 MB), the chests (.15 MB), the show of the knife duels (.6 MB), the figures that hold a dish up (.26 MB), the pointer's faces, strikes and wreaths (.15 MB), the shards and the end letters of the fights (.43 MB), the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
+assert total < 10_450_000, total   # raised for the three curio foods with their served pictures (.05 MB), the nine rugs of rugs.webp (flat textures and their pictures, up to .3 MB), for asym-back.webp true 4-direction sprites, the five sign boards of the diner (.11 MB), the cruise poster in layers (.16 MB), the chests (.15 MB), the show of the knife duels (.6 MB), the figures that hold a dish up (.26 MB), the pointer's faces, strikes and wreaths (.15 MB), the shards and the end letters of the fights (.43 MB), the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
 sheet = Image.open(root / 'art/plate.jpg').convert('RGBA').resize((1600, 2400))
 y = 0
 for f in ('people.png', 'furn.png', 'icons.png'):
