@@ -59,7 +59,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
-    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff' };
+    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff', f_sakura: '#ff9ec0' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
   // lift.webp: the figures of people.png in the same order with both hands together above the head, feet on y = 236. HANDS: middle and top of the palms, from the foot point (tools/build-art.py prints them).
@@ -966,7 +966,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (hi>=lo) {
           const rug = isRug(id);
           // Ignore projecting signboards, leaves and tabletops when finding the feet.
-          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar','f_tyre','f_manhole'].includes(id) ? 0.125 : 0.34)*(yMax-top);
+          const band = rug ? N : (['f_neon_sign','f_holo_menu','o_arrow','o_lantern','o_clock','o_postbox','f_shroom_lamp','f_potted_moss','f_cactus','f_fan','f_lampjar','f_tyre','f_manhole','f_sakura'].includes(id) ? 0.125 : 0.34)*(yMax-top);
           let left=N, right=-1;
           for (let x=lo;x<=hi;x++) if (bottom[x]>=yMax-band) {
             left=Math.min(left,x); right=x;
@@ -1000,9 +1000,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function artScale(id,rot,[img,cols,idx,mirror]) {
       const [w,h]=footprint({id,rot}), b=artBase(id,img,cols,idx);
       const rx=mirror?b.ry:b.rx, ry=mirror?b.rx:b.ry;
-      const maxSize = w*h===4 ? 260 : w*h===2 ? 188 : id.startsWith('o_') ? 104 : id==='f_holo_menu' ? 108 : ITEM;
-      // A hologram is light: it may hang over the neighbouring cells.
-      const reach = id==='f_holo_menu' ? Infinity : (A*(w+h)/2-2)/b.reach;
+      const maxSize = id==='f_sakura' ? 232 : w*h===4 ? 260 : w*h===2 ? 188 : id.startsWith('o_') ? 104 : id==='f_holo_menu' ? 108 : ITEM;
+      // A hologram is light and the last cherry tree is a legend: both may hang over the neighbouring cells.
+      const reach = id==='f_holo_menu' || id==='f_sakura' ? Infinity : (A*(w+h)/2-2)/b.reach;
       return Math.min(maxSize/ITEM_PX,(B*w-1.5)/rx,(B*h-1.5)/ry,reach);
     }
     // One size for all four directions, so a piece never grows or shrinks when it is turned.
