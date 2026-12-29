@@ -80,7 +80,10 @@
         if (!row) return;
         v.open = v.open === row.dataset.stock ? '' : row.dataset.stock;
         if (v.open && v.sort === 'soon' && v.open === v.order[0] && menuUse()[v.open]) noteGuide('stock_first');
+        // An open card above the pressed line closes and takes its height with it: the pressed line is held where it was.
+        const at = row.getBoundingClientRect?.().top;
         noteGuide('stock_look'); renderStock();
+        if (at !== undefined) $('tabKitchen').scrollTop += row.getBoundingClientRect().top - at;
         row.parentElement.scrollIntoView?.({ block: 'nearest' });
       };
       pane.onchange = e => { const key = e.target.dataset?.stockKey; if (key) stockFind({ [key]: e.target.value }); };
