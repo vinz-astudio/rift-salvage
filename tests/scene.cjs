@@ -215,6 +215,7 @@ if (require.main === module) (async () => {
   lift(3, 0); over(1, 0); drop(1, 0); assert.equal(where(), '3,0', 'an occupied tile sends it back'); r.deselect();
   lift(3, 0); v.on.pointermove({ clientX: 5, clientY: 5 }); r.frames(1); v.on.pointerup({ clientX: 5, clientY: 5 }); assert.equal(where(), '3,0', 'so does the street'); r.deselect();
   lift(3, 0); over(2, 1); v.on.pointercancel({}); r.frames(1); assert.equal(where(), '3,0', 'so does an interrupted touch'); r.deselect();
+  lift(3, 0); v.on.pointerup(spot(3, 0)); r.frames(1); assert.equal(where(), '3,0', 'a hold that goes nowhere moves nothing'); assert.equal(r.hand().from, table, 'and selects'); r.deselect();
   v.on.pointerdown(spot(3, 0)); v.on.pointermove(spot(2, 1)); r.wait(); v.on.pointerup(spot(2, 1)); assert.equal(where(), '3,0', 'a quick swipe is not a lift'); assert.equal(r.hand(), null);
   tapTile(3, 0); v.on.pointerdown(spot(3, 0, 60)); v.on.pointermove(spot(2, 1, 60 - 34)); r.frames(1); v.on.pointerup(spot(2, 1, 60 - 34)); assert.equal(where(), '2,1', 'a selected piece can be dragged at once by its body');
   for (const want of [1, 2, 3, 0]) { press('draftTurn'); assert.equal(table.rot, want); r.frames(1); } press('draftTurn'); assert.equal(table.rot, 1);
