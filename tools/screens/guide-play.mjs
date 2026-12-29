@@ -53,7 +53,7 @@ for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
     else await tap(s.ring);
   } else { const k = await js(`(() => { const b = [...document.querySelectorAll('.adv-card:not([hidden]) button, .loot-card button, #stageBox button')].filter(x => x.offsetParent && !x.disabled); if (b.length) { b.at(-1).click(); return b.at(-1).innerText; } })()`); if (k) console.log('   pressed ' + k); }
   await sleep(450);
-  if (same > (s.at === 'guest' || s.at === 'daily' ? 200 : 25)) { bad.push('stuck at ' + line); await shot('stuck'); break; }
+  if (same > (s.at === 'guest' || s.at === 'daily' ? 200 : 25)) { bad.push('stuck at ' + line, await js(`'  on the page: ' + JSON.stringify({ hidden: document.hidden, open: [...document.querySelectorAll('.merchant-modal.open, .ask-modal.open, .loot-card, .adv-card')].filter(x => x.offsetParent).map(x => x.id || x.className), window: RIFT_GAME.window, page: RIFT_GAME.page })`)); await shot('stuck'); break; }
 }
 console.log(await js('JSON.stringify(RIFT_GAME.state.guide)'), told + ' story cards skipped'); bad.push(...p.logs.map(l => l.slice(0, 300))); p.close();
 console.log(bad.length ? 'FAULTS\n' + bad.join('\n') : 'guide played through, no faults'); process.exit(bad.length ? 1 : 0);
