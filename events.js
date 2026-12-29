@@ -446,12 +446,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       } catch { r.place = _t('名次暂时查不到，成绩已经保存。'); }
       if (el('endRank')) el('endRank').innerHTML = r.place;
     }
-    function play(real) {
+    // redo: started over from the pause menu. The try of the run it replaces pays for it.
+    function play(real, redo = false) {
       if (playing) return;
       const st = G.state, ev = now();
-      if (real && !left(st)) return draw();
+      if (real && !redo && !left(st)) return draw();
       const third = thirdOf(st, ev), kit = kitOf(st, ev), run = setUp(ev, third, kit), had = record(st).best;
-      if (!G.frenzy({ ...run, title: ev.boss.name, again: real ? null : () => { playing = false; play(false); } }, ({ damage, seconds, rings }) => {
+      // Starting over throws this run away: nothing of it is kept, and the new run takes its try.
+      const again = () => { playing = false; if (G.state === st) play(real, real); };
+      const note = real ? _t('退出：伤害照算，次数不退还。重来：这一场不算成绩，不再扣次数。') : '';
+      if (!G.frenzy({ ...run, title: ev.boss.name, again, note }, ({ damage, seconds, rings }) => {
         playing = false;
         if (G.state !== st) return;                          // another save was loaded meanwhile
         G.note?.(real ? 'event' : 'event_try');
@@ -460,7 +464,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         G.touch(); G.save(); settle({ st, ev, run, third, kit, real, best, had, damage, seconds: time });
       })) return;
       playing = true;
-      if (real) { begin(st); G.touch(); G.save(); }
+      if (real && !redo) { begin(st); G.touch(); G.save(); }
       close();
     }
     return {

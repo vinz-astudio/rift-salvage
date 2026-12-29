@@ -987,10 +987,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const secondsOf = b => Math.max(.1, (b.spent || 0) / 1000);   // counted by the ring, without countdowns
 
     // The weekly event: every run ends when the time is up or the hearts are gone. Nothing is paid here; events.js keeps the result.
-    function frenzy({ boss, battle: b, title, again }, done) {
+    function frenzy({ boss, battle: b, title, again, note }, done) {
       if (fighting || card || !direct) return false;
       const tInfo = { name: title, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 };
-      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: again && (() => { fighting = false; again(); }), note: again ? '' : _t('现在退出，已经打出的伤害照算，用掉的次数不退还。') } }, () => {
+      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: () => { fighting = false; again(); }, note } }, () => {
         fighting = false; paint(); cue('loot');
         done({ damage: b.total, seconds: secondsOf(b), rings: b.phase });
       })) return false;
