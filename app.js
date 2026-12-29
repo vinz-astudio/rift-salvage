@@ -208,7 +208,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
-    story: { seen: [] },    // the story of the diner (story.js): the ids of the scenes that were read, held: reached by a save from before the story, read only from the list; old: that save is not sorted yet
+    story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
@@ -359,6 +359,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
+  // (f9 is f8 now, f23 is f17). Such a save gets fill: story.js puts the scenes of the levels it has reached in the list, once, so they do not all play.
+  // plan: it read the opening of then, which had no plan in it, and is shown the short card of the plan once. old: a save from before the story (loadState).
+  // A v2 list that an older version tidied has lost its v: an id that only v2 has tells it. story.js merges two lists with this too (RIFT_GAME.tidyStory).
+  const STORY_MOVED = { f9: 'f8', f23: 'f17' }, STORY_NEW = ['plan', 'f2', 'f4', 'f6', 'f8', 'f10', 'f12', 'f14', 'f16', 'f17', 'f18', 'f20', 'f21', 'f22', 'f24', 'f25'];
+  function tidyStory(raw) {
+    const tale = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}, ids = list => (Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20);
+    const two = tale.v === 2 || [...ids(tale.seen), ...ids(tale.held)].some(id => STORY_NEW.includes(id)), before = tale.old === true, late = !two && !before;
+    const scenes = list => [...new Set(ids(list).map(id => two ? id : STORY_MOVED[id] || id))].slice(0, 99), read = scenes(tale.seen), wait = scenes(tale.held).filter(id => !read.includes(id));
+    return { v: 2, seen: read, ...(wait.length ? { held: wait } : {}), ...(before ? { old: true } : {}), ...(late || tale.fill === true ? { fill: true } : {}),
+      ...((late && read.includes('open')) || tale.plan === true ? { plan: true } : {}) };
+  }
   function normalizeExplore(save) {
     rescueUR(save);
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) { d.name = plainName(d.name) || _t('无名料理'); if (!d.isUR) _t.own?.(d.name); }
@@ -417,8 +429,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
-    const tale = obj(save.story) ? save.story : {}, scenes = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99);   // the scenes read; those of an older save that are only in the list
-    save.story = { seen: scenes(tale.seen), ...(scenes(tale.held).length ? { held: scenes(tale.held) } : {}), ...(tale.old === true ? { old: true } : {}) };
+    save.story = tidyStory(save.story);
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -917,7 +928,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const saved = JSON.parse(raw), parsed = Object.assign(defaultState(), saved);   // boxV, energyAt, priceV, staffNamesV, wageV and waiterV are not in the defaults: an old save still says what it had
       // Whoever already runs a diner needs no first steps.
       if (!saved.guide && (saved.dishes?.length || saved.staff?.length || saved.floor)) parsed.guide = { v: 5, at: [0, 0, 0, 0], seen: [], n: {}, done: true };
-      if (!saved.story) parsed.story = { seen: [], old: true };   // a save from before the story: story.js sorts out what it has reached
+      if (!saved.story) parsed.story = { seen: [], v: 2, old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
@@ -10307,7 +10318,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get synced() { return !!settledUid && settledUid === window.RiftCloud?.user?.uid && !pendingCloudConflict && !leaving && !otherTab; },
     get choosing() { return !!pendingCloudConflict; },      // the player is asked which progress to go on with
     get entered() { return entered(); },
-    giveEnergy, giveRare,
+    giveEnergy, giveRare, tidyStory,
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {
