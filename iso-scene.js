@@ -52,7 +52,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
   const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13,
     f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
-  const ASYM_BACK = { f_counter: 0, f_gas_range: 1, f_holo_menu: 2, f_water_fountain: 3, f_coffee: 4, f_wok: 5, f_aquarium: 6, f_neon_sign: 7, o_arrow: 9, f_rust_cat: 10 };
+  const ASYM_BACK = { f_counter: 0, f_gas_range: 1, f_holo_menu: 2, f_water_fountain: 3, f_coffee: 4, f_wok: 5, f_aquarium: 6, f_neon_sign: 7, o_arrow: 9 };
   const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',

@@ -1,6 +1,7 @@
 """Pack repainted furniture from 2x2 sheets into the game atlases.
 Run from the repository root. Sources are read only; one scale per piece, never stretched."""
 import pathlib
+import re
 import sys
 
 import numpy as np
@@ -76,16 +77,12 @@ def same_logo(views):
     return views
 
 
-def cut(im, glow=False, holes=False):
+def cut(im, glow=False):
     rgb = np.asarray(im.convert('RGB')).astype(np.float32)
     dist = np.linalg.norm(255 - rgb, axis=2)
     lab, _ = nd.label(dist < 28)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bg = np.isin(lab, edge[edge > 0])
-    if holes:  # white seen through a closed loop (a coiled cord) is backdrop too
-        size = np.bincount(lab.ravel())
-        size[0] = 0
-        bg |= (size > 80)[lab]
     alpha = np.where(bg, 0.0, 1.0)
     band = nd.binary_dilation(bg) & ~bg
     alpha[band] = np.clip(dist[band] / 95, .15, 1)
@@ -133,6 +130,27 @@ def shear(im, k):
     return im.transform(im.size, Image.AFFINE, (1, 0, 0, -k, 1, k * im.width / 2), Image.BICUBIC, fillcolor=(255, 255, 255))
 
 
+def unplug(im):
+    """Take the loose power cord off the jukebox back: below the cabinet it is backdrop again, and where it
+    crosses the back panel the panel and its bottom edge are carried over from just to the right."""
+    a = np.asarray(im.convert('RGB')).copy()
+    k = im.width / 627
+    yy, xx = np.mgrid[:a.shape[0], :a.shape[1]] / k * 2          # positions measured on a 1254 px view
+    edge = 1080 - .506 * (xx - 530)                              # the cabinet's bottom outline
+    path = [(615, 968), (642, 978), (660, 1008), (676, 1040), (695, 1070)]
+    near = np.hypot(xx - 615, yy - 968) < 40
+    for (x0, y0), (x1, y1) in zip(path, path[1:]):
+        t = np.clip(((xx - x0) * (x1 - x0) + (yy - y0) * (y1 - y0)) / ((x1 - x0) ** 2 + (y1 - y0) ** 2), 0, 1)
+        near |= np.hypot(xx - x0 - t * (x1 - x0), yy - y0 - t * (y1 - y0)) < 24
+    patch = near & (yy < edge + 6)
+    dx, dy = round(92 * k / 2), round(-92 * .506 * k / 2)
+    ys, xs = np.where(patch)
+    a[ys, xs] = np.asarray(im.convert('RGB'))[ys + dy, xs + dx]
+    foot = (xx > 846) & (xx < 945) & (yy < 955)
+    a[(yy >= edge + 6) & (xx > 572) & (xx < 1060) & ~foot] = 255
+    return Image.fromarray(a)
+
+
 # the counter is a paint-over of its Blender base in tools/furniture-base/; the stove sheet holds the cute front drawings
 # with the back views painted over the base; the menu board is the earlier drawing with one logo
 counter = {d: cut(i) for d, i in quarters('codex_counter_blender_v2.png').items()}
@@ -142,18 +160,19 @@ gas['FL'] = shear(gas['FL'], .035)      # its long edges were painted a few degr
 pieces = {'f_counter': common(counter), 'f_gas_range': common({d: cut(i) for d, i in gas.items()}), 'f_holo_menu': common(holo)}
 
 # the last number calms each sheet to the saturation of the other pieces
-for name, sheet, calm in (('f_rust_cat', 'cat', .72), ('f_jukebox', 'jukebox', .66), ('f_trophy_shelf', 'trophy', .6)):
+for name, sheet, calm in (('f_jukebox', 'jukebox', .66), ('f_trophy_shelf', 'trophy', .6)):
     views = {d: ImageEnhance.Color(i).enhance(calm) for d, i in quarters(f'codex_{sheet}_4dir.png').items()}
     if name == 'f_trophy_shelf':      # the shelf was painted two degrees steeper than the floor
         views['FR'], views['BR'] = shear(views['FR'], .035), shear(views['BR'], .035)
-    pieces[name] = common({d: cut(i, holes=name == 'f_jukebox' and d == 'BR') for d, i in views.items()})
+    if name == 'f_jukebox':
+        views['BR'] = unplug(views['BR'])
+    pieces[name] = common({d: cut(i) for d, i in views.items()})
 
 # direction -> (atlas, cell). A direction that is not listed is the game's mirror of its neighbour. Native pictures of each direction: see drawFurn4 in iso-scene.js.
 WHERE = {
     'f_counter': {'FR': ('outdoor.png', 0), 'FL': ('asym-left.webp', 0), 'BR': ('asym-back.webp', 0), 'BL': ('outdoor.png', 1)},
     'f_gas_range': {'FR': ('details.webp', 24), 'FL': ('asym-left.webp', 7), 'BR': ('details.webp', 25), 'BL': ('asym-back.webp', 1)},
     'f_holo_menu': {'FR': ('details.webp', 14), 'FL': ('asym-left.webp', 3), 'BR': ('details.webp', 15), 'BL': ('asym-back.webp', 2)},
-    'f_rust_cat': {'FR': ('details.webp', 12), 'FL': ('asym-left.webp', 1), 'BR': ('details.webp', 13), 'BL': ('asym-back.webp', 10)},
     'f_jukebox': {'FR': ('details.webp', 26), 'BR': ('details.webp', 27)},
     'f_trophy_shelf': {'FR': ('details.webp', 6), 'FL': ('trophies-left.webp', 0), 'BR': ('details.webp', 7)},
 }
@@ -164,19 +183,27 @@ for piece, dirs in WHERE.items():
         a.paste(pieces[piece][d], (i % (a.width // S) * S, i // (a.width // S) * S))
 
 
-def defringe(a, i):
-    """Barrel stove and potted moss backs were cut out with a purple rim: give the rim the house outline colour."""
-    box = (i % 4 * S, i // 4 * S, i % 4 * S + S, i // 4 * S + S)
-    px = np.asarray(a.crop(box)).copy()
-    r, g, b = (px[..., k].astype(int) for k in range(3))
-    rim = nd.binary_dilation(px[..., 3] < 40, iterations=4) & (px[..., 3] > 0) & (r - g > 10) & (b - g > 10)
-    px[rim, :3] = (0x4a, 0x2c, 0x22)
-    a.paste(Image.fromarray(px, 'RGBA'), box[:2])
+def open_art(name):
+    return atlases.setdefault(name, Image.open(pathlib.Path('art') / name).convert('RGBA'))
 
 
-back = atlases.setdefault('furn-back.webp', Image.open(pathlib.Path('art') / 'furn-back.webp').convert('RGBA'))
-for i in (0, 4):
-    defringe(back, i)
+# the barrel stove and the moss pot (drawn by agy, one 2x2 sheet each) live in the single-view atlases, with 96 px shop icons
+ids = re.findall(r"\{ id: '(f_\w+)'", pathlib.Path('data.js').read_text('utf-8'))
+for name, sheet, left, back in (('f_barrel_stove', 'barrel', 12, 0), ('f_potted_moss', 'moss', None, 4)):
+    views = common({d: cut(i) for d, i in quarters(f'agy_{sheet}_4dir.png').items()})
+    n = ids.index(name)
+    for atlas, i, d in (('furn.png', n, 'FR'), ('asym-left.webp', left, 'FL'), ('furn-back.webp', back, 'BR')):
+        if i is not None:
+            a = open_art(atlas)
+            a.paste(views[d], (i % (a.width // S) * S, i // (a.width // S) * S))
+    icon = views['FR'].crop(views['FR'].getbbox())
+    k = 90 / max(icon.size)
+    icon = icon.convert('RGBa').resize((round(icon.width * k), round(icon.height * k)), Image.LANCZOS).convert('RGBA')
+    a = open_art('furn-icons.png')
+    x, y = n % 5 * 96, n // 5 * 96
+    a.paste((0, 0, 0, 0), (x, y, x + 96, y + 96))
+    a.paste(icon, (x + (96 - icon.width) // 2, y + (96 - icon.height) // 2))
+
 for name, a in atlases.items():
     path = pathlib.Path('art') / name
     if name.endswith('.png'):
