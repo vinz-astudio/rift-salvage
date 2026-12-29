@@ -83,10 +83,11 @@
     return { id: u.id, ico: D.bookPic('u_' + u.id), name: u.name, have: ok ? 1 : 0, note: ok ? '✓' : '', about: () => [u.desc], ways: () => [Object.keys(u.cost || {}).length ? ['🔨', _t('打造'), _t('在「后厨管理」的「厨具管理」：') + partList(u.cost) + (u.goldCost ? ` ${COIN}${D.money(u.goldCost)}` : '')] : ['🎒', _t('自带'), _t('一开始就有。')]] }; });
   function furnitureWays(f) {
     if (f.required) return [['🎒', _t('自带'), _t('一开始就有，也不能收走。')]];
-    if (furnWait(f.id)) return [waitRow(furnWait(f.id))];
+    const lv = Object.keys(D.LEVEL_THINGS).find(n => D.LEVEL_THINGS[n] === 'furn:' + f.id), byLevel = lv && ['🎁', _t('扩建赠送'), _t`扩建到 ${lv} 级时送 1 件。`];
+    if (furnWait(f.id)) return [waitRow(furnWait(f.id)), byLevel].filter(Boolean);
     const gift = D.UTENSILS.filter(u => u.gift === f.id).map(u => u.name);
     return [['🔨', _t('制作'), _t('在餐厅右上角的「布置」：') + partList(f.craftCost) + (f.goldCost ? ` ${COIN}${D.money(f.goldCost)}` : '')],
-      gift.length && ['🎁', _t('附送'), _t`第一次打造${nameList(gift)}时送 1 个。`],
+      gift.length && ['🎁', _t('附送'), _t`第一次打造${nameList(gift)}时送 1 个。`], byLevel,
       inChests(f) && [D.chestIco, _t('宝箱'), _t('巡航探索的宝箱里，有时会有成品或图纸。学会图纸后制作不用金币。')],
       ['🧳', _t('旅商'), _t`${nameList(D.MERCHANT_TYPES.filter(m => m.sellsFurniture).map(m => m.name))}有时会卖。`]].filter(Boolean);
   }
@@ -136,7 +137,7 @@
     chest: [D.chestIco, _t('宝箱'), _t('打开巡航探索的宝箱时')], fight: ['⚔️', _t('战斗'), _t('击退巡航或遗迹里的敌人时')], boss: ['👑', _t('首领'), _t('打败首领时，练习不算')],
     trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')],
     story: ['📖', _t('餐厅故事'), _t('餐厅扩建到 26 级，看故事的结局时得到。')] };
-  const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, when] = RARE_WAYS[r.on];
+  const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, at] = RARE_WAYS[r.on], when = D.RARE_LEVEL[r.id] ? _t`店面 ${D.RARE_LEVEL[r.id]} 级起，` + at : at;
     return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: r.tab === 'recipe' && row ? row.ico : D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
       ways: () => [[ico, name, r.p ? when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。` : when]] }; };
   const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));

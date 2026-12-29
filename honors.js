@@ -14,6 +14,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const firstWin = (key, grade, name) => { const id = key + (grade === 2 ? '_h' : '_x'); return { id, ico: WIN_ICO[key], tier: grade === 2 ? 'silver' : 'gold', frame: id, name, need: 1, now: f => A.bossBeaten(f.won, key, grade) ? 1 : 0,
     how: _t`第一次打赢${A.GRADES[grade].name}难度的${A.BOSSES.find(b => b.key === key).name}` }; };
   const codex = (pct, tier, name, frame) => ({ id: 'codex' + pct, ico: '📖', tier, frame: frame && 'codex' + pct, name, need: f => Math.ceil(f.total * pct / 100), now: f => f.codex, how: _t`图鉴收集到 ${pct}%` });
+  // Diner levels on the way (a medal only, no frame). The level counts as it is now, so a save that has it already can claim it at once.
+  const grown = (lv, ico, tier, name) => ({ id: 'level' + lv, ico, tier, name, need: lv, now: f => f.level, how: _t`餐厅扩建到 ${lv} 级` });
   const wan = n => n.toLocaleString('en-US');
   const fame = (id, need, tier, name, frame) => ({ id, ico: '⭐', tier, frame: frame && id, name, need, now: f => f.rep, how: _t`名声达到 ${wan(need)}` });
   const fans = (id, need, tier, name, frame) => ({ id, ico: '🤝', tier, frame: frame && id, name, need, now: f => f.fans, how: _t`有 ${need} 位不同的玩家来点过餐` });
@@ -22,6 +24,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Order: as shown. need and now: a number, or worked out from the facts below. low: less is better, 0 means not done yet.
   const MARKS = [
     { id: 'story', ico: '🏗️', tier: 'gold', frame: 'story', name: _t('店成之日'), need: 1, now: f => +f.story, how: _t('完成餐厅的最后一次扩建') },
+    grown(10, '🧱', 'bronze', _t('四分之一')), grown(17, '🏘️', 'silver', _t('过半')), grown(23, '🏙️', 'gold', _t('只差三排')),
     codex(50, 'bronze', _t('半部图鉴'), true), codex(75, 'silver', _t('博闻强识')), codex(90, 'gold', _t('只差几页')), codex(100, 'gold', _t('全部图鉴'), true),
     fame('fame1', 100000, 'silver', _t('名声在外')), fame('fame2', 1000000, 'gold', _t('名声远播'), true),
     boss('boss', '🔥', _t('巨像克星')), boss('boss2', '🐙', _t('章皇克星')), boss('boss3', '🌺', _t('魔花克星')), boss('boss4', '🐾', _t('兽王克星')), boss('boss5', '🌶️', _t('魔坛克星')),
@@ -94,7 +97,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Array.isArray(s.fans)) s.fans = [];
     if (!s.fans.includes(code) && s.fans.length < FAN_MAX) s.fans.push(code);
   }
-  const facts = (st, book) => { const h = of(st); return { story: st.floor >= D.FLOORS.length - 1, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, won: st.bestTimes || {}, fans: st.social?.fans?.length || 0, times: h.times }; };
+  const facts = (st, book) => { const h = of(st); return { story: st.floor >= D.FLOORS.length - 1, level: (st.floor || 0) + 1, codex: book.got, total: book.total, rep: Math.max(h.rep, st.rep || 0), best: h.best, won: st.bestTimes || {}, fans: st.social?.fans?.length || 0, times: h.times }; };
   function look(st, book) {
     const f = facts(st, book), h = of(st);
     return MARKS.map(m => {
