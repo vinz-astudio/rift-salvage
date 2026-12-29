@@ -187,22 +187,77 @@ def open_art(name):
     return atlases.setdefault(name, Image.open(pathlib.Path('art') / name).convert('RGBA'))
 
 
-# the barrel stove and the moss pot (drawn by agy, one 2x2 sheet each) live in the single-view atlases, with 96 px shop icons
+# The single-view atlases (furn.png and its 96 px shop icons) and the older pieces, all drawn by agy
 ids = re.findall(r"\{ id: '(f_\w+)'", pathlib.Path('data.js').read_text('utf-8'))
-for name, sheet, left, back in (('f_barrel_stove', 'barrel', 12, 0), ('f_potted_moss', 'moss', None, 4)):
-    views = common({d: cut(i) for d, i in quarters(f'agy_{sheet}_4dir.png').items()})
+
+
+def put(atlas, i, im):
+    a = open_art(atlas)
+    a.paste(im, (i % (a.width // S) * S, i // (a.width // S) * S))
+
+
+def furn(name, im):
+    """The furn.png cell of a piece and its shop icon."""
     n = ids.index(name)
-    for atlas, i, d in (('furn.png', n, 'FR'), ('asym-left.webp', left, 'FL'), ('furn-back.webp', back, 'BR')):
-        if i is not None:
-            a = open_art(atlas)
-            a.paste(views[d], (i % (a.width // S) * S, i // (a.width // S) * S))
-    icon = views['FR'].crop(views['FR'].getbbox())
+    put('furn.png', n, im)
+    icon = im.crop(im.getbbox())
     k = 90 / max(icon.size)
     icon = icon.convert('RGBa').resize((round(icon.width * k), round(icon.height * k)), Image.LANCZOS).convert('RGBA')
     a = open_art('furn-icons.png')
     x, y = n % 5 * 96, n // 5 * 96
     a.paste((0, 0, 0, 0), (x, y, x + 96, y + 96))
     a.paste(icon, (x + (96 - icon.width) // 2, y + (96 - icon.height) // 2))
+
+
+def views_of(sheet):
+    return common({d: cut(i) for d, i in quarters(sheet).items()})
+
+
+# barrel stove and moss pot: front, front-left (stove only) and back
+for name, sheet, left, back in (('f_barrel_stove', 'agy_barrel_4dir.png', 12, 0), ('f_potted_moss', 'agy_moss_4dir.png', None, 4)):
+    v = views_of(sheet)
+    furn(name, v['FR'])
+    if left is not None:
+        put('asym-left.webp', left, v['FL'])
+    put('furn-back.webp', back, v['BR'])
+
+# the fountain's furn.png picture faces down-left, so it holds the mirror of the front-right view
+v = views_of('agy_fountain.png')
+furn('f_water_fountain', v['FR'].transpose(Image.FLIP_LEFT_RIGHT))
+put('asym-left.webp', 11, v['FL'])
+put('furn-back.webp', 7, v['BR'])
+put('asym-back.webp', 3, v['BL'])
+
+# the reactor oven: a front and a back, mirrored by the game
+v = views_of('agy_reactor.png')
+put('details.webp', 8, v['FR'])
+put('details.webp', 9, v['BR'])
+
+# agy drew the four tables about a tenth taller than before, which would hide a seated guest's chin. Lower them back
+# the way tools/lower-tables.py does: the top moves down over its own legs, or the boards and cloth below it close up.
+low = {'__file__': 'tools/lower-tables.py'}
+exec(pathlib.Path('tools/lower-tables.py').read_text('utf-8').split('def main():')[0], low)
+# id: px to go down, lower front corner of the top, height of the part to press together, leg columns, edge slope
+LOWER = {'f_scrap_table': (16, 172, 0, None, .527), 'f_crate_table': (20, 147, 81, None, .55),
+         'f_iron_booth': (16, 155, 0, [(8, 36), (104, 135), (204, 232)], .55), 'f_velvet_booth': (15, 137, 90, None, .55)}
+
+
+def lower(name, im):
+    down, y, press, legs, slope = LOWER[name]
+    a = np.asarray(im).astype(float)
+    a[..., :3] *= a[..., 3:] / 255
+    a = low['lowered'](a, down, low['corner'](119.5, y, slope), press, legs)
+    al = a[..., 3:]
+    out = np.concatenate([np.where(al > 0, a[..., :3] * 255 / np.maximum(al, 1), 0), al], 2)
+    return Image.fromarray(out.round().clip(0, 255).astype(np.uint8), 'RGBA')
+
+
+# one-view pieces, several to a sheet
+for sheet, names in (('agy_tables.png', ('f_scrap_table', 'f_crate_table', 'f_iron_booth', 'f_velvet_booth')),
+                     ('agy_shroomrug.png', ('f_shroom_lamp', 'f_carpet_rug'))):
+    for name, q in zip(names, quarters(sheet).values()):
+        im = common({name: cut(q)})[name]
+        furn(name, lower(name, im) if name in LOWER else im)
 
 for name, a in atlases.items():
     path = pathlib.Path('art') / name
