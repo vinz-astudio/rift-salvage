@@ -62,9 +62,29 @@ counter = {d: cut(i) for d, i in quarters('f_counter_4dir_v2_1798526194418.jpg',
 patch = cut(Image.open(SRC / 'codex_counter_fr_patch_v1.png'))
 body = np.median([counter[d].width for d in ('FL', 'BR', 'BL')])   # the FR patch is a separate picture: same body width
 counter['FR'] = patch.resize((round(body), round(patch.height * body / patch.width)), Image.LANCZOS)
+def base_width(im):
+    # width of the lower part of the body: the chimney and the pan do not count
+    a = np.asarray(im)[int(im.height * .65):, :, 3]
+    xs = np.where(a.max(axis=0) > 20)[0]
+    return xs[-1] - xs[0] + 1
+
+
+def stove():
+    # front views from a second sheet drawn on a 2:1 blockout (the oven hinge of the left-facing one was copied over
+    # from the other by hand), at the body width of the back views
+    views = {d: cut(i) for d, i in quarters('codex_gas_range_4dir_v5.png').items()}
+    two = Image.open(SRC / 'gas_front_2to1_hinge.png').convert('RGB')
+    body = np.median([base_width(views[d]) for d in ('BR', 'BL')])
+    for d, box in (('FR', (0, 0, two.width // 2, two.height)), ('FL', (two.width // 2, 0, two.width, two.height))):
+        im = cut(two.crop(box))
+        k = body / base_width(im)
+        views[d] = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    return views
+
+
 pieces = {
     'f_counter': common(counter),
-    'f_gas_range': common({d: cut(i) for d, i in quarters('codex_gas_range_4dir_v5.png').items()}),
+    'f_gas_range': common(stove()),
     'f_holo_menu': common({d: cut(i, glow=True) for d, i in quarters('codex_holo_menu_4dir_v3.png').items()}),
 }
 
@@ -82,7 +102,7 @@ for piece, dirs in WHERE.items():
 for name, a in atlases.items():
     path = pathlib.Path('art') / name
     if name.endswith('.png'):
-        a.save(path, optimize=True)
+        a.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
     else:
         a.save(path, quality=91, method=6)
     print(name, path.stat().st_size)
