@@ -2298,7 +2298,6 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .vfx-heal .vfx-beam { width:64px; height:150px; margin:-85px 0 0 -32px; background:linear-gradient(0deg, transparent, var(--vc), #fff, transparent); animation:vfx-pillar-go .5s ease-out forwards; }
 .vfx-debuff { --vc:#b983ff; --vc2:#4c2a85; }
 .vfx-crit, .vfx-slash { --vc:#fff275; --vc2:#ff4d2e; }
-#arenaFoe.foe-hit { opacity:.65; transition:opacity .08s ease; }
 .arena-scene.rushing-foe #arenaFoe { animation:foe-dizzy .14s linear infinite; }
 @keyframes foe-idle { 0%,100% { transform:translateY(0) scale(1); } 50% { transform:translateY(-4px) scale(1.02,.98); } }
 @keyframes foe-dizzy { 0%,100% { transform:translate(-3px,-2px) rotate(-4deg); } 50% { transform:translate(3px,1px) rotate(4deg); } }
