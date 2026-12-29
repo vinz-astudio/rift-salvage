@@ -299,7 +299,10 @@
       if (!D.growPlan(p?.id) || !Number.isFinite(p.end) || p.end < 0) return { id: 'blue_corn', end: 0 };
       const out = { id: p.id, end: p.end };
       if (p.n > 0 && p.ms > 0) Object.assign(out, { n: uncut(p.id, Math.min(mostGrown(p.id), Math.trunc(p.n)), p.ms, 99, D.growPlan, F.bulk.sizes), ms: Math.trunc(p.ms) });
+      if (F.bulk.sizes.includes(p.x) && p.x > 1) out.x = p.x;
       if (p.auto && D.ITEMS[p.id].tier <= F.helper.upTo[save.farmLv - 1]) Object.assign(out, { auto: true, own: [p.own, p.id].find(id => D.growPlan(id) && !D.growPlan(id).quick) || F.free });
+      if (out.auto && F.bulk.sizes.includes(p.ownN) && p.ownN > 1) out.ownN = p.ownN;
+      if (out.auto && ['order', 'less', 'corn'].includes(p.why)) out.why = p.why;
       return out;
     });
     // Every plot of a hall is there from the day it opens.
