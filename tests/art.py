@@ -52,3 +52,10 @@ print('Art passed:', len(seen), 'sprites,', round(total / 1e6, 2), 'MB')
 # The phones fetch only pictures whose fingerprint changed, so the list must be right.
 sys.path.insert(0, str(root / 'tools'))
 assert importlib.import_module('art-sums').sums() == json.loads((root / 'art-sums.json').read_text('utf-8')), 'run python tools/art-sums.py'
+# The story list shows small copies: one for the first picture of every scene, kept on the phone, and made from the picture as it is now.
+from PIL import ImageChops, ImageStat
+thumbs = importlib.import_module('story-thumbs')
+for name in thumbs.firsts():
+    assert f"'./art/story/thumb/{name}.webp'" in (root / 'sw.js').read_text('utf-8'), 'not in sw.js: thumb ' + name
+    off = ImageStat.Stat(ImageChops.difference(thumbs.small(name), Image.open(root / f'art/story/thumb/{name}.webp').convert('RGB'))).mean
+    assert sum(off) / 3 < 16, ('run python tools/story-thumbs.py', name, off)
