@@ -1,10 +1,10 @@
-"""Pack batch 1 (counter, gas range, holo menu) from painted 2x2 sheets into the game atlases.
+"""Pack repainted furniture from 2x2 sheets into the game atlases.
 Run from the repository root. Sources are read only; one scale per piece, never stretched."""
 import pathlib
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageEnhance
 from scipy import ndimage as nd
 
 SRC = pathlib.Path(sys.argv[1])          # folder holding the sheets
@@ -76,12 +76,16 @@ def same_logo(views):
     return views
 
 
-def cut(im, glow=False):
+def cut(im, glow=False, holes=False):
     rgb = np.asarray(im.convert('RGB')).astype(np.float32)
     dist = np.linalg.norm(255 - rgb, axis=2)
     lab, _ = nd.label(dist < 28)
     edge = np.unique(np.concatenate([lab[0], lab[-1], lab[:, 0], lab[:, -1]]))
     bg = np.isin(lab, edge[edge > 0])
+    if holes:  # white seen through a closed loop (a coiled cord) is backdrop too
+        size = np.bincount(lab.ravel())
+        size[0] = 0
+        bg |= (size > 80)[lab]
     alpha = np.where(bg, 0.0, 1.0)
     band = nd.binary_dilation(bg) & ~bg
     alpha[band] = np.clip(dist[band] / 95, .15, 1)
@@ -124,27 +128,59 @@ def common(ims):
     return {d: cell(i, k) for d, i in ims.items()}
 
 
+def shear(im, k):
+    """Lift or drop the long edges by k per pixel; upright lines stay upright."""
+    return im.transform(im.size, Image.AFFINE, (1, 0, 0, -k, 1, k * im.width / 2), Image.BICUBIC, fillcolor=(255, 255, 255))
+
+
 # the counter is a paint-over of its Blender base in tools/furniture-base/; the stove sheet holds the cute front drawings
 # with the back views painted over the base; the menu board is the earlier drawing with one logo
 counter = {d: cut(i) for d, i in quarters('codex_counter_blender_v2.png').items()}
 holo = {d: cut(i, glow=True) for d, i in same_logo(quarters('codex_holo_menu_4dir_v3.png')).items()}
-pieces = {'f_counter': common(counter), 'f_gas_range': common({d: cut(i) for d, i in quarters('codex_gas_range_back_v2.png').items()}), 'f_holo_menu': common(holo)}
+gas = quarters('codex_gas_range_back_v2.png')
+gas['FL'] = shear(gas['FL'], .035)      # its long edges were painted a few degrees flat
+pieces = {'f_counter': common(counter), 'f_gas_range': common({d: cut(i) for d, i in gas.items()}), 'f_holo_menu': common(holo)}
 
-# direction -> (atlas, cell). Native pictures of each direction: see drawFurn4 in iso-scene.js.
+# the last number calms each sheet to the saturation of the other pieces
+for name, sheet, calm in (('f_rust_cat', 'cat', .72), ('f_jukebox', 'jukebox', .66), ('f_trophy_shelf', 'trophy', .6)):
+    views = {d: ImageEnhance.Color(i).enhance(calm) for d, i in quarters(f'codex_{sheet}_4dir.png').items()}
+    if name == 'f_trophy_shelf':      # the shelf was painted two degrees steeper than the floor
+        views['FR'], views['BR'] = shear(views['FR'], .035), shear(views['BR'], .035)
+    pieces[name] = common({d: cut(i, holes=name == 'f_jukebox' and d == 'BR') for d, i in views.items()})
+
+# direction -> (atlas, cell). A direction that is not listed is the game's mirror of its neighbour. Native pictures of each direction: see drawFurn4 in iso-scene.js.
 WHERE = {
     'f_counter': {'FR': ('outdoor.png', 0), 'FL': ('asym-left.webp', 0), 'BR': ('asym-back.webp', 0), 'BL': ('outdoor.png', 1)},
     'f_gas_range': {'FR': ('details.webp', 24), 'FL': ('asym-left.webp', 7), 'BR': ('details.webp', 25), 'BL': ('asym-back.webp', 1)},
     'f_holo_menu': {'FR': ('details.webp', 14), 'FL': ('asym-left.webp', 3), 'BR': ('details.webp', 15), 'BL': ('asym-back.webp', 2)},
+    'f_rust_cat': {'FR': ('details.webp', 12), 'FL': ('asym-left.webp', 1), 'BR': ('details.webp', 13), 'BL': ('asym-back.webp', 10)},
+    'f_jukebox': {'FR': ('details.webp', 26), 'BR': ('details.webp', 27)},
+    'f_trophy_shelf': {'FR': ('details.webp', 6), 'FL': ('trophies-left.webp', 0), 'BR': ('details.webp', 7)},
 }
 atlases = {}
 for piece, dirs in WHERE.items():
     for d, (name, i) in dirs.items():
         a = atlases.setdefault(name, Image.open(pathlib.Path('art') / name).convert('RGBA'))
-        a.paste(pieces[piece][d], (i % 4 * S, i // 4 * S))
+        a.paste(pieces[piece][d], (i % (a.width // S) * S, i // (a.width // S) * S))
+
+
+def defringe(a, i):
+    """Barrel stove and potted moss backs were cut out with a purple rim: give the rim the house outline colour."""
+    box = (i % 4 * S, i // 4 * S, i % 4 * S + S, i // 4 * S + S)
+    px = np.asarray(a.crop(box)).copy()
+    r, g, b = (px[..., k].astype(int) for k in range(3))
+    rim = nd.binary_dilation(px[..., 3] < 40, iterations=4) & (px[..., 3] > 0) & (r - g > 10) & (b - g > 10)
+    px[rim, :3] = (0x4a, 0x2c, 0x22)
+    a.paste(Image.fromarray(px, 'RGBA'), box[:2])
+
+
+back = atlases.setdefault('furn-back.webp', Image.open(pathlib.Path('art') / 'furn-back.webp').convert('RGBA'))
+for i in (0, 4):
+    defringe(back, i)
 for name, a in atlases.items():
     path = pathlib.Path('art') / name
     if name.endswith('.png'):
         a.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
     else:
-        a.save(path, quality=91, method=6)
+        a.save(path, quality=94, method=6)
     print(name, path.stat().st_size)
