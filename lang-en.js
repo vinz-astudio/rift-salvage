@@ -3176,6 +3176,7 @@ window.RIFT_EN = {
   "脉冲微波柜": "Pulse cabinet",
   "展开或收起家具列表": "Raise or lower the furniture list",
   "按住这张卡片，拖进餐厅": "Hold this card and drag it into the diner",
+  "可放 {0}": "{0} to place",
   "可放 {0} · 已放 {1}": "{0} to place · {1} placed",
   "已放 {0}": "{0} placed",
   "占 {0} 段墙": "{0} wall sections",
