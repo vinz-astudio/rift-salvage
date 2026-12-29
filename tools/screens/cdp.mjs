@@ -9,7 +9,7 @@ export async function open({ out, lang = 'en', width = 390, height = 844, url = 
   const chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [...(process.env.CHROME ? ['--no-sandbox'] : []), '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
   let ws, id = 0; const waits = new Map(); const logs = [], handlers = [];
   const send = (method, params = {}, sessionId) => { const n = ++id; ws.send(JSON.stringify({ id: n, method, params, sessionId })); return new Promise(r => waits.set(n, r)); };
-  let ver; for (let i = 0; i < 100; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(200); } }
+  let ver; for (let i = 0; i < 300; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(200); } }
   ws = new WebSocket(ver.webSocketDebuggerUrl); await new Promise(r => ws.onopen = r);
   ws.onmessage = e => { const m = JSON.parse(e.data); if (m.id && waits.has(m.id)) { waits.get(m.id)(m.result || m.error); waits.delete(m.id); } if (m.method) handlers.forEach(f => f(m)); if (m.method === 'Runtime.exceptionThrown') logs.push('EXC ' + JSON.stringify(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text)); };
   const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -23,9 +23,11 @@ export async function open({ out, lang = 'en', width = 390, height = 844, url = 
     await s('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
     await s('Page.addScriptToEvaluateOnNewDocument', { source: "try { Object.defineProperty(Navigator.prototype, 'vibrate', { value: undefined, configurable: true }); Object.defineProperty(HTMLInputElement.prototype, 'switch', { value: true, configurable: true, writable: true }); } catch (e) {}" });
   }
-  await s('Page.navigate', { url }); await sleep(1500);
+  // On a busy computer a page takes longer than a fixed wait: what runs next must not meet an empty or half-loaded one.
+  const loaded = async () => { for (let i = 0; i < 300; i++) { if ((await s('Runtime.evaluate', { expression: `location.href.startsWith(${JSON.stringify(url)}) && document.readyState === 'complete'`, returnByValue: true }))?.result?.value) return; await sleep(100); } };
+  await s('Page.navigate', { url }); await sleep(1500); await loaded();
   if (fresh) await js(`localStorage.clear(); localStorage.setItem('rift_lang_v1', '${lang}'); localStorage.setItem('rift_boss_look_picked', '1')`);
-  await s('Page.navigate', { url }); await sleep(2500);
+  await s('Page.navigate', { url }); await sleep(2500); await loaded();
   const shot = async (name, clip) => { const r = await s('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 } } : {}) }); const f = out + '/' + lang + '-' + name + '.png'; fs.writeFileSync(f, Buffer.from(r.data, 'base64')); return f; };
   const click = async (sel, ms = 900) => { await js(`(document.getElementById(${JSON.stringify(sel)}) || document.querySelector(${JSON.stringify(sel)}))?.click()`); await sleep(ms); };
   // The card of the diner's story (story.js) would lie over a tool that is not about the story: close it, and mark every scene as read.
