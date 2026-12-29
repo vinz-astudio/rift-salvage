@@ -468,9 +468,9 @@
     // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
     const count = `<small class="tray-count">${n ? `<span>${_t`可放 ${n}`}</span>` : ''}<span>${_t`已放 ${placed}`}</span></small>`;
-    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, 48, 46, '1px') : buildPic(f);
-    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><b>${f.name}</b><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${ready ? count : ''}${
-      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button>${count}</div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${count}</div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
+      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = deselect;
