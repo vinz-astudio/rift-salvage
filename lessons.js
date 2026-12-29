@@ -58,6 +58,15 @@
   const mine = () => S().dishes.filter(d => !d.isUR);   // cooked by the player, not found as a recipe
   const stars = k => Math.max(0, ...mine().map(d => d[k] || 0)), some = fit => mine().some(fit) ? 1 : 0;
   const onSale = () => S().dishes.filter(d => S().menu[d.id]?.active).length;
+  // What runs out first can only be told for food that the menu uses, in a list that is sorted by it and hides nothing.
+  const firstOut = () => {
+    if (!onSale()) return (S().dishes.length ? prices('[data-toggle-dish]', _t('先让 1 道菜开卖，才知道哪样先用完')) : cook(_t('先做出 1 道菜，出菜后会自动加进菜单')))();
+    const way = stock('', '')();
+    if (way[0] || way[1]) return way;
+    if (has('.drop-list')) return ['', _t('选「最快用完」')];
+    if (has('[data-stock-key="sort"]') && $('restStockPane').querySelector('[data-stock-key="sort"]').value !== 'soon') return ['[data-stock-key="sort"]', _t('点这里，选「最快用完」')];
+    return has('.stock-list .stock-row:first-child em:not(.off)') ? ['.stock-list .stock-row:first-child [data-stock]', _t('点开第一项，看看还够用多久')] : ['', _t('筛选都选「全部」，第一项就是最先用完的')];
+  };
   const foods = d => Object.keys(d.materials || {}).filter(id => D.ITEMS[id] && !D.isSpice(id)).length;
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
   const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
@@ -126,7 +135,7 @@
       ['find', _t('筛选或排序 1 次库存'), _t('可以按类别、等级筛选，也可以只看快用完的。点上面的分类也算。'), () => n('stock_sort'), 1, stock('[data-stock-cat]', _t('点一个分类，只看那一类'))],
       ['pots', _t('打造 3 样厨具'), _t('厨具也会解锁战斗技能。'), pots, 3, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」'))]
     ], [
-      ['full', _t('菜单的食材都够用 60 分钟'), _t('每一样都要够。看「素材库存」最缺哪一类，就去收集、培育或订货，再打开这一页看结果。'), () => n('stock_min'), 60, stock('', _t('先补最快用完的那一样，菜单上每样都够 60 分钟就完成'))],
+      ['full', _t('查看最先用完的食材'), _t('在「素材库存」按「最快用完」排序，点开第一项。厨师会补的食材排在后面。'), () => n('stock_first') || (S().lessons.n.stock_min >= 60 ? 1 : 0), 1, firstOut],
       ['pots2', _t('打造 6 样厨具'), _t('有些手法要先摆出对应的炉灶，才能卖那种菜。'), pots, 6, tools('[data-make]:not(:disabled)', _t('材料够了就点「打造」'))]
     ]] },
     { id: 'decorate', title: _t('布置餐厅'), art: 'table', pack: { char_wood: 6, rust_plate: 4 }, levels: [[

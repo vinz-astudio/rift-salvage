@@ -109,6 +109,20 @@ for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.story.seen 
 { const b = boot(), T = b.T._test; b.s.guide.at[1] = 99; let n = 0; assert(b.T.before(1, () => n++));
   T.tick(); assert.equal(T.cur.s.id, 'open'); T.close(); assert.equal(n, 0, 'not after the opening'); T.tick(); assert.equal(T.cur.s.id, 'diner'); T.close(); assert.equal(n, 1); }
 
+// ---- A diner that has just grown tells the scene of its level at once, and the card of what it opens follows.
+{ const b = boot(), T = b.T._test; b.s.story.seen = ['open']; let n = 0; b.s.floor = 2;
+  assert(b.T.grown(3, () => n++), 'told at once'); assert.equal(T.cur.s.id, 'f3'); assert.equal(n, 0); T.close(); assert.equal(n, 1, 'then the card');
+  assert(!b.T.grown(3, () => n++), 'read: no second time'); b.s.floor = 3; assert(!b.T.grown(4, () => n++), 'no scene at level 4'); assert.equal(n, 1); }
+{ const b = oldSave(a => ({ floor: 4 })), T = b.T._test; T.tick(); T.close(); b.s.floor = 6; assert(b.T.grown(7)); assert.equal(T.cur.s.id, 'f7', 'the new one, not the ones an old save had reached'); T.close(); assert.deepEqual(drain(b), []); }
+{ const b = boot(); b.s.story.seen = ['open']; b.s.floor = 2; b.G.save(); b.T.grown(3); assert.deepEqual(drain(boot(b.db)), ['f3'], 'left before the end: told again'); }
+assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.grown(lv, card)'), 'the expansion tells it');
+
+// ---- A rare recipe tells its story as soon as the news of it is closed, over a page too, and after any scene of the diner that waits.
+{ const b = boot(), T = b.T._test; b.s.story.seen = ['open']; b.s.urUnlocked.push('ur_04'); b.T.holdDish('ur_04'); T.tick(); assert(!T.cur, 'not under its own news');
+  b.T.foundDish('ur_04'); assert.equal(T.cur.s.id, 'r_lobster'); T.close(); assert.deepEqual(drain(b), []); }
+{ const b = boot(), T = b.T._test; b.s.story.seen = ['open']; b.s.floor = 2; b.s.urUnlocked.push('ur_03'); b.T.foundDish('ur_03'); assert.equal(T.cur.s.id, 'f3', 'the diner first'); T.close(); T.tick(); assert.equal(T.cur.s.id, 'r_soup'); T.close(); }
+assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.foundDish(r.id)'), 'a rare find tells it');
+
 // ---- The gift of the last scene: once, when skipped too, nothing if owned.
 { const b = boot(); b.s.floor = lastFloor(b); assert(plain(b.T._test.SCENES.find(s => s.id === 'f26').reach()), 'the last floor tells it');
   assert(b.T._test.play('f26')); b.T._test.close(); assert.equal(b.s.rares.filter(x => x === 'ur_rice').length, 1, 'skipped: the gift is there'); assert(b.s.urUnlocked.includes('ur_rice'));

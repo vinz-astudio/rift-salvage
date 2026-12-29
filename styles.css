@@ -1786,7 +1786,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 /* Two routes, with a separate camera shortcut. */
 .mission-view { background:radial-gradient(ellipse at 95% 8%,#804e37,transparent 48%),#252331; }
 #missions { overflow-x:hidden; overscroll-behavior-x:none; display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content; gap:12px; }
-#missions[hidden] { display:none; }
+#missions[hidden], .cruise-ruin > .adv-top { display:none; }
 #missions .route-card {
   position:relative; isolation:isolate; overflow:hidden; width:100%; display:flex; flex-direction:column;
   align-items:flex-start; justify-content:center; min-height:clamp(162px,24 * var(--vh),240px); gap:6px; padding:16px;
@@ -2340,7 +2340,8 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 [data-unequip] small { max-width:100%; white-space:normal; }
 #farmHint { border:1px solid #7a5a45; background:#241f29f0; padding:6px 10px; border-radius:10px; }
 /* The view scrolls over the land. The greenhouse picture is cut once; every hall puts a strip of floor in at the cut. */
-.farm-world { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; }
+/* No bounce at either end; where a phone bounces all the same, the greenhouse shows and not the page behind it. */
+.farm-world { position:absolute; inset:0; overflow-x:hidden; overflow-y:auto; overscroll-behavior:none; background:url('./art/greenhouse.webp') center / 100% 100% no-repeat; -webkit-overflow-scrolling:touch; }
 #farmLand { --halls:0; position:relative; width:100%; height:calc(100cqh + var(--halls) * var(--strip)); }
 #farmLand > i { position:absolute; left:0; right:0; background:url('./art/greenhouse.webp') 0 0 / 100% 100cqh no-repeat; }
 #farmLand > .floor-top { top:0; height:calc(var(--cut) + 1px); }

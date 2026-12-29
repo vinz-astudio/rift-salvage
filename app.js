@@ -1295,12 +1295,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade'); paintPages();
     return ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: lv ? _t`扩建到 ${lv} 级` : more.length ? _t('补送的奖励') : _t('补送的菜谱'), text, yes: _t('好') });
   }
-  // After an expansion to the level now reached: the gifts, then the card.
+  // After an expansion to the level now reached: the gifts, then the scene of the story of that level (when it has one), then the card.
   function afterExpand() {
     lockIn();
-    const gifts = handOutGifts();
+    const gifts = handOutGifts(), lv = dinerLevel(), card = () => showOpens(lv, gifts);
     saveState();
-    showOpens(dinerLevel(), gifts);
+    if (!window.RIFT_STORY?.grown(lv, card)) card();
   }
   // On load: gifts owed to a save from before, once, as one message.
   // The first-win gifts of bosses already beaten come in the same message.
@@ -1345,7 +1345,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { name, desc } = rareText(r), page = Object.values(CODEX).flat().find(([tab]) => tab === r.tab)[1];
     const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
-    setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: r.tab === 'recipe' ? recipePage(D.UR_RECIPES.find(x => x.id === r.id), 104) : D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }); paintPages(); }, 700);
+    window.RIFT_STORY?.holdDish(r.id);   // the story of a rare dish follows the news of it
+    setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: r.tab === 'recipe' ? recipePage(D.UR_RECIPES.find(x => x.id === r.id), 104) : D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }).then(() => window.RIFT_STORY?.foundDish(r.id)); paintPages(); }, 700);
   }
   function pushEvent(txt) {
     if (away) return;
@@ -7361,8 +7362,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Only what changed is written, into the keys that are there already.
   function renderStock() {
     const pane = $('restStockPane'), v = stockView, rows = stockRows(), byId = new Map(rows.map(r => [r.id, r])), shown = rows.filter(stockFits);
-    const known = rows.filter(r => r.use);
-    if (known.length) noteBest('stock_min', Math.min(999, Math.floor(Math.min(...known.map(r => r.left)) * 60)));
     const fresh = !v.order || !pane.querySelector('.stock-list');
     if (fresh) v.order = shown.sort(STOCK_BY[v.sort]).map(r => r.id);
     const added = shown.map(r => r.id).filter(id => !v.order.includes(id));
@@ -7382,6 +7381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (cat) return stockFind({ cat: v.cat === cat.dataset.stockCat ? '' : cat.dataset.stockCat });
         if (!row) return;
         v.open = v.open === row.dataset.stock ? '' : row.dataset.stock;
+        if (v.open && v.sort === 'soon' && v.open === v.order[0] && menuUse()[v.open]) noteGuide('stock_first');
         noteGuide('stock_look'); renderStock();
         row.parentElement.scrollIntoView?.({ block: 'nearest' });
       };

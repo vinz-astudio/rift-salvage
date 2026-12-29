@@ -10,8 +10,8 @@
 
   // ---- The script. Who speaks: '' the narrator (no name), a, y, m, o, c, k below. Each picture is ./art/story/<name>.webp (3:2, 720 x 480).
   const WHO = { a: _t('阿禾'), y: _t('你'), m: _t('商人'), o: _t('老人'), c: _t('信使'), k: _t('老厨师') };
-  const level = () => S().floor + 1, floor = n => () => level() >= n, upTo = n => _t`扩建到 ${n} 级`;
-  const done = ch => () => Q.over(ch), learned = id => () => S().urUnlocked.includes(id), found = _t('找到某一道奇珍菜');
+  const level = () => S().floor + 1, floor = n => Object.assign(() => level() >= n, { lv: n }), upTo = n => _t`扩建到 ${n} 级`;
+  const done = ch => () => Q.over(ch), learned = id => Object.assign(() => S().urUnlocked.includes(id), { dish: id }), found = _t('找到某一道奇珍菜');
   const SCENES = [
     { id: 'open', title: _t('他没开成的店'), when: _t('故事的开头'), reach: () => true, pics: [
       ['rumor', [['', _t('世界崩坏以后，干净的食物越来越少，会做饭的人变得比黄金还珍贵。')],
@@ -172,9 +172,11 @@
 
   // ---- The scene is calm: the diner, the expedition or the factory, and nothing else open that the player has to answer first.
   const lit = sel => [...document.querySelectorAll(sel)].some(x => x.offsetParent);
-  const calm = () => !document.hidden && $('coverScreen').classList.contains('hidden') && ['rest', 'hub', 'map', 'farm'].includes(G.mainMode) && !G.fighting && !G.visiting && !G.editMode && !G.window
+  // Nothing on the screen that the player has to answer first. A scene that is due (see below) asks no more than this: it covers a page or the camera.
+  const clear = () => !document.hidden && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && !G.editMode
     && $('awayCard').hidden && $('advCard').hidden && $('farmSheet').hidden && $('duelStage').hidden && $('traderCall').hidden && $('guideTalk').hidden
     && !has('.merchant-modal.open') && !has('.ask-modal.open') && !lit('.loot-card');
+  const calm = () => clear() && ['rest', 'hub', 'map', 'farm'].includes(G.mainMode) && !G.window;
 
   // ---- The card. One scene is on it at a time: cur = { s: scene, p: picture, i: line, then: what comes after }.
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -239,20 +241,46 @@
   $('storyNext').onclick = next; $('storySkip').onclick = close;
   $('storyPic').onclick = next; $('storyText').onclick = next;
 
-  // ---- When: calm, and the first one waiting in script order.
+  // ---- When. A scene plays by itself when the screen is calm, the first one waiting in script order. One whose cause has just happened (the diner
+  // grew, a rare recipe was found) is told at once, wherever the player is, and the scenes of the diner's growth always come before those of the recipes.
+  const due = new Set(), held = new Set();   // ids to tell as soon as the screen is clear, and ids that wait for the news of their recipe to be closed
+  const ready = s => wants(s) && !held.has(s.id);
+  const dueNow = () => SCENES.find(s => due.has(s.id) && ready(s));
+  const pick = () => {
+    const now = dueNow();
+    if (now && clear()) return SCENES.find(s => s.reach.lv && ready(s)) || now;
+    return calm() ? SCENES.find(ready) : null;
+  };
   function tick() {
     if (document.hidden || cur) return;
     settle();
-    if (calm() && SCENES.find(wants)) play(SCENES.find(wants).id);
+    const s = pick();
+    if (s) play(s.id);
   }
   // True while a story plays or is about to: the quest keeps its cards, talks and bar back.
-  const busy = () => !!cur || (!!SCENES.find(wants) && calm());
+  const busy = () => !!cur || !!pick();
   // A set of the quest was just finished: its story comes before the closing card. False when there is none to tell.
   function before(ch, after) {
     const s = SCENES.find(x => x.id === SET_ID[ch]);
     if (!s || !wants(s)) return false;
     thens[s.id] = after;
     return true;
+  }
+
+  // The diner has just grown to this level (app.js): its scenes are told at once, and `after` follows them. False when there is none to tell.
+  // Closed before the end, a scene is not read, and tick() tells it again.
+  function grown(lv, after) {
+    settle();
+    const list = SCENES.filter(s => s.reach.lv === lv && ready(s)), from = i => i < list.length ? play(list[i].id, () => from(i + 1)) : after?.();
+    if (!list.length || cur) return false;
+    from(0);
+    return true;
+  }
+  // A rare dish has just been found (app.js): its scene waits while the news of it is up, then comes at once.
+  const holdDish = dish => SCENES.forEach(s => { if (s.reach.dish === dish) held.add(s.id); });
+  function foundDish(dish) {
+    SCENES.forEach(s => { if (s.reach.dish === dish) { held.delete(s.id); due.add(s.id); } });
+    tick();
   }
 
   // ---- The page: every scene, the read ones to read again, the others as a question mark and what opens them.
@@ -290,6 +318,6 @@
 
   settle();
   setInterval(tick, 250);
-  window.RIFT_STORY = { row, busy, before, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
+  window.RIFT_STORY = { row, busy, before, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
     _test: { SCENES, WHO, SET_ID, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; G.save(); } } };
 })();
