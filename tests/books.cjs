@@ -23,8 +23,8 @@ s.guide.done = true; Object.assign(s, { rep: 500, gold: 1e6, floor: 4, vault: { 
 
 // Two open hours, second by second: all gold that moved is in the books, whatever minute it moved in.
 const run = sec => { for (let i = 0; i < sec; i++) { now += 1000; for (const e of s.staff) e.stamina = e.mood = 100; s.rep = 500; g.clock(); } };
-const start = s.gold; run(3600);
-{ const { hour, today } = g.read(); assert.equal(today.net, s.gold - start); assert(hour.in > 0 && hour.food > 0 && hour.pay > 0 && hour.fine > 0, JSON.stringify(hour)); assert.equal(hour.out, hour.food + hour.pay + hour.fine); }
+const start = s.gold; run(3600);   // the big delivery of the first minute is out of the hour by now: food is looked for in the day
+{ const { hour, today } = g.read(); assert.equal(today.net, s.gold - start); assert(hour.in > 0 && today.food > 0 && hour.pay > 0 && hour.fine > 0, JSON.stringify(hour)); assert.equal(hour.out, hour.food + hour.pay + hour.fine); }
 run(1800); const mid = s.gold, at = g.read().today.net; run(1800);
 { const { mins, hour, today } = g.read(); assert.equal(mins, 60); assert.equal(today.net, s.gold - start); assert.equal(today.net - at, s.gold - mid); assert(hour.in < today.in * .7, 'only the last hour'); assert.equal(hour.pay, 400, 'one hour of pay for everybody'); assert(s.books.min.length <= 60); }
 
