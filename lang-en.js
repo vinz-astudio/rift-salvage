@@ -4244,6 +4244,7 @@ window.RIFT_EN = {
   "同时做菜": "At once",
   "每小时客流": "Guests/h",
   "门外可排": "Queue",
+  "评分看菜、满意度和装潢": "The rating counts dishes, satisfaction and decor",
   "评分里最弱的是菜：做星级更高的菜": "The weakest part of the rating is dishes: cook dishes with more stars",
   "评分里最弱的是满意度：别让客人等太久": "The weakest part of the rating is satisfaction: don't keep guests waiting",
   "评分里最弱的是装潢：摆上不同种类的家具": "The weakest part of the rating is decor: put up different kinds of furniture",

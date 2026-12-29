@@ -280,7 +280,7 @@
     const r = readRating(), goal = D.FAME.deserved(r.score), drift = D.FAME.pull(state.rep, r.score), weak = D.FAME.weakest(r);
     const part = (name, n, most) => `<div class="rating-row"><span>${name}</span><div class="books-bar" aria-hidden="true"><i class="left" style="width:${100 * n / most}%"></i></div><b>${Math.round(n)}/${most}</b></div>`;
     const way = state.rateHold > 0 ? _t`再接待 ${state.rateHold} 位客人后开始评分` : drift > 0 && state.rep < goal ? _t('名声在上升，慢慢升到应得名声') : drift < 0 && state.rep > goal ? _t('名声在下降，最多每天 5%') : _t('名声稳定');
-    const tip = weak === 'dish' ? _t('评分里最弱的是菜：做星级更高的菜') : weak === 'happy' ? _t('评分里最弱的是满意度：别让客人等太久') : _t('评分里最弱的是装潢：摆上不同种类的家具');
+    const tip = !state.ratings ? _t('评分看菜、满意度和装潢') : weak === 'dish' ? _t('评分里最弱的是菜：做星级更高的菜') : weak === 'happy' ? _t('评分里最弱的是满意度：别让客人等太久') : _t('评分里最弱的是装潢：摆上不同种类的家具');
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
         <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
