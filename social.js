@@ -751,6 +751,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
     const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
+    // The excuses (借口录, fun.js) under the medals, the one on the lips first. A tap opens the sheet. Nothing while none is owned.
+    const said = (window.RIFT_FUN?.book(st).lines || []).sort((a, b) => b.on - a.on);
+    const excuses = said.length ? `<div class="social-sub">${_t`借口录 ${said.length} 句`}</div><div class="me-excuses">${said.map(l => `<button type="button" class="me-excuse${l.on ? ' on' : ''}" data-book>“${l.line}”${l.on ? `<small>${_t('挂在嘴边')}</small>` : ''}</button>`).join('')}</div>` : '';
     meTabs('me');
     $('socialBody').innerHTML = `
       <div class="me-pass">
@@ -761,6 +764,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="me-stats">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
       </div>
+      ${excuses}
       <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
@@ -768,6 +772,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('meLook').onclick = () => { closeModal(); G.openLook(); };
     $('meDiner').onclick = () => G.nameDiner();
     $('meAccount').onclick = () => { closeModal(); G.openAccount('account'); };
+    document.querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { G.cue('tap'); G.openExcuses().then(() => { if (view === 'me') renderMe(); }); }; });     // the sheet opens over this page; the order may have changed when it closes
     act('frame', renderMe, id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
   }
   const act = (attr, draw, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); G.save(); draw(); G.hud(); }; });
@@ -776,6 +781,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderMarks() {
     const st = G.state, marks = H.look(st, G.codexBook(true)), h = H.of(st), medals = marks.filter(m => m.tier);
     const gotCount = medals.filter(m => m.got).length, totalCount = medals.length, pct = totalCount ? Math.round(gotCount * 100 / totalCount) : 0;
+    // The places engraved: those of ordinary weeks on one line, those of fun weeks (RIFT_FUN.isFun) on a line of their own, with the month of the week.
+    const isFun = x => !!window.RIFT_FUN?.isFun(x.week), plain = h.engraved.filter(x => !isFun(x)).slice(-3), fun = h.engraved.filter(isFun).slice(-3);
+    const funPlace = x => { const mo = new Date(window.RIFT_FUN.startOf(x.week) + 8 * 3600000).getUTCMonth() + 1; return _t`🦆 娱乐周 ${mo} 月 第 ${x.place} 名`; };
     meTabs('marks');
     // One line per mark. A mark with a frame and a medal gives both at once; the last boss frame has no medal of its own.
     const row = m => {
@@ -784,7 +792,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         : m.got ? (m.tier ? `<button class="pill-btn ${shown ? 'on' : ''}" data-show="${m.id}" aria-pressed="${shown}">${shown ? _t('展示中') : _t('展示')}</button>` : `<span class="mark-got">✓</span>`)
         : m.event ? `<button class="pill-btn" data-goevent>${_t('去活动')}</button>` : `<span class="mark-now">${m.low && !m.now ? '—' : amount(m, m.now)}<small>/ ${amount(m, m.need)}</small></span>`;
       return `<div class="mark ${m.got ? 'got' : m.ready ? 'ready' : ''}">${m.tier ? H.medal(m.id, 34) : faceOf(m.frame, 40)}<div class="mark-text"><b>${m.name}${h.times[m.id] > 1 ? ' ×' + h.times[m.id] : ''}</b><small>${m.how}${m.tier && m.frame ? _t(' · 附头像框') : ''}</small>
-        ${m.id === 'rave3' && h.engraved.length ? `<small class="engraved">${h.engraved.slice(-3).map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
+        ${m.id === 'rave3' && plain.length ? `<small class="engraved">${plain.map(x => _t`第 ${x.week - window.RIFT_EVENTS.FIRST + 1} 周 第 ${x.place} 名`).join(' · ')}</small>` : ''}${m.id === 'rave3' && fun.length ? `<small class="engraved fun">${fun.map(funPlace).join(' · ')}</small>` : ''}${m.got || m.ready || m.event ? '' : `<span class="mark-bar"><i style="width:${Math.floor(m.share * 100)}%"></i></span>`}</div>${key}</div>`;
     };
     $('socialBody').innerHTML = `${h.open ? '' : closedNote(_t('开放后达到目标，就能领取勋章和头像框。首领时间从开放后开始记录。'))}
       <div class="marks-pass">

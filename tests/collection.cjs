@@ -10,7 +10,7 @@ function boot(db = {}) {
   const get = id => els[id] ??= make();
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, Image: function () {}, document: { getElementById: get, createElement: make, querySelector: () => null, querySelectorAll: list, addEventListener: noop, activeElement: null, body: make(), documentElement: make() },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'dish-notes', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app', 'guide', 'story']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'dish-notes', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app', 'guide', 'story']) {
     let src = read(f + '.js');
     if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, codexView, codexList, dishPage, inBook, collected, collectedCount, starCorner, lineStars, dishWord, codexBook };\n})();');
     vm.runInContext(src, c, { filename: f + '.js' });

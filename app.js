@@ -2402,12 +2402,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ringCombo = () => activeTarget?.battle ? activeTarget.battle.combo : capCombo;
   function captureSpan() {
     const b = activeTarget.battle;
+    if (activeTarget.boss?.fun) return activeTarget.boss.span;                // the fun week: nothing widens it, no combo, weapon or skill
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(ringCombo(), 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
   // The share of the arc, around its middle, that counts as precise.
-  const coreShare = () => activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
+  const coreShare = () => activeTarget.boss?.fun ? 1 : activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
@@ -2416,6 +2417,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const PACE = { fast: [_t('⚡ 极速 · 额外数量'), '#98ffae'], normal: [_t('普通数量'), '#ffe7b8'], slow: [_t('迟缓 · 最低数量'), '#ff9d8a'] };
   function paintPace() {
     const el = $('capPaceTxt');
+    if (activeTarget.boss?.fun) return;                                     // the fun week: the line under the ring is the word of the lock (funKeys)
     if (activeTarget.battle) {                                              // fights are rated at the end, only finds go by laps
       const alert = activeTarget.boss && capTravel >= 360;
       el.textContent = alert ? _t('当心！下圈受击') : _t('破防蓄力 ') + Math.floor(activeTarget.battle.charge || 0) + '%';
@@ -2434,6 +2436,28 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const between = (near, far) => near + Math.random() * (far - near);
   const FAKE = '#57d957';                    // the one thing that tells a fake arc from a real one
   const hasGame = (boss, game) => window.RIFT_ADVENTURE.plays(boss, game);      // a boss in hell plays two games at once
+  // ---- The fun week (fun.js): a boss who holds his breath. The arc is as wide as he says and is put 60 to 300 degrees ahead; the pointer keeps its way.
+  function placeFun() {
+    const span = captureSpan(), [near, far] = window.RIFT_FUN.AHEAD, gap = between(near, far);
+    capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
+  }
+  // Both keys grey out while he chokes on the water, and a word says so.
+  function funKeys(t) {
+    const shut = t.lock > 0;
+    if (t.keysShut === shut) return;
+    t.keysShut = shut;
+    for (const id of ['triggerPad', 'rightPad']) { const key = $(id); key.classList.toggle('choked', shut); key.setAttribute('aria-disabled', String(shut)); }
+    changeText($('capPaceTxt'), shut ? _t('呛到水') : '');
+  }
+  // He swells while he rushes and sinks while he breathes: the CSS `scale` of the foe, which no press and no frame has to lay out. The track takes the shade of `slack`.
+  // Nothing moves for a player who asked for stillness.
+  function funLook(t, breath) {
+    if (t.breath === breath) return;
+    t.breath = breath;
+    $('captureRing').classList.toggle('slack', breath);
+    if (stillness()) return;
+    const scene = $('arenaScene').classList; scene.toggle('fun-breath', breath); scene.toggle('fun-rush', !breath);
+  }
   function placeArc() {
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
@@ -2780,7 +2804,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
-    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
@@ -2921,8 +2945,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const changeText = (el, text) => { if (el && el.textContent !== String(text)) el.textContent = text; };
   const changeHtml = (el, html) => { if (el.madeOf !== html || html.includes('fired')) { el.madeOf = html; el.innerHTML = html; } };      // rapid taps repaint ten times a second; what stays the same is left alone, but a skill that fires again lights up again
+  // The fun week: the hits in the middle, and the ring around it fills with them. No health, charge, hearts, skills or combo.
+  function paintFun(b, boss) {
+    const hits = b.funHits || 0, life = $('enemyLife');
+    if (b.scoreShown !== hits) { b.scoreShown = hits; life.classList?.add?.('score'); life.innerHTML = `<small>${_t('命中')}</small><b>${hits} / ${boss.need}</b>`; }
+    $('enemyHpRing').style?.setProperty?.('--hp', (hits / boss.need * 100).toFixed(2));
+    changeText($('enemyPhase'), _t('娱乐周'));
+    for (const id of ['foeBuffs', 'foeDebuffs', 'arenaCombo']) changeHtml($(id), '');
+  }
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
+    if (boss?.fun) return paintFun(b, boss);
     const { ELEMENTS } = window.RIFT_ADVENTURE;
     const phase = bossPhase(b);
     const life = b.hp + ' / ' + b.max;
@@ -3200,12 +3233,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (b.hp <= 0) return false;
     b.spent = (b.spent || 0) + elapsed;
     if (!target.boss) return false;
-    const left = Math.max(0, Math.ceil(BOSS_LIMIT - b.spent / 1000));
+    const limit = target.boss.limit || BOSS_LIMIT, left = Math.max(0, Math.ceil(limit - b.spent / 1000));
     if (left !== target.left) {
       target.left = left;
       const el = $('foeClock');
-      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= 20); }
-      if (left === 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
+      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= Math.min(20, limit / 3)); }
+      if (left === 30 && limit > 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
     }
     if (target.boss.grow?.(b.spent / 1000)) {                              // a new ring joins with the next target
       $('captureRing').classList.add('play-' + target.boss.joined.id);
@@ -3226,6 +3259,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
     if (!dock || dock.inert === on) return;
     dock.inert = $('btnMe').inert = on;      // the player's pages lead to other diners and event fights dock.classList?.toggle?.('battle-locked', on);
+    paintExcuseKey();                        // the key of the book of excuses is gone in a fight
   }
   function pauseFight() {
     const t = activeTarget;
@@ -3242,9 +3276,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + `<div class="pause-keys"><button class="pill-btn amber" id="pauseGo">${_t('继续')}</button>`
       + (menu.restart ? `<button class="pill-btn" id="pauseAgain">${_t('重来')}</button>` : '')
       + `<button class="pill-btn" id="pausePrep">${_t('整备')}</button><button class="pill-btn danger" id="pauseQuit">${_t('退出')}</button></div>`
+      + (window.RIFT_FUN?.book(state).lines.length ? `<button class="pill-btn pause-book" id="pauseBook">${_t('📒 借口录')}</button>` : '')       // the book of excuses, over the pause
       + `<small>${[menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
     const still = go => () => { if (activeTarget === t && t.paused) go(); };
     $('pauseGo').onclick = still(resumeFight);
+    if ($('pauseBook')) $('pauseBook').onclick = still(openExcuses);                   // closing it leads back to this pause: the fight stays paused
     $('pausePrep').onclick = still(() => { t.prep = true; lockDock(); openDrawer('trip', 'gear'); });
     if (menu.restart) $('pauseAgain').onclick = still(() => { t.leave(); menu.restart(); });
     let sure = false;                                                        // leaving takes a second tap
@@ -3297,6 +3333,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function pressCapture(right = false) {
     if (mode !== 'capture' || activeTarget.paused || activeTarget.ending) return;
     if (capHoldUntil || activeTarget.intro > 0 || activeTarget.rush?.intro > 0) return void window.BistroAudio.touch?.();
+    if (activeTarget.lock > 0) return void window.BistroAudio.touch?.();      // the fun week: he is choking on the water, both keys are locked
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -3307,13 +3344,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
   const rollArcZone = () => {
-    if (!activeTarget?.arena) return;
+    if (!activeTarget?.arena || activeTarget.boss?.fun) return;
     // A boss of colours: the colour says which key, not the side of the ring.
     if (hasGame(activeTarget.boss, 'colour')) { activeTarget.arcZone = Math.random() < .1 ? 'purple' : Math.random() < .5 ? 'right' : 'left'; return; }
     activeTarget.arcZone = Math.random() < .22 ? 'purple' : (rightBonus() ? 'right' : 'left');
   };
   const zoneColor = zone => zone === 'purple' ? '#c85cff' : zone === 'right' ? '#ff7849' : '#3ce8ff';
   function showHandBonus() {
+    if (activeTarget?.boss?.fun) return;                                    // both keys do the same
     const zone = activeTarget?.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : (rightBonus() ? 'right' : 'left');
     const isPurple = zone === 'purple', right = zone === 'right';
     for (const [id, side] of [['triggerPad', false], ['rightPad', true]]) {
@@ -3343,6 +3381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
+    else if (target.boss?.fun) placeFun();
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${D.rarity(t.id)}素材 · ${target.def.shape.length} 格`;
@@ -3389,7 +3428,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b>${chips('red', 4)}</div>`;
 
     captureStage().innerHTML = target.arena ? `
-      <div class="capture-wrap arena" style="--rc:${t.color}">
+      <div class="capture-wrap arena${target.boss?.fun ? ' fun' : ''}" style="--rc:${t.color}">
         <div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
           <div class="foe-corners">
             <div class="foe-corner left">
@@ -3397,7 +3436,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               <div class="foe-icons" id="foeBuffs"></div>
             </div>
             <div class="foe-corner right">
-              <div class="foe-tools">${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
+              <div class="foe-tools">${target.boss ? `<div class="foe-clock" id="foeClock" role="timer">⏱ ${target.boss.limit ? Math.floor(target.boss.limit / 60) + ':' + String(target.boss.limit % 60).padStart(2, '0') : '2:00'}</div>` : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
           </div>
@@ -3412,7 +3451,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
         <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
           ${heatHtml()}
-          <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
+          <div class="ring-stage${target.boss?.fun ? ' play-fun' : target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
             <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
@@ -3515,6 +3554,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
       const acceleration = 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
+      if (target.boss?.fun) {                                              // the fun week: the speed comes from his breath. The pointer and the clock go on, whatever the keys do
+        const speed = target.boss.at(target.clock);
+        capAngle = (capAngle + capDir * speed * dt + 360) % 360;
+        if (target.lock > 0) { target.lock = Math.max(0, target.lock - dt); funKeys(target); }
+        funLook(target, speed < target.boss.top * .4);
+        paintRing();
+        capRaf = requestAnimationFrame(loop);
+        return;
+      }
       const c = target.clock * (target.boss?.flow || 1), wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
       target.tide = tide;
@@ -3545,6 +3593,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
+    if (activeTarget.boss?.fun) return judgeFun(hit);
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
@@ -3592,6 +3641,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ...(heavy && activeTarget.arena ? [{ transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(1.14,0.86)`, offset: .55 }] : []),     // held for a moment: the hit has weight; the pointer never stops
       { transform: 'none' }
     ], heavy ? activeTarget.arena ? 270 : 190 : 120);
+  }
+  // The fun week: a hit counts and the next arc is put ahead; a miss locks both keys for a second while the pointer and the clock go on.
+  // There is no pause of the pointer after a press (capHoldUntil), and nothing but the hits and the time of the last one is kept.
+  function judgeFun(hit) {
+    const t = activeTarget, b = t.battle, boss = t.boss, deg = capAngle;
+    b.funPresses++;
+    if (!hit) {
+      t.lock = boss.lock; funKeys(t);
+      tapReact(deg, 'miss'); tipPop(deg, _t('呛到水'), 'miss'); cue('miss'); impact([60, 30, 60], true);
+      return;
+    }
+    b.funHits++; b.funLast = Math.min(boss.limit * 1000, Math.round(b.spent || 0));
+    placeFun();
+    tapReact(deg, 'plain'); cue('hit'); impact(42);
+    paintScore();
+    if (b.funHits >= boss.need) endFight(t, true, () => t.finish(true));
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
     const was = activeTarget.battle.combo, deg = capAngle;
@@ -4577,7 +4642,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
   const wallIcon = f => {
     const i = D.WALL_ITEMS.indexOf(f);
-    return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 50}%"></span>`;
+    return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
   };
   function renderWallLooks(root, redraw) {
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
@@ -8165,11 +8230,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!f) { tray.innerHTML = ''; return; }
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), n = stockOf(f.id), ok = wall || out ? state.gold >= f.cost : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
-    const pull = n && !$('buildPanel').classList.contains('up'), price = f.rare ? '' : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`;
+    const pull = n && !$('buildPanel').classList.contains('up'), price = f.rare || f.prize ? '' : `<span class="tray-cost">${wall || out ? COIN + D.money(f.cost) : craftText(f)}</span>`;   // a prize piece (D.WALL_ITEMS) has no price and no buy key
     tray.innerHTML = `<div class="tray-card ${pull ? 'ready' : ''}" data-tray="${f.id}">${buildPic(f)}<div><b>${f.name}</b><br>${n ? _t`可放 ${n} · 已放 ${placed}` : _t`已放 ${placed}`} · ${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}${
-      pull ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : price}</div>${pull ? '' : `<div class="tray-keys">${f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+      pull ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : price}</div>${pull ? '' : `<div class="tray-keys">${f.rare || f.prize ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}>${wall || out ? _t('购买') : _t('制作')}</button>`}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!pull) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
-    if (!pull && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
+    if (!pull && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (out || wall || !canCraft(f)) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = () => { buildPick = null; select(null); };
   }
   function renderBuild() {
@@ -8240,7 +8305,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info.innerHTML = _t('点卡片放置或选中待命站位，点地面空位或长按拖动调位置，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS.filter(f => !f.prize || stockOf(f.id) || state.walls.items.some(n => n.id === f.id)) : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
     // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
     const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
     const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
@@ -8248,7 +8313,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id), lv = waits(f);
       if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
-      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
+      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : f.prize ? _t('已全部挂好') : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
     }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => {
@@ -8406,6 +8471,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (now === meShown) return;
     meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
   }
+  // The book of excuses (借口录, fun.js). Its key hangs at the lower right of the face once the first excuse is owned. In a fight (the dock is locked) it is gone,
+  // so the top bar is as it was; the pause menu of the fight has a key of its own (paintPause).
+  function paintExcuseKey() {
+    const key = $('btnExcuse');
+    if (key) key.hidden = !window.RIFT_FUN?.book(state).lines.length || !!$('bottomDock')?.inert;
+  }
+  // One sheet, the game's own card (ASK): the lines of the bosses beaten, a tap puts one on the lips (honors.fun.say), "on the lips" is what a lost fight says (adventure.js).
+  // Opened from the key above, from the pause of a fight and from the player's page. Closing leads back to where it came from, a paused fight stays paused. Gives the promise of the card.
+  function openExcuses() {
+    window.RIFT_HONORS.of(state);
+    const F = window.RIFT_FUN, book = F.book(state);
+    if (!book.lines.length) return Promise.resolve();
+    const day = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const rows = book.lines.map(l => `<button type="button" class="excuse-row${l.on ? ' on' : ''}" data-excuse="${l.id}" aria-pressed="${l.on}"><span class="excuse-line">“${l.line}”</span><small>${l.name} · ${day(l.when)}</small><em${l.on ? '' : ' hidden'}>${_t('挂在嘴边')}</em></button>`).join('');
+    return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet',
+      text: `<span class="excuse-list">${rows}</span>${book.left ? `<small class="excuse-left">${_t`还有 ${book.left} 句没听到`}</small>` : ''}` }).then(() => paintExcuseKey());
+  }
+  document.addEventListener('click', e => {
+    const row = e.target?.closest?.('[data-excuse]');
+    if (!row || !window.RIFT_FUN.choose(state, row.dataset.excuse)) return;
+    cue('tap'); saveState();
+    document.querySelectorAll('.excuse-row').forEach(b => { const on = b === row; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('em').hidden = !on; });
+  });
+  if ($('btnExcuse')) $('btnExcuse').onclick = () => { cue('tap'); openExcuses(); };
   // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
   let signShown = null, signNews = '', signFront = '';
   function paintSign() {
@@ -8430,7 +8519,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!$('goldFull').hidden) paintGold();
     document.querySelectorAll('#tabRest [data-fee]').forEach(b => { b.disabled = state.gold < Number(b.dataset.fee); });   // a guest may pay while the page is open: the keys wake up
     if ($('repTop')) $('repTop').textContent = D.shortMoney(state.rep);
-    paintMe();
+    paintMe(); paintExcuseKey();
     $('specialScans').hidden = state.exploreLv < 3;
     for (const lv of [4, 5]) {
       const label = [_t('四'),_t('五')][lv - 4] + _t('级探索 · ') + D.getSpecialScanCost(lv) + _t(' 金币');
@@ -8519,6 +8608,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
+  // The bosses of the fun week (art/fun-bosses.webp): cells of 400 in one row, in the order of RIFT_FUN.BOSSES. --cells: how many there are.
+  const funIcon = i => { const n = window.RIFT_FUN.BOSSES.length; return `<span aria-hidden="true" class="game-sprite fun" style="--pos:${n > 1 ? i * 100 / (n - 1) : 0}% 0;--cells:${n}"></span>`; };
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
     itemIco, mayUse, pickKey: PICK.key,
@@ -8539,7 +8630,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       saveState(); updateHUD();
     },
     note: noteGuide,
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 25}% 0"></span>` : sheet === 'book' ? D.bookSprite(i) : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 25}% 0"></span>` : sheet === 'book' ? D.bookSprite(i) : sheet === 'fun' ? funIcon(i) : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
@@ -10139,7 +10230,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
   // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
   const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
-    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
+    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'fun-bosses.webp', 'excuse-book.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
   const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
   function paintArriving() {
     const box = $('coverLoad'), ready = arriving.done >= arriving.all; if (!box) return;
@@ -10291,7 +10382,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
-    icon: v => adventure.icon(v), itemIco,
+    icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
     ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
     song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },

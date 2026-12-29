@@ -807,7 +807,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const recipe = api.recipe();
       if (recipe) lines.push(D.rarity(recipe.tier) + ' ' + recipe.name);
       else if (r < .5) {
-        const wall = Math.random() < .5, open = id => !api.opened || api.opened(id, wall), list = (wall ? D.WALL_ITEMS.filter(f => open(f.id)) : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130 && open(f.id))), f = pick(list);
+        const wall = Math.random() < .5, open = id => !api.opened || api.opened(id, wall), list = (wall ? D.WALL_ITEMS.filter(f => !f.prize && open(f.id)) : D.FURNITURE.filter(f => !f.rare && f.goldCost <= 200 + level * 130 && open(f.id))), f = pick(list);
         if (wall) s.walls.inv[f.id] = (s.walls.inv[f.id] || 0) + 1; else s.furnitureInv[f.id] = (s.furnitureInv[f.id] || 0) + 1;
         lines.push((wall ? _t('挂饰：') : _t('家具：')) + f.name + _t('，已送回餐厅'));
       } else { const gold = Math.round((60 + Math.random() * 80) * level * level); adv().gold += gold; lines.push(_t('金币 +') + gold); }
@@ -990,9 +990,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function frenzy({ boss, battle: b, title, again }, done) {
       if (fighting || card || !direct) return false;
       const tInfo = { name: title, speed: boss.speed, arcDeg: boss.arc, color: boss.color, hits: 4 };
-      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: again && (() => { fighting = false; again(); }), note: again ? '' : _t('现在退出，已经打出的伤害照算，用掉的次数不退还。') } }, () => {
+      // The fun week (fun.js): quitting in the pause leaves without a result, and what the run did is handed on as `fun`.
+      const quit = boss.fun ? () => { fighting = false; paint(); done({ quit: true }); } : undefined;
+      if (!api.fight({ enemy: { name: title, icon: api.icon(boss.icon) }, tInfo, battle: b, boss, arena: true, event: true, menu: { restart: again && (() => { fighting = false; again(); }), quit, note: again || boss.fun ? '' : _t('现在退出，已经打出的伤害照算，用掉的次数不退还。') } }, won => {
         fighting = false; paint(); cue('loot');
-        done({ damage: b.total, seconds: secondsOf(b), rings: b.phase });
+        done({ damage: b.total, seconds: secondsOf(b), rings: b.phase, ...(boss.fun ? { fun: { won: !!won, hits: b.funHits || 0, last: b.funLast || 0, presses: b.funPresses || 0 } } : {}) });
       })) return false;
       fighting = true; card = null; paint();
       return true;
@@ -1251,10 +1253,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The weekly event has a card of its own on top (social.js opens it).
     function paintEvent() {
       const E = global.RIFT_EVENTS, box = $('raidEvent'); box.hidden = !E; if (!E) return;
-      const ev = E.eventOf(E.weekOf(Date.now())), met = E.met(api.state());
+      const ev = E.viewOf(E.weekOf(Date.now())), met = E.met(api.state());      // the fun week (fun.js) has its boss and no marks: the foot counts its runs
       const shut = api.feature && !api.feature('event');      // closed: the card stays, quiet, and says what opens it (social.js tells it in a toast)
-      const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${shut ? '🔒 ' + api.featureNeed('event') : _t('打不死，比总伤害')}</span>`
-        + `<span class="event-foot"><em>${_t('进入')}</em><span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span></span>`;
+      const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${shut ? '🔒 ' + api.featureNeed('event') : ev.fun ? _t('娱乐周 · 不限次数') : _t('打不死，比总伤害')}</span>`
+        + `<span class="event-foot"><em>${_t('进入')}</em>${ev.fun ? `<span class="raid-medals fun-count">🎁 ${E.funPlays(api.state())} / ${global.RIFT_FUN.PLAYS}</span>` : `<span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span>`}</span>`;
       box.classList.toggle('shut', !!shut); box.setAttribute('aria-disabled', String(!!shut));
       if (html === eventShown) return;
       eventShown = html; box.dataset.boss = ev.boss.key; box.innerHTML = html;
@@ -1628,9 +1630,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('advCard').classList.toggle('event-card-end', !!card?.event);
       if (card) {
         const banner = card.outcome === 'win' ? `<div class="outcome-banner win">${_t('🏆 战斗胜利')}</div>` : card.outcome === 'lose' ? `<div class="outcome-banner lose">${_t('💀 战斗失利')}</div>` : card.banner || '';
+        // The excuse on the lips (fun.js, honors.fun.say) is said on the card of a lost fight, in a speech bubble next to the player's face. Never on a win, nor on a run of the ordinary weekly event.
+        const st = (card.outcome === 'lose' || card.excuse) && api.state?.(), line = st && global.RIFT_FUN?.saying(st);
+        const say = line ? `<div class="excuse-say"><span class="excuse-face">${global.RIFT_HONORS.face(st.bossSprite, global.RIFT_HONORS.of(st).frame, 40)}</span><span class="excuse-bubble">“${line}”</span></div>` : '';
         const text = `<div class="adv-text">${card.text}</div>`;   // a div, because loot lines hold blocks of their own
         const keys = `<div class="exp-actions">${card.keys.map(([name], i) => `<button class="pill-btn ${i ? '' : 'amber'}" id="advKey${i}">${name}</button>`).join('')}</div>`;
-        $('advCard').innerHTML = `${banner}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
+        $('advCard').innerHTML = `${banner}${say}${card.icon ? `<div class="adv-pic">${card.icon}</div>` : ''}<b>${card.title}</b>${text}${keys}`;
         card.keys.forEach(([, go], i) => { $('advKey' + i).onclick = go; });
         api.paintPages?.();
         card.wire?.();                                 // after the keys are wired: a card may hold keys of its own

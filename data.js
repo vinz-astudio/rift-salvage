@@ -135,8 +135,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const WALL_ITEMS = [
     ['w_window', _t('木框亮窗'), 600, 2], ['w_porthole', _t('黄铜舷窗'), 500, 1], ['w_buswindow', _t('巴士车窗'), 800, 2], ['w_lamp', _t('铜管壁灯'), 400, 1],
     ['w_lantern', _t('琥珀挂灯'), 450, 1], ['w_sunset', _t('断桥落日画'), 900, 1], ['w_portrait', _t('机器人肖像'), 900, 1], ['w_neon', _t('面碗霓虹'), 1500, 2],
-    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
-  ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
+    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1],
+    ['w_puffer', _t('不需要换气的河豚'), 0, 1, true]
+  ].map(([id, name, cost, wide, prize]) => ({ id, name, cost, wide, ...(prize ? { prize: true } : {}) }));
+  // prize: given once by the first win over the puffer of the fun week (fun.js, gift), never bought, found, sold or opened by a level. It has no bonus.
 
   // Two fronts for each level of `lure`; the one brings reputation, the other patience.
   const FRONT_STYLES = [

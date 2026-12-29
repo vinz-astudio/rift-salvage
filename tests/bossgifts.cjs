@@ -12,7 +12,7 @@ function boot(saved) {
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, recipeDrawable, bossWin, giveBossGifts, owedBossGifts, firstGiftLine, floorDeeds, floorReady, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, mergeOpen, save: () => JSON.stringify(state) };\n})();');
     vm.runInContext(s, c, { filename: f + '.js' });

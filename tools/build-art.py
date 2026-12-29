@@ -268,7 +268,9 @@ def painted_wall_items():
 
 def wall_items():
     # Order: data.js WALL_ITEMS. Flat front views, centred, wide items fill the cell width.
-    cell, atlas = 200, Image.new('RGBA', (200 * 4, 200 * 3))
+    # The fourth row holds what is given as a prize (w_puffer, from the sheet of the fun week): kept as it is in the file.
+    cell, atlas = 200, Image.new('RGBA', (200 * 4, 200 * 4))
+    atlas.paste(Image.open(OUT / 'wallart.png').convert('RGBA').crop((0, 600, 800, 800)), (0, 600))
     for n, f in enumerate(cells('wallart', 4, 3, False)) if source('wallart') else painted_wall_items().items():
         im = fitted(f, cell - 8)
         atlas.alpha_composite(im, (n % 4 * cell + (cell - im.width) // 2, n // 4 * cell + (cell - im.height) // 2))

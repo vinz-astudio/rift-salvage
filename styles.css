@@ -1021,7 +1021,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .coin.rep { background-position-x:33.3333%; } .coin.exp { background-position-x:66.6667%; } .coin.energy { background-position-x:100%; }
 .nowrap { white-space:nowrap; }
 .game-sprite { --icon:36px; }
-.game-sprite.wallart { background-image:url('./art/wallart.png'); background-size:400% 300%; }
+.game-sprite.wallart { background-image:url('./art/wallart.png'); background-size:400% 400%; }
 .wall-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
 .wall-choices button { min-height:52px; padding:4px; border:1px solid var(--line); border-radius:5px; background:transparent; color:var(--text); font-size:13px; font-weight:700; }
 .wall-choices button.on { border-color:var(--amber); background:rgba(240,168,75,.2); }
@@ -1770,6 +1770,7 @@ html[lang="en"] .route-card span:not(.game-sprite){max-width:58%}
 :is(.adv-pic,.ring-center,.exp-icon,.field-scroll,.boss-record) .game-sprite.book { background-image:url('./art/book.webp'); background-size:800% 600%; }
 .rec-ico .kit { font-size:36px; } #btnField .kit { margin:-4px 3px -2px 0; font-size:24px; } .toast .kit { margin-right:4px; font-size:26px; } .toast .game-sprite { margin:-12px 0 -10px; vertical-align:middle; } .exp-icon .kit,.sil-box .kit { font-size:74px; } .trader-ico .kit { font-size:46px; } .merchant-title:has(.kit) { display:flex; align-items:center; gap:5px; } .merchant-title .kit { font-size:30px; }
 .game-sprite.undying,.field-scroll .game-sprite.undying,.exp-icon .game-sprite.undying { background-image:url('./art/bosses-event.webp'); background-size:500% 100%; }
+.game-sprite.fun,.field-scroll .game-sprite.fun,.exp-icon .game-sprite.fun { background-image:url('./art/fun-bosses.webp'); background-size:calc(var(--cells,1) * 100%) 100%; }   /* the bosses of the fun week: one row of cells of 400 */
 .field-scroll .game-sprite.prop,.ring-center .game-sprite.prop { background-image:url('./art/advprops.png'); background-size:400% 300%; }
 
 .mission-view,.farm-view {
@@ -1939,6 +1940,7 @@ html[lang="en"] #raidEvent > b { max-width:none; font-size:min(16.5px,calc(4.05 
 #missions #raidEvent { height:164px; min-height:0; overflow:visible; margin-top:34px; }
 .route-card#raidEvent .game-sprite { right:0; bottom:0; overflow:hidden; border-radius:0 0 18px 0; background:none; transform:none; }
 #raidEvent .game-sprite::before { content:""; display:block; width:var(--icon); height:var(--icon); background:url('./art/bosses-event.webp') var(--pos)/500% 100% no-repeat; }
+#raidEvent .game-sprite.fun::before { background:url('./art/fun-bosses.webp') var(--pos)/calc(var(--cells,1) * 100%) 100% no-repeat; }
 /* The cruise: a poster in layers (art/trip-*.webp). Cave, light and lid at the back, then the loot in the air, then the girl with the front of the chest.
    All places are shares of the picture, so the loot stays over the chest at every width. The words stand at the right, in the dark part. */
 #missions .expedition { padding:12px 10px 14px 60%; gap:5px; border:4px solid #ffcf4a; background:#062824; box-shadow:0 0 0 2px #12162c,0 0 18px #ffb52e88,0 5px #151420; }
@@ -2011,6 +2013,14 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .play-counter #capTrack { stroke:#6b2230; }   /* everything outside the arc bites */
 .play-wild #capTrack { stroke:#2d3a4a; transition:stroke .3s; } .play-wild.surge #capTrack { stroke:#2e4f5f; } .play-wild.slack #capTrack { stroke:#292b3f; }   /* the pace shows as a shade of the track, no brighter: the eye belongs to the pointer */
 .play-counter.play-wild #capTrack { stroke:#5c2030; } .play-counter.play-wild.surge #capTrack { stroke:#7a2c42; } .play-counter.play-wild.slack #capTrack { stroke:#3f1a26; }
+/* The fun week (fun.js): the track is a little lighter while he breathes, and the foe swells when he rushes and sinks when he breathes (CSS `scale`, nothing is laid out again).
+   No health, charge or hearts: the hits fill the ring. The keys grey out while he chokes. Nothing flashes. */
+.play-fun #capTrack { stroke:#1f3b52; transition:stroke .3s; } .play-fun.slack #capTrack { stroke:#2f5d7c; }
+.play-fun .hp-ghost { stroke:none; } .play-fun .hp-now { stroke:#59c7ff; }
+.capture-wrap.fun :is(.vital,.heat-fx,.outer-charge-ring) { display:none; }
+.arena-keys .trigger-pad.choked { filter:grayscale(1) brightness(.6); opacity:.55; }
+.arena-scene.fun-rush #arenaFoe { scale:1.1; transition:scale .3s ease-out; } .arena-scene.fun-breath #arenaFoe { scale:.86; transition:scale .5s ease-in-out; }
+@media (prefers-reduced-motion:reduce) { .arena-scene.fun-rush #arenaFoe, .arena-scene.fun-breath #arenaFoe { scale:none; transition:none; } }
 .armored:not(.play-colour) #capArc { stroke:#8f9daa; } .armored #capArcCandy, .armored #capFake path:nth-child(3) { stroke:#3d4752; stroke-opacity:.5; }   /* plates: only the bright centre gives way */
 .foe-icon-pill.is-grade { border-color:var(--gc); color:var(--gc); }
 #arenaFoe.foe-dodge { animation:foe-dodge .24s ease-out; } @keyframes foe-dodge { 45% { transform:translateX(34px) skewX(-10deg); } }
@@ -2576,6 +2586,13 @@ html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-keys button{display:grid;align-content:center;justify-items:center;min-height:54px;padding:5px 6px;border:3px solid #412c28;border-radius:14px;background:#fff3d8;color:#4a2620;box-shadow:inset 0 -4px #0002;font:inherit;cursor:pointer}
 .event-keys #eventGo{background:#ffc95e}
 .event-keys #eventGo:disabled{background:#b9a9c4;cursor:default}
+/* The fun week: one key, the excuse he is owed, the bar of runs towards the prize, the rule of the board. */
+.event-keys.fun{grid-template-columns:1fr}
+.fun-line{flex:none;display:grid;gap:2px;padding:9px 12px;border-left:4px solid #59c7ff;border-radius:6px;background:#2a7fb533;color:#e8f6ff;font-size:14px;line-height:1.4} .fun-line small{color:#9fd9f5;font-size:12px;font-weight:800} .fun-line b{font-weight:800}
+.fun-bar{flex:none;height:12px;border:2px solid #412c28;border-radius:99px;background:#1c0f33;overflow:hidden} .fun-bar i{display:block;width:calc(var(--w) * 100%);height:100%;background:linear-gradient(90deg,#ffd86b,#ff9f4a)}
+.fun-note{color:#9be88f;font-size:12px;font-weight:800} .fun-board{margin-top:6px;color:#ffe7b8;font-weight:800}
+.rank-who .fun-excuse{display:block;margin-top:2px;color:#9fd9f5;font-size:12px;font-style:italic}
+#missions #raidEvent .fun-count{padding:4px 12px;color:#ffe58a;font-size:14px;font-weight:900;font-variant-numeric:tabular-nums}
 .event-keys b{font-size:min(17px,calc(4.4 * var(--vw)));line-height:1.2;font-weight:900}
 .event-keys small{font-size:12px;line-height:1.25;font-weight:700} .event-keys .bad{color:#b3261e}
 .event-last{flex:none;padding:9px 12px;border-left:4px solid #c58bff;border-radius:6px;background:#8b3fd633;color:#ffe7b8;font-size:13px;line-height:1.4}
@@ -3428,7 +3445,7 @@ textarea.ask-field { resize:vertical; min-height:96px; font-size:14px; }
    the right side is cut a little and the left side ends where the words do. --big: size of the picture for a card of 1. --cx: its middle from the right edge.
    --over: what lies further right in the picture stays behind the frame at the top, so nothing is cut off in the air; --round: there it follows the round corner of the card. */
 :is(#raidEvent,.event-card) { --up:32px; --cx:76px; --over:1; --round:0px; --icon:min(170px * var(--big),43.6 * var(--vw) * var(--big)); }
-:is(#raidEvent,.event-card)[data-boss=boss] { --big:1.45; } :is(#raidEvent,.event-card)[data-boss=boss2] { --big:1.47; --over:.695; --round:18px; } :is(#raidEvent,.event-card)[data-boss=boss3] { --big:1.55; --cx:67px; } :is(#raidEvent,.event-card)[data-boss=boss4] { --big:1.43; } :is(#raidEvent,.event-card)[data-boss=boss5] { --big:1.36; --cx:80px; --over:.755; --round:18px; }
+:is(#raidEvent,.event-card)[data-boss=fun] { --big:1.4; } :is(#raidEvent,.event-card)[data-boss=boss] { --big:1.45; } :is(#raidEvent,.event-card)[data-boss=boss2] { --big:1.47; --over:.695; --round:18px; } :is(#raidEvent,.event-card)[data-boss=boss3] { --big:1.55; --cx:67px; } :is(#raidEvent,.event-card)[data-boss=boss4] { --big:1.43; } :is(#raidEvent,.event-card)[data-boss=boss5] { --big:1.36; --cx:80px; --over:.755; --round:18px; }
 #raidEvent .game-sprite,.event-art .game-sprite { --rim:calc(var(--up) + .03 * var(--icon) + 4px); --edge:calc(var(--icon) / 2 + var(--cx)); --o:min(var(--over) * var(--icon),var(--edge));
   clip-path:polygon(0 0,var(--o) 0,var(--o) var(--rim),calc(var(--edge) - var(--round)) var(--rim),calc(var(--edge) - .5 * var(--round)) calc(var(--rim) + .134 * var(--round)),calc(var(--edge) - .134 * var(--round)) calc(var(--rim) + .5 * var(--round)),var(--edge) calc(var(--rim) + var(--round)),var(--edge) 100%,0 100%); }
 .route-card.raid .game-sprite { --icon:min(86 * var(--vw),276px * var(--big)); --cx:19%; right:calc(var(--cx) - var(--icon) / 2); bottom:auto; top:calc(50% - var(--cy) * var(--icon)); }
@@ -3766,6 +3783,42 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .first-line.taken { opacity:.7; } .first-line b { color:#ffcf8a; }
 .perk-line { margin-top:2px; font-size:12px; font-weight:700; line-height:1.4; color:#ffd98a; overflow-wrap:anywhere; }
 .opens-pics > i.gift > .staff-sprite-thumb { width:40px; height:40px; border-radius:9px; }
+/* The book of excuses (借口录). The key is a worn notebook tucked into the lower right of the face, over every page: it ends above the row with the "?" and the chips, and beside
+   the gold, so it covers none of them. Hidden until the first excuse is owned, and in a fight. On the iPhone the wrap around the key takes the place, the key fills it. */
+.me-box { position:relative; }
+.me-box > .excuse-key, .me-box > .key-wrap:has(> .excuse-key) { position:absolute; right:-10px; bottom:-6px; z-index:2; width:40px; height:32px; }
+.excuse-key { padding:0; border:0; background:url('./art/excuse-book.webp') right 3px bottom 0/29px 29px no-repeat; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.key-wrap > .excuse-key { width:100%; height:100%; }
+.me-box > .excuse-key[hidden], .me-box > .key-wrap:has(> .excuse-key[hidden]) { display:none; }
+.excuse-key:active { transform:scale(.92); }
+/* The sheet: the game's own card (ASK) with one key to close. */
+.ask-card.excuse-sheet { width:min(100%,360px); }
+.ask-card.excuse-sheet .ask-keys { grid-template-columns:1fr; }
+.ask-card.excuse-sheet p { text-align:left; }
+.excuse-list { display:grid; gap:8px; }
+.excuse-row { position:relative; display:grid; gap:2px; width:100%; min-height:48px; box-sizing:border-box; padding:9px 12px; border:2px solid #b89a6e; border-radius:12px; background:#f7e6c0; color:#4a2620; font:inherit; text-align:left; cursor:pointer; }
+.excuse-row.on { border-color:#c9643b; background:#ffe9b8; box-shadow:inset 0 0 0 1px #c9643b; }
+.excuse-line { font-size:15px; font-weight:900; line-height:1.4; }
+.excuse-row small { font-size:12px; color:#7a5a46; }
+.excuse-row em { justify-self:start; margin-top:3px; padding:1px 8px; border-radius:99px; background:#c9643b; color:#fff7e4; font-size:12px; font-style:normal; font-weight:900; }
+.excuse-row em[hidden] { display:none; }
+.excuse-left { display:block; margin-top:8px; font-size:12px; color:#7a5a46; }
+.pause-book { width:100%; min-height:40px; margin:0 0 10px; font-size:14px; font-weight:900; background:#f6e3b8; color:#4a2c22; border-color:#4a2c22; }
+/* A lost fight says the excuse on the lips, in a speech bubble next to the face. */
+.excuse-say { display:flex; align-items:center; gap:10px; margin:2px 0 8px; text-align:left; }
+.excuse-face { flex:none; display:block; width:40px; height:40px; }
+.excuse-bubble { position:relative; flex:1; min-width:0; padding:7px 10px; border:2px solid #4a2c22; border-radius:12px; background:#fff3d8; color:#4a2620; font-size:13px; font-weight:800; line-height:1.4; overflow-wrap:anywhere; }
+.excuse-bubble::before { content:""; position:absolute; left:-7px; top:13px; width:10px; height:10px; border-left:2px solid #4a2c22; border-bottom:2px solid #4a2c22; background:#fff3d8; transform:rotate(45deg); }
+/* The first win of a fun week: the decoration beside the excuse. */
+.end-first { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; } .end-first .end-word { flex:1 1 150px; min-width:0; }
+.end-gift { --icon:48px; flex:none; display:flex; align-items:center; gap:8px; margin-top:8px; padding:6px 10px; border-radius:8px; background:#2b1822; color:#fff6d6; text-align:left; } .end-gift small { display:block; font-size:11px; color:#e2c9a6; } .end-gift b { font-size:13px; }
+/* The player's page: the excuses under the medals. */
+.me-excuses { display:grid; gap:6px; }
+.me-excuse { display:grid; gap:1px; width:100%; min-height:44px; box-sizing:border-box; padding:8px 12px; border:2px solid #b89a6e; border-radius:12px; background:#f7e6c0; color:#4a2620; font:inherit; font-size:14px; font-weight:800; line-height:1.4; text-align:left; cursor:pointer; }
+.me-excuse.on { border-color:#c9643b; background:#ffe9b8; } .me-excuse small { font-size:12px; font-weight:900; color:#c9643b; }
+/* The places of a fun week stand on a line of their own. */
+.engraved.fun { color:#9fd9f5 !important; }
+
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content

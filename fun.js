@@ -1,0 +1,90 @@
+var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'string') return s; let o = s[0]; for (let i = 1; i < s.length; i++) o += String(arguments[i]) + s[i]; return o; });
+// The fun week (娱乐周): once a month the weekly event gives way to a crazy boss. 15 seconds, hit him 3 times, nearly impossible.
+// It is pure fun: unlimited tries, and whoever plays often enough gets the top weekly prize, won or lost. The board ranks by an absurd rule.
+// This file holds the data, the rules and the pure functions. events.js keeps the record and draws the page, the ring is in src/app.
+(function (global) {
+  'use strict';
+  const WEEK = 604800000, DAY = 86400000, EAST = 8 * 3600000;
+  const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK);               // Monday 00:00 UTC+8, the same count as events.js and firestore.rules
+  const startOf = week => week * WEEK + 4 * DAY - EAST;
+  const SINCE = weekOf(Date.UTC(2027, 0, 4) - EAST);                            // the first fun week: Monday 2027-01-04. Earlier weeks never.
+  // A speed is in degrees a second, a time in seconds, span in degrees. Bosses take turns, one for each fun week since the first.
+  // rush: how long he holds his breath; slow: how slowly the pointer goes while he breathes, breath: for how long; ramp: seconds to speed up or slow down.
+  const BOSSES = [
+    { id: 'puffer', name: _t('憋气河豚'), icon: ['fun', 0], need: 3, limit: 15, span: 8, lock: 1, top: 1800, ramp: .12, slow: [60, 160], breath: [.5, 1.1], rush: [.5, 1.6],
+      line: _t('可恶，要不是我需要换气……！'), gift: 'w_puffer', rule: _t('15 秒打中 3 下就赢。他憋着气，1 秒转 5 圈；只有换气时才慢下来。'), board: _t('最慢打中最后一下的人排第一') }
+  ];
+  const PLAYS = 20, PRESSES = 3, AHEAD = [60, 300], FOE_COLOR = '#59c7ff';        // PLAYS: counted runs for the prize. PRESSES: at least so many in a run that counts.
+  const BASE = 200000, STEP = 20000, MOST = 300000;                             // MOST: what firestore.rules takes
+
+  // Only weeks whose Monday is the first Monday of a month (UTC+8). Every month has one, so the turn is the count of months since January 2027.
+  const isFun = week => Number.isInteger(week) && week >= SINCE && new Date(startOf(week) + EAST).getUTCDate() <= 7;
+  const turnOf = week => { const d = new Date(startOf(week) + EAST); return (d.getUTCFullYear() - 2027) * 12 + d.getUTCMonth(); };
+  const bossOf = week => isFun(week) ? BOSSES[turnOf(week) % BOSSES.length] : null;
+
+  // The pointer: a maker of speed over time. `rnd` gives numbers from 0 to 1. at(t) is for a rising t (seconds since the fight began).
+  // Rush for a time from `rush` at top * (.8 + .2 * sin(9x)), x the seconds into this rush; ramp down from .8 * top to a speed from `slow`;
+  // hold it for a time from `breath`; ramp back up to .8 * top; again. The simulated chances of winning rest on exactly this: do not smooth it.
+  function tide(boss, rnd = Math.random) {
+    const pick = ([a, b]) => a + rnd() * (b - a), top = boss.top, high = .8 * top, lerp = (a, b, p) => a + (b - a) * p;
+    const cycle = from => ({ from, rush: pick(boss.rush), slow: pick(boss.slow), hold: pick(boss.breath) });
+    const length = c => c.rush + boss.ramp * 2 + c.hold;
+    let c = cycle(0);
+    return function at(t) {
+      while (t >= c.from + length(c)) c = cycle(c.from + length(c));
+      let u = Math.max(0, t - c.from);
+      if (u < c.rush) return top * (.8 + .2 * Math.sin(9 * u));
+      u -= c.rush;
+      if (u < boss.ramp) return lerp(high, c.slow, u / boss.ramp);
+      u -= boss.ramp;
+      if (u < c.hold) return c.slow;
+      return lerp(c.slow, high, (u - c.hold) / boss.ramp);
+    };
+  }
+  // What the ring needs to fight him: the boss with its own pointer. `speed` is only there for the places that expect one.
+  const foe = (boss, rnd = Math.random) => ({ ...boss, key: 'fun', fun: true, color: FOE_COLOR, arc: boss.span, speed: 1, at: tide(boss, rnd), tip: _t`${boss.limit} 秒内打中 ${boss.need} 下`, goals: [], tags: [], games: [] });
+
+  // ---- The score of the board, one integer: 3 hits rank before 2, and a later last hit ranks first. Ordinary damage stays far below BASE.
+  const score = (hits, value) => BASE + hits * STEP + Math.round(value);
+  const most = key => Math.max(...BOSSES.map(b => b[key]));
+  // { hits, value (ms) }, or null for anything that a run cannot reach. boss: one boss only, else the widest of all.
+  function readScore(n, boss) {
+    if (!Number.isInteger(n) || n < BASE + STEP) return null;                  // below BASE it is damage of the ordinary event; no hit is no score
+    const hits = Math.floor((n - BASE) / STEP), value = n - BASE - hits * STEP;
+    return hits <= (boss ? boss.need : most('need')) && value <= (boss ? boss.limit : most('limit')) * 1000 ? { hits, value } : null;
+  }
+  const text = n => { const r = readScore(n); return r ? _t`${r.hits} 下 · 第 ${(r.value / 1000).toFixed(2)} 秒` : ''; };
+  // The line under the player's own place on the board: how much slower than the one above. Only for the same number of hits.
+  function chase(up, mine, place) {
+    const a = readScore(up), b = readScore(mine);
+    return a && b && a.hits === b.hits && a.value > b.value ? _t`再慢 ${((a.value - b.value) / 1000).toFixed(2)} 秒追上第 ${place} 名` : '';
+  }
+  // The boss's line is shown under every name with a win on the board. Nothing but the score is sent: they own it by winning.
+  function excuse(n, now = Date.now()) {
+    const boss = bossOf(weekOf(now)), r = boss && readScore(n, boss);
+    return r && r.hits >= boss.need ? boss.line : '';
+  }
+  // A silly sentence for the card at the end of a run, by the number of hits. The third is the boss's own.
+  const joke = (hits, boss) => hits >= boss.need ? boss.line : [_t('一下都没打中，他连气都没换。'), _t('打中 1 下，河豚在水里偷笑。'), _t('就差 1 下！他的脸都憋紫了。')][Math.max(0, hits)] || boss.line;
+
+  // ---- The excuses a player owns: honors.fun.won { bossId: when }.
+  const linesOf = st => { const won = st?.honors?.fun?.won || {}; return BOSSES.filter(b => Number.isFinite(won[b.id]) && won[b.id] > 0).map(b => ({ id: b.id, name: b.name, line: b.line, when: won[b.id] })); };
+  // The record in the save, read with care (honors.js calls it): the week, counted plays, the best score and what was sent, the week paid, the first wins.
+  function normalize(f) {
+    f = f && typeof f === 'object' && !Array.isArray(f) ? f : {};
+    const n = (k, top) => Number.isInteger(f[k]) && f[k] > 0 ? Math.min(f[k], top) : 0, s = k => readScore(f[k]) ? f[k] : 0, won = {};
+    for (const b of BOSSES) if (f.won && typeof f.won === 'object' && Number.isFinite(f.won[b.id]) && f.won[b.id] > 0) won[b.id] = f.won[b.id];
+    return { week: n('week', 1e6), plays: n('plays', 9999), best: s('best'), sent: s('sent'), paid: n('paid', 1e6), won, say: typeof f.say === 'string' && Object.hasOwn(won, f.say) ? f.say : '' };
+  }
+  // The book of excuses. say: the excuse "on the lips" (挂在嘴边), one of those won, else ''. The first one won is put on by itself (events.js, funDone).
+  // saying: its words, for the card of a lost fight. book: what the sheet shows, in the order they were won; left: bosses whose line has not been heard (never the line itself).
+  const saying = st => { const l = linesOf(st), id = st?.honors?.fun?.say; return l.find(x => x.id === id)?.line || ''; };
+  const book = st => { const l = linesOf(st), id = st?.honors?.fun?.say; return { lines: l.sort((a, b) => a.when - b.when).map(x => ({ ...x, on: x.id === id })), left: BOSSES.length - l.length }; };
+  function choose(st, id) {
+    const f = st?.honors?.fun;
+    if (!f || !linesOf(st).some(x => x.id === id)) return false;
+    f.say = id; return true;
+  }
+
+  global.RIFT_FUN = { BOSSES, PLAYS, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose };
+})(typeof window !== 'undefined' ? window : globalThis);

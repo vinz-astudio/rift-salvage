@@ -12,7 +12,7 @@ c.window.RiftCloud = { user: { uid }, social: { shop: say('shop', async id => se
   put: say('put', row => { if (row) server.ranks[row.uid] = JSON.parse(JSON.stringify({ ...row, ...Object.fromEntries(['codex', 'fame', 'fans', 'bossh'].map(k => [k + 'At', now])) })); else delete server.ranks[uid]; }),
   top: say('top', (k, low, n) => list().filter(r => r[k]).sort((a, b) => low ? a[k] - b[k] : b[k] - a[k]).slice(0, n)), of: say('of', ids => list().filter(r => ids.includes(r.uid))),
   above: say('above', (k, low, v) => list().filter(r => low ? r[k] < v : r[k] > v).length), eventPut: async () => {}, blocked: say('blocked', () => server.blocked) } };
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const G = c.window.RIFT_GAME, wrapped = Object.create(G, { synced: { get: () => synced } }); c.window.RIFT_GAME = wrapped;
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
 const { RIFT_HONORS: H, RIFT_BOARDS: B, RIFT_SOCIAL } = c.window, s = G.state, D = G.D, T = RIFT_SOCIAL._test, boards = T.boards, page = () => get('socialBody').innerHTML, total = G.codexBook(true).total;

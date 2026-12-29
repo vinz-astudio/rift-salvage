@@ -477,6 +477,9 @@
 那张裂隙海报，我盯久了，好像闻到另一边在煮饭。 | If I stare at that rift poster long enough I can smell someone cooking on the other side.`,
     w_clock: `
 那个齿轮钟走得有点快，还是我吃得有点慢？ | Is that gear clock a bit fast, or am I eating a bit slowly?`,
+    w_puffer: `
+墙上那条河豚还鼓着腮帮子，它是不是还在憋气？ | That puffer on the wall still has its cheeks puffed out. Is it still holding its breath?
+河豚说它没输，只是墙太硬了。我觉得有道理。 | The puffer says it didn't lose, the wall was just too hard. I find that convincing.`,
     o_postbox: `
 门口那个邮筒，我投过一封信给十年后的自己，忘了留地址。 | I posted a letter to myself in ten years in that postbox. I forgot to put an address.`,
     o_clock: `
