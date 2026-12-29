@@ -60,8 +60,6 @@
   // Only what changed is written, into the keys that are there already.
   function renderStock() {
     const pane = $('restStockPane'), v = stockView, rows = stockRows(), byId = new Map(rows.map(r => [r.id, r])), shown = rows.filter(stockFits);
-    const known = rows.filter(r => r.use);
-    if (known.length) noteBest('stock_min', Math.min(999, Math.floor(Math.min(...known.map(r => r.left)) * 60)));
     const fresh = !v.order || !pane.querySelector('.stock-list');
     if (fresh) v.order = shown.sort(STOCK_BY[v.sort]).map(r => r.id);
     const added = shown.map(r => r.id).filter(id => !v.order.includes(id));
@@ -81,6 +79,7 @@
         if (cat) return stockFind({ cat: v.cat === cat.dataset.stockCat ? '' : cat.dataset.stockCat });
         if (!row) return;
         v.open = v.open === row.dataset.stock ? '' : row.dataset.stock;
+        if (v.open && v.sort === 'soon' && v.open === v.order[0] && menuUse()[v.open]) noteGuide('stock_first');
         noteGuide('stock_look'); renderStock();
         row.parentElement.scrollIntoView?.({ block: 'nearest' });
       };

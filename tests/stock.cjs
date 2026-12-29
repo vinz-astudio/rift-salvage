@@ -27,7 +27,10 @@ s.menu[1].active = false; assert(!g.menuUse().crystal_crab, 'a paused dish uses 
 
 // What runs out first stands on top, what no dish uses at the end; the card names the kind.
 g.renderStock(); assert.deepEqual(ids(), ['crystal_crab', 'pure_wagyu', 'ash_salt', 'rust_plate']); assert.equal(head(), '最缺：水产，约 1 小时用完');
-assert.equal(s.lessons.n.stock_min, 60, 'the lesson counts the shortest time');
+const inspect = id => get('restStockPane').onclick({ target: { closest: sel => sel === '[data-stock]' ? { dataset: { stock: id }, parentElement: {} } : null } });
+inspect('pure_wagyu'); assert(!s.lessons.n.stock_first);
+inspect('crystal_crab'); assert.equal(s.lessons.n.stock_first, 1);
+inspect('crystal_crab'); assert.equal(s.lessons.n.stock_first, 1, 'closing does not count');
 // Food that is needed is listed at none left, too.
 set({ pure_wagyu: 90, ash_salt: 540 }); g.renderStock(); assert.equal(ids()[0], 'crystal_crab'); assert.equal(head(), '最缺：水产，已经用完');
 // With a chef, what can be ordered is no worry. What cannot be ordered still is.
