@@ -221,12 +221,13 @@ for name, sheet, left, back in (('f_barrel_stove', 'agy_barrel_4dir.png', 12, 0)
         put('asym-left.webp', left, v['FL'])
     put('furn-back.webp', back, v['BR'])
 
-# the fountain's furn.png picture faces down-left, so it holds the mirror of the front-right view
-v = views_of('agy_fountain.png')
-furn('f_water_fountain', v['FR'].transpose(Image.FLIP_LEFT_RIGHT))
-put('asym-left.webp', 11, v['FL'])
-put('furn-back.webp', 7, v['BR'])
-put('asym-back.webp', 3, v['BL'])
+# the fountain is round (one post, one bowl), so the same picture stands for all four directions
+q = list(quarters('agy_fountain2.png').values())[2]
+round_one = common({'f': cut(q)})['f']
+furn('f_water_fountain', round_one)
+put('asym-left.webp', 11, round_one)
+put('furn-back.webp', 7, round_one)
+put('asym-back.webp', 3, round_one)
 
 # the reactor oven: a front and a back, mirrored by the game
 v = views_of('agy_reactor.png')
