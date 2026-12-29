@@ -1,4 +1,4 @@
-"""Pack batch 1 (counter, gas range, holo menu) from agy/Codex 2x2 sheets into the game atlases.
+"""Pack batch 1 (counter, gas range, holo menu) from painted 2x2 sheets into the game atlases.
 Run from the repository root. Sources are read only; one scale per piece, never stretched."""
 import pathlib
 import sys
@@ -38,12 +38,12 @@ def cut(im, glow=False):
     return Image.fromarray(rgba[ys.min():ys.max() + 1, xs.min():xs.max() + 1], 'RGBA')
 
 
-def quarters(name, split_left=None, split_right=None):
+def quarters(name):
     im = Image.open(SRC / name).convert('RGB')
     w, h = im.size
-    x, l, r = w // 2, split_left or h // 2, split_right or h // 2
-    return {'FR': im.crop((0, 0, x, l)), 'FL': im.crop((x, 0, w, r)),
-            'BR': im.crop((0, l, x, h)), 'BL': im.crop((x, r, w, h))}
+    x, y = w // 2, h // 2
+    return {'FR': im.crop((0, 0, x, y)), 'FL': im.crop((x, 0, w, y)),
+            'BR': im.crop((0, y, x, h)), 'BL': im.crop((x, y, w, h))}
 
 
 def cell(im, k):
@@ -58,15 +58,11 @@ def common(ims):
     return {d: cell(i, k) for d, i in ims.items()}
 
 
-counter = {d: cut(i) for d, i in quarters('f_counter_4dir_v2_1798526194418.jpg', 502, 512).items()}
-patch = cut(Image.open(SRC / 'codex_counter_fr_patch_v1.png'))
-body = np.median([counter[d].width for d in ('FL', 'BR', 'BL')])   # the FR patch is a separate picture: same body width
-counter['FR'] = patch.resize((round(body), round(patch.height * body / patch.width)), Image.LANCZOS)
-pieces = {
-    'f_counter': common(counter),
-    'f_gas_range': common({d: cut(i) for d, i in quarters('codex_gas_range_blender_v1.png').items()}),
-    'f_holo_menu': common({d: cut(i, glow=True) for d, i in quarters('codex_holo_menu_4dir_v3.png').items()}),
-}
+# each sheet is a paint-over of the matching Blender base in tools/furniture-base/: front views on top, backs below
+SHEETS = {'f_counter': 'codex_counter_blender_v1.png', 'f_gas_range': 'codex_gas_range_blender_v1.png',
+          'f_holo_menu': 'codex_holo_menu_blender_v1.png'}
+pieces = {piece: common({d: cut(i, glow=piece == 'f_holo_menu') for d, i in quarters(name).items()})
+          for piece, name in SHEETS.items()}
 
 # direction -> (atlas, cell). Native pictures of each direction: see drawFurn4 in iso-scene.js.
 WHERE = {
