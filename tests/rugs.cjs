@@ -13,7 +13,7 @@ function boot(db = {}) {
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app', 'guide', 'lessons']) {
     let src = read(f + '.js');
-    if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, getLayoutBonuses, pieceAt, postFree, doorFree, cashierOk, furnOpen, furnitureIcon, furnPicHtml, codexFurniture };\n})();');
+    if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, getLayoutBonuses, decorSum, pieceAt, postFree, doorFree, cashierOk, furnOpen, furnitureIcon, furnPicHtml, codexFurniture };\n})();');
     vm.runInContext(src, c, { filename: f + '.js' });
   }
   return { G: c.game, D: c.window.RIFT_DATA, L: c.window.RIFT_LESSONS, db };
@@ -83,11 +83,11 @@ s.layout.push(at('f_cactus', 1, 0, 0, 10)); assert(!G.cashierOk(0, 0, 2, s.layou
 
 // ---- Bonuses: each rug design counts once, everything else as before.
 { const L = () => G.getLayoutBonuses(), near = (x, y, m) => assert(Math.abs(x - y) < 1e-9, m + ': ' + x + ' vs ' + y);
-  s.layout = [{ ...ct }]; const none = L();
-  s.layout = [{ ...ct }, at('f_rug_hide', 0, 2, 0, 2)]; const one = L();
-  near(one.patienceBonus - none.patienceBonus, def('f_rug_hide').patienceBonus, 'one rug'); near(one.repBonus - none.repBonus, def('f_rug_hide').repBonus, 'one rug, reputation');
+  s.layout = [{ ...ct }]; const none = L(), bare = G.decorSum();
+  s.layout = [{ ...ct }, at('f_rug_hide', 0, 2, 0, 2)]; const one = L(), decor = G.decorSum();
+  near(one.patienceBonus - none.patienceBonus, def('f_rug_hide').patienceBonus, 'one rug'); assert.equal(G.decorSum() - bare, def('f_rug_hide').repBonus, 'one rug, decoration');
   s.layout.push(at('f_rug_hide', 4, 2, 0, 3)); const two = L();
-  near(two.patienceBonus, one.patienceBonus, 'a second copy adds nothing'); near(two.repBonus, one.repBonus, 'nor reputation');
+  near(two.patienceBonus, one.patienceBonus, 'a second copy adds nothing'); assert.equal(G.decorSum(), decor, 'nor decoration');
   s.layout.push(at('f_carpet_rug', 6, 2, 0, 4)); near(L().patienceBonus - two.patienceBonus, carpet.patienceBonus, 'another design adds');
   s.layout.push(at('f_carpet_rug', 6, 4, 0, 5)); near(L().patienceBonus - two.patienceBonus, carpet.patienceBonus, 'two old rugs count once too');
   s.layout = [{ ...ct }, at('f_crate_table', 3, 3, 0, 2)]; const t1 = L(); s.layout.push(at('f_crate_table', 5, 3, 0, 3)); const t2 = L();
