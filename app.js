@@ -212,6 +212,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
+    news: '14.15',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
@@ -363,6 +364,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
+  function tellNews(save) {
+    if (save.news === '14.15') return;
+    save.news = '14.15';
+    const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
+    social.mail = Array.isArray(social.mail) ? social.mail : [];
+    if (!social.mail.some(m => m.id === 'news-14.15') && !(social.gone || []).includes('news-14.15'))
+      social.mail.unshift({ id: 'news-14.15', tab: 'game', kind: 'notice', title: _t('🎉 v14.15 更新啦'), text: _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。'), at: Date.now(), read: false });
+  }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
   // (f9 is f8 now, f23 is f17). Such a save gets fill: story.js puts the scenes of the levels it has reached in the list, once, so they do not all play.
   // plan: it read the opening of then, which had no plan in it, and is shown the short card of the plan once. old: a save from before the story (loadState).
@@ -510,6 +520,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.boost = Math.max(0, Math.trunc(Number(save.boost)) || 0);
     delete save.activeBox;
     repayBelt(save);
+    tellNews(save);
     save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
@@ -946,6 +957,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!saved.story) parsed.story = { seen: [], v: 2, old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
+      if (!('news' in saved)) delete parsed.news;   // a player from before this release: tellNews writes to the game mail
       if (!('ratings' in saved)) delete parsed.ratings;   // written before the rating: normalizeExplore lets it collect its first guests
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
