@@ -219,11 +219,16 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     const cards = []; let done, st2 = { honors: H.normalize({}), walls: { inv: {}, items: [] } };
     const page = E.create({ G: { state: st2, synced: true, save: noop, touch: noop, gift: noop, settle: c => cards.push(c), frenzy: (spec, cb) => { done = cb; return true; }, wallPic: id => `<i class="pic-${id}"></i>` }, user: () => null, friends: () => [], api: () => null, boards: { hidden: () => true, banned: async () => new Set(), me: () => ({}) }, mail: noop, open: noop, close: noop, signIn: noop });
     page._test.playFun(); done({ fun: { won: false, hits: 1, last: 5000, presses: 5 } });
-    assert.equal(cards.at(-1).excuse, true); assert(!cards.at(-1).text.includes('end-gift'));
+    assert.equal(cards.at(-1).excuse, true); assert(!cards.at(-1).text.includes('fun-gift'));
+    // A lost run with a hit: one lit duck, the time as the one big number, no dark bar. With no hit: the joke alone, all ducks dark.
+    assert(cards.at(-1).text.includes('fun-end-time') && cards.at(-1).text.includes('5.00') && (cards.at(-1).text.match(/fun-duck lit/g) || []).length === 1 && !cards.at(-1).text.includes('end-score'));
+    page._test.playFun(); done({ fun: { won: false, hits: 0, last: 0, presses: 5 } });
+    assert(cards.at(-1).text.includes('fun-end-joke') && !cards.at(-1).text.includes('fun-end-time') && !cards.at(-1).text.includes('fun-duck lit'));
     page._test.playFun(); done({ fun: { won: true, hits: 3, last: 14000, presses: 5 } });
     assert.equal(cards.at(-1).excuse, false); assert(cards.at(-1).text.includes('pic-w_puffer') && cards.at(-1).text.includes('不需要换气的河豚') && cards.at(-1).text.includes(F.BOSSES[0].line)); assert.equal(st2.walls.inv.w_puffer, 1);
+    assert(cards.at(-1).text.includes('fun-gifts') && cards.at(-1).text.includes('excuse-card small') && !/<button[^>]*excuse-card/.test(cards.at(-1).text), 'the first win shows the bookmark (not pressable) beside the decoration');
     page._test.playFun(); done({ fun: { won: true, hits: 3, last: 14000, presses: 5 } });
-    assert(!cards.at(-1).text.includes('end-gift')); assert.equal(st2.walls.inv.w_puffer, 1);
+    assert(!cards.at(-1).text.includes('fun-gift')); assert.equal(st2.walls.inv.w_puffer, 1);
   }
   // ---- The files that carry it are all in place.
   {
@@ -232,16 +237,70 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     assert(/'\.\/fun\.js\?v=[\d.]+'/.test(sw) && sw.includes("'./art/fun-bosses.webp'"));
     assert(en.includes('"憋气河豚"') && en.includes('"娱乐周"'));
     assert(fs.readFileSync('src/app/D0-looks-diner-view.js', 'utf8').includes('fun-bosses.webp'));
-    // The notebook: the key hangs in the box of the face, the picture is listed like the bosses, the pause and the player's page open the same sheet, the walls have four rows.
-    const read = f => fs.readFileSync(f, 'utf8'), css = read('styles.css'), app = read('app.js');
-    assert(/<div class="me-box">[^]*?id="btnMe"[^]*?id="btnExcuse"[^]*?hidden><\/button><\/div>/.test(html), 'the notebook key is in the box of the face, hidden at first');
-    assert(sw.includes("'./art/excuse-book.webp'") && read('src/app/D0-looks-diner-view.js').includes("'excuse-book.webp'") && css.includes("url('./art/excuse-book.webp')") && !/excuse-book\.webp\?v=/.test(css));
-    assert(/\.key-wrap:has\(> \.excuse-key\) \{[^}]*width:40px; height:32px/.test(css) && /\.excuse-key\[hidden\]/.test(css));
+    // The bookmark: no notebook key any more (the face has a ribbon behind it), the new pictures are listed like the bosses and never carry ?v=, the old one is gone everywhere,
+    // the pause and the player's page open the same sheet, the walls have four rows.
+    const read = f => fs.readFileSync(f, 'utf8'), css = read('styles.css'), app = read('app.js'), gone = ['btnExcuse', 'paintExcuseKey', 'excuse-key', 'excuse-book'];
+    assert(/<div class="me-box"><button[^>]*id="btnMe"[^>]*><\/button><\/div>/.test(html), 'the box of the face holds the face alone');
+    for (const f of ['index.html', 'sw.js', 'styles.css', 'app.js', 'social.js', 'events.js', 'fun.js', 'docs/art/attribution.json', ...fs.readdirSync('src/app').map(n => 'src/app/' + n)]) for (const w of gone) assert(!read(f).includes(w), `${w} is gone from ${f}`);
+    for (const pic of ['fun-dial', 'fun-tubes', 'excuse-cards', 'excuse-ribbon']) {
+      assert(sw.includes(`'./art/${pic}.webp'`) && read('src/app/D0-looks-diner-view.js').includes(`'${pic}.webp'`) && app.includes(`'${pic}.webp'`) && css.includes(`url('./art/${pic}.webp')`) && !new RegExp(pic + '\\.webp\\?v=').test(css + sw), pic);
+      assert(read('docs/art/attribution.json').includes(`"${pic}.webp"`), 'attribution of ' + pic);
+    }
+    assert(sw.indexOf('fun-bosses.webp') < sw.indexOf('fun-dial.webp') && sw.indexOf('fun-dial.webp') < sw.indexOf('fun-tubes.webp'), 'the new pictures stand beside the bosses');
+    // The wall puffer: a picture of its own for each wall (2 cells of 400), listed with the scene pictures, in both lists, and drawn by the code of the wall fixtures, never mirrored.
+    assert(sw.includes("'./art/puffer-wall.webp'") && read('src/app/D0-looks-diner-view.js').includes("'puffer-wall.webp'") && app.includes("'puffer-wall.webp'") && read('docs/art/attribution.json').includes('"puffer-wall.webp"') && read('docs/art/attribution.json').includes('"fun-tubes.webp"'));
+    {
+      const iso = read('iso-scene.js');
+      assert(iso.includes("load('pufferWall', 'puffer-wall.webp')") && /FIXTURES_3D = new Set\(\[[^\]]*'w_puffer'/.test(iso) && /const PUFFER_PX = 72;/.test(iso));
+      assert(iso.includes("if (wf.id === 'w_puffer') { drawPuffer(g, wf.right, q.x, q.y - 104); continue; }") && iso.includes("if (id === 'w_puffer') drawPuffer(c, side === 'R', air.x, air.y);"), 'the wall and the held piece use the same picture');
+      assert(/drawPuffer = \(g, right, x, y\) => g\.drawImage\(images\.pufferWall, right \? 400 : 0, 0, 400, 400,/.test(iso) && !/pufferWall[^;]*scale\(-1/.test(iso), 'cell 0 the left wall, cell 1 the right wall');
+    }
     assert(read('src/app/40-ring-fight.js').includes('id="pauseBook"') && read('src/app/40-ring-fight.js').includes('still(openExcuses)') && read('src/app/A5-clock-hud.js').includes('function openExcuses'));
-    assert(read('social.js').includes('data-book') && read('social.js').includes('借口录 ${said.length} 句') && read('social.js').includes('🦆 娱乐周'));
+    assert(read('src/app/A5-clock-hud.js').includes("class=\"me-ribbon\" aria-hidden=\"true\"") && read('src/app/A5-clock-hud.js').includes("'|' + marked"), 'the ribbon is part of what paintMe compares, so it appears when the first excuse is won');
+    assert(/\.me-ribbon \{[^}]*pointer-events:none/.test(css) && /\.me-ribbon \{[^}]*width:13px/.test(css) && /\.me-key > \.face \{[^}]*z-index:1/.test(css));
+    assert(read('social.js').includes('data-book') && read('social.js').includes('me-pass-wrap') && !read('social.js').includes('me-excuse') && read('social.js').includes('🦆 娱乐周'));
+    // The fight: one porthole, picked by class (no layout), three ducks that replace the words, the bubble at the left under the name tag; and the same in app.js.
+    for (const f of ['src/app/40-ring-fight.js', 'app.js']) assert(read(f).includes('id="funDial"') && read(f).includes('id="foeSay"') && read(f).includes("funSay(t, 'miss')") && read(f).includes("b.funHits === 1 ? 'hit' : 'hit2'"), f);
+    for (const f of ['src/app/35-ring-effects.js', 'app.js']) assert(read(f).includes("$('funDial')?.classList.toggle('breath', breath)") && read(f).includes("$('funDial')?.classList.toggle('choke', shut)") && read(f).includes("press.classList.toggle('rush', !breath)") && read(f).includes("$('funPress')?.classList.toggle('choke', shut)"), f);
+    assert(/\.fun-dial \{[^}]*width:52%[^}]*animation:ring-bob/.test(css) && /\.fun-duck \{[^}]*filter:brightness\(0\) invert\(\.8\) sepia\(\.5\)/.test(css) && !/\.fun-duck \{[^}]*grayscale\(1\) brightness\(\.22\)/.test(css) && /\.foe-say \{[^}]*max-width:40cqw/.test(css));
+    // The two tubes stand in the place of the vitals (which stay in the markup, hidden, and are untouched for the other fights); the ducks left the porthole for the left tube.
+    for (const f of ['src/app/40-ring-fight.js', 'app.js']) {
+      const s = read(f);
+      assert(s.includes('class="fun-tube left" id="funDucks"') && s.includes('class="fun-tube right" id="funPress" aria-hidden="true"') && s.includes("${target.boss?.fun ? funTubes(target.boss) : ''}") && !s.includes('dial-ducks') && s.includes("tube.style.setProperty('--n', hits)"), f);
+      assert((s.match(/<i class="fun-duck"><\/i>/g) || []).length === 1 && s.includes("'<i class=\"fun-duck\"></i>'.repeat(boss.need)"), 'the ducks are made once, for the tube');
+    }
+    {
+      const tubeRule = sel => (css.match(new RegExp('\\n' + sel.replace(/[.\[\]]/g, '\\$&') + ' \\{[^}]*\\}')) || [''])[0];
+      assert(/top:calc\(8% \+ 12px\); bottom:calc\(4% \+ 12px\)[^}]*width:min\(44px,11cqw\)/.test(tubeRule('.fun-tube')) && /aspect-ratio:1 \/ 6/.test(tubeRule('.ft-body')) && /\.vital \{ position:absolute; top:calc\(8% \+ 12px\); bottom:calc\(4% \+ 12px\)/.test(css), 'the same place and height as the vital');
+      assert(/#2d7d9a/.test(tubeRule('.ft-water')) && /transform:translateY\(/.test(tubeRule('.ft-water')) && /#b8463f/.test(tubeRule('.ft-column')) && /transform:scaleY\(0\)/.test(tubeRule('.ft-column')));
+      assert(/\.fun-tube\.right\.rush \.ft-column \{[^}]*scaleY\(1\)[^}]*transition:transform 1\.6s linear/.test(css) && /\.fun-tube\.right\.rush \.ft-head \{[^}]*translateY\(-30\.667%\)[^}]*transition:transform 1\.6s linear/.test(css) && /\.ft-column \{[^}]*transition:transform \.3s/.test(css), 'up over 1.6 s linear, down over .3 s');
+      assert(/\.ft-head > i \{[^}]*background-position-x:100%/.test(css) && /:not\(\.rush\) \.ft-head > i \{[^}]*calc\(100% \* 2 \/ 3\)/.test(css), 'cell 3 while he rushes, cell 2 while he breathes');
+      const still = css.match(/@media \(prefers-reduced-motion:reduce\) \{ \.ft-water[^\n]*/)[0];
+      assert(still.includes('.ft-column') && still.includes('.ft-head') && still.includes('transition:none') && still.includes('animation:none'), 'nothing moves for whoever asked for less');
+      assert(!/\.ft-[a-z]+ \{[^}]*(top|left|width|height|margin):[^}]*transition/.test(css.split('\n').filter(l => /^\.ft-(water|column|head)/.test(l)).join('\n')), 'only transform moves');
+      assert(/\.capture-wrap\.fun :is\(\.vital,/.test(css), 'the vitals stay hidden in the fun fight');
+    }
+    // The pictures of the feature are smooth, never the pixelated look.
+    for (const sel of ['.excuse-card', '.me-ribbon', '.fun-dial', '.fun-duck']) assert(new RegExp('(^|\\n|\\} )' + sel.replace('.', '\\.') + ' \\{[^}]*image-rendering:auto').test(css), sel + ' is smooth');
+    assert(/\.ft-art, \.ft-head, \.ft-head > i \{[^}]*image-rendering:auto/.test(css), 'tubes and heads are smooth');
+    assert(/\.game-sprite\.wallart\.soft \{ image-rendering:auto/.test(css) && read('src/app/55-kitchen-walls.js').includes("f.id === 'w_puffer' ? ' soft'"));
+    // The player's page: the bookmark is 60 px wide, 8 px above the pass, hangs in the banner; the name keeps clear of it (the rules that win by the id), and a tap on it opens the book.
+    assert(/\.me-mark \{[^}]*top:-8px[^}]*width:60px[^}]*pointer-events:auto/.test(css) && !/\.me-pass-wrap\.marked \{ margin-top/.test(css) && /#socialBody \.me-pass-wrap\.marked \.me-face \{ padding-right:82px/.test(css));
+    assert(/\.fun-gifts \{[^}]*align-items:stretch/.test(css));
+    assert(/\.excuse-card \{[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.excuse-words \{[^}]*left:13%; right:24%; top:64%; bottom:7%/.test(css) && /\.excuse-words \{[^}]*cqw/.test(css) && /\.excuse-words \{[^}]*text-wrap:balance/.test(css));
+    // The bookmark itself, and the lines of the fight.
+    {
+      const l = F.book({ honors: H.normalize({ fun: { won: { puffer: 5 } } }) }).lines[0], card = F.excuseCard(l, { on: true }), small = F.excuseCard(l, { small: true, attr: '' }), back = F.excuseCard(null, { back: true, text: '下一句，等下一只怪家伙' });
+      assert.equal(l.card, 1); assert(/<button type="button" class="excuse-card on" data-excuse="puffer" aria-pressed="true" style="--cell:1;--cells:2">/.test(card) && card.includes(`“${F.BOSSES[0].line}”`) && card.includes(F.BOSSES[0].name) && card.includes('挂在嘴边'));
+      assert(small.startsWith('<span class="excuse-item"><span class="excuse-card small"') && !small.includes('<button') && !small.includes('excuse-by'), 'the small one is a plain card: no press, no print under it');
+      assert(back.includes('excuse-card back') && back.includes('--cell:0') && back.includes('下一句，等下一只怪家伙') && !back.includes('<button'));
+      for (const kind of ['start', 'breath', 'miss', 'hit', 'hit2']) { assert(F.BOSSES[0].says[kind].length >= 2 && F.BOSSES[0].says[kind].length <= 3, kind); const seen = new Set([F.say(F.BOSSES[0], kind, () => 0)]); assert(F.BOSSES[0].says[kind].includes([...seen][0])); assert.notEqual(F.say(F.BOSSES[0], kind, () => 0), [...seen][0], 'never the same line twice in a row'); }
+      assert.equal(F.say(F.BOSSES[0], 'nothing'), ''); assert.equal(F.say(null, 'hit'), '');
+      for (const k of Object.values(F.BOSSES[0].says).flat()) assert(en.includes(`"${k}":`), 'English for ' + k);
+    }
     assert(read('adventure.js').includes("card.outcome === 'lose' || card.excuse") && read('events.js').includes('excuse: !run.won'));
     assert(/background-size:400% 400%/.test(css.match(/\.game-sprite\.wallart[^}]*/)[0]) && read('src/app/55-kitchen-walls.js').includes('Math.floor(i / 4) * 100 / 3') && read('docs/art/attribution.json').includes('"wallart.png", "cols": 4, "rows": 4'));
-    for (const k of ['借口录', '📒 借口录', '挂在嘴边', '还有 {0} 句没听到', '借口录 {0} 句', '不需要换气的河豚', '娱乐周上榜', '上榜就有，名次不影响', '🦆 娱乐周 {0} 月 第 {1} 名']) assert(en.includes(`"${k}":`), 'English for ' + k);
+    for (const k of ['借口录', '📒 借口录', '挂在嘴边', '下一句，等下一只怪家伙', '命中 {0} / {1}', '最后一下', '新借口', '新挂饰', '已拿到', '第一次打赢：', '第 {0} / {1} 场', '不需要换气的河豚', '娱乐周上榜', '上榜就有，名次不影响', '🦆 娱乐周 {0} 月 第 {1} 名']) assert(en.includes(`"${k}":`), 'English for ' + k);
     assert(en.includes('"借口录": "Book of Excuses"') && en.includes('"可恶，要不是我需要换气……！": "Curses! If only I didn\'t need to breathe…!"'));
     assert(read('talk-diner.js').includes('w_puffer:'));
   }

@@ -52,19 +52,31 @@
     const span = captureSpan(), [near, far] = window.RIFT_FUN.AHEAD, gap = between(near, far);
     capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
   }
-  // Both keys grey out while he chokes on the water, and a word says so.
+  // His speech bubble (under his name tag) changes on events only, never on a timer: the start, a breath, a miss, a hit (fun.js say).
+  const funSay = (t, kind) => changeText($('foeSay'), window.RIFT_FUN.say(t.boss, kind));
+  // Both keys grey out while he chokes on the water, and a word says so. The goldfish in the porthole is dizzy (cell 2 of art/fun-dial.webp: a class, no layout).
   function funKeys(t) {
     const shut = t.lock > 0;
     if (t.keysShut === shut) return;
     t.keysShut = shut;
     for (const id of ['triggerPad', 'rightPad']) { const key = $(id); key.classList.toggle('choked', shut); key.setAttribute('aria-disabled', String(shut)); }
+    $('funDial')?.classList.toggle('choke', shut);
+    $('funPress')?.classList.toggle('choke', shut);       // the head in the pressure tube wobbles while the keys are shut
     changeText($('capPaceTxt'), shut ? _t('呛到水') : '');
   }
   // He swells while he rushes and sinks while he breathes: the CSS `scale` of the foe, which no press and no frame has to lay out. The track takes the shade of `slack`.
-  // Nothing moves for a player who asked for stillness.
+  // The goldfish in the porthole is relieved while he breathes (cell 1) and panics while he rushes (cell 0); his bubble speaks at every second breath. This is what is
+  // happening now, never what comes next. Nothing else moves for a player who asked for stillness.
   function funLook(t, breath) {
     if (t.breath === breath) return;
+    const first = t.breath === undefined;
     t.breath = breath;
+    $('funDial')?.classList.toggle('breath', breath);
+    // The pressure tube (art/fun-tubes.webp, right): `rush` is the whole story. The column and the head are two CSS transitions of transform that this class starts (up over 1.6 s,
+    // down over .3 s). Nothing here knows when the next breath comes. The very first time the tube has to be styled once, or it would start at the top.
+    const press = $('funPress');
+    if (press) { if (first) getComputedStyle(press.querySelector('.ft-column')).transform; press.classList.toggle('rush', !breath); }
+    if (breath && (t.breaths = (t.breaths || 0) + 1) % 2) funSay(t, 'breath');
     $('captureRing').classList.toggle('slack', breath);
     if (stillness()) return;
     const scene = $('arenaScene').classList; scene.toggle('fun-breath', breath); scene.toggle('fun-rush', !breath);

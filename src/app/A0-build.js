@@ -462,7 +462,7 @@
     const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS.filter(f => !f.prize || stockOf(f.id) || state.walls.items.some(n => n.id === f.id)) : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
     // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
     const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
-    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
+    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near].sort((a, b) => (wall && b.prize && stockOf(b.id) ? 1 : 0) - (wall && a.prize && stockOf(a.id) ? 1 : 0)), more = shutAll.length - near.length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id), lv = waits(f);

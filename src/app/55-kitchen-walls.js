@@ -67,7 +67,7 @@
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
   const wallIcon = f => {
     const i = D.WALL_ITEMS.indexOf(f);
-    return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
+    return `<span aria-hidden="true" class="game-sprite wallart${f.id === 'w_puffer' ? ' soft' : ''}" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
   };
   function renderWallLooks(root, redraw) {
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);

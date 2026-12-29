@@ -49,7 +49,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A visible right panel faces +x on a front sprite or -x on a rear sprite.
   const FRONT_NATIVE = { f_water_fountain: 1 };
   const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 3 };
-  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
+  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern', 'w_puffer']);
+  // The puffer (fun week prize) has volume and a picture of its own for each wall, never mirrored: art/puffer-wall.webp, 2 cells of 400 x 400 (0 the left wall, 1 the right wall).
+  // PUFFER_PX is its height in room pixels (the neon sign is bigger); it stands centred on its wall section and may reach a little over its neighbours.
+  const PUFFER_PX = 72;
+  const drawPuffer = (g, right, x, y) => g.drawImage(images.pufferWall, right ? 400 : 0, 0, 400, 400, x - PUFFER_PX / 2, y - PUFFER_PX / 2, PUFFER_PX, PUFFER_PX);
   const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13,
     f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
   const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
@@ -165,7 +169,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image(); let tries = 0;
     img.onload = resolve; img.onerror = () => { console.warn('Missing artwork: ' + file); setTimeout(() => { img.src = './art/' + file; }, Math.min(15000, 1000 * 2 ** tries++)); }; img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('pufferWall', 'puffer-wall.webp'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -663,6 +667,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const q = wf.right ? px(wf.at, 0) : px(0, wf.at);
         const sz = wf.wide > 1 ? 86 : 56;
         const offX = wf.id === 'w_lamp' ? (wf.right ? -6 : 6) : 0;
+        if (wf.id === 'w_puffer') { drawPuffer(g, wf.right, q.x, q.y - 104); continue; }
         g.save();
         g.translate(q.x + offX, q.y - 104);
         if ((wf.id === 'w_lamp' || wf.id === 'w_lantern') && wf.right) g.scale(-1, 1);
@@ -2154,8 +2159,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           drawFurn4(id,air.x,air.y,rot);
         } else {
           const art = ART[id], w = art.wide > 1 ? 95 : 52;
-          c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);
-          c.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, -w / 2, -w / 2, w, w); c.restore();
+          if (id === 'w_puffer') drawPuffer(c, side === 'R', air.x, air.y);     // the same picture and size as on the wall, unsheared
+          else {
+            c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);
+            c.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, -w / 2, -w / 2, w, w); c.restore();
+          }
         }
       }
       if (st.editMode && st.draft) {

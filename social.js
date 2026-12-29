@@ -751,11 +751,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
     const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
-    // The excuses (借口录, fun.js) under the medals, the one on the lips first. A tap opens the sheet. Nothing while none is owned.
-    const said = (window.RIFT_FUN?.book(st).lines || []).sort((a, b) => b.on - a.on);
-    const excuses = said.length ? `<div class="social-sub">${_t`借口录 ${said.length} 句`}</div><div class="me-excuses">${said.map(l => `<button type="button" class="me-excuse${l.on ? ' on' : ''}" data-book>“${l.line}”${l.on ? `<small>${_t('挂在嘴边')}</small>` : ''}</button>`).join('')}</div>` : '';
+    // The bookmark of the excuse on the lips (借口录, fun.js) hangs over the top right edge of the pass, slightly turned. A tap opens the book. Nothing while none is owned.
+    const lines = window.RIFT_FUN?.book(st).lines || [], lips = lines.find(l => l.on) || lines[0];
+    const mark = lips ? window.RIFT_FUN.excuseCard(lips, { on: true, small: true, cls: 'me-mark', attr: `data-book aria-label="${_t('借口录')}"` }) : '';
     meTabs('me');
     $('socialBody').innerHTML = `
+      <div class="me-pass-wrap${lips ? ' marked' : ''}">${mark}
       <div class="me-pass">
         <div class="me-face">${faceOf(h.frame, 76)}<div class="me-head-text"><b>${raw(myName())}</b>${st.dinerName ? `<span class="me-diner">🏪 ${raw(st.dinerName)}</span>` : ''}${signedIn() ? `<span class="me-id">ID ${esc(myCode())}</span>` : ''}</div></div>
         <div class="me-paper">
@@ -763,8 +764,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="me-actions"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
         </div>
         <div class="me-stats">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-      </div>
-      ${excuses}
+      </div></div>
       <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>

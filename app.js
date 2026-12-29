@@ -2441,19 +2441,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const span = captureSpan(), [near, far] = window.RIFT_FUN.AHEAD, gap = between(near, far);
     capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
   }
-  // Both keys grey out while he chokes on the water, and a word says so.
+  // His speech bubble (under his name tag) changes on events only, never on a timer: the start, a breath, a miss, a hit (fun.js say).
+  const funSay = (t, kind) => changeText($('foeSay'), window.RIFT_FUN.say(t.boss, kind));
+  // Both keys grey out while he chokes on the water, and a word says so. The goldfish in the porthole is dizzy (cell 2 of art/fun-dial.webp: a class, no layout).
   function funKeys(t) {
     const shut = t.lock > 0;
     if (t.keysShut === shut) return;
     t.keysShut = shut;
     for (const id of ['triggerPad', 'rightPad']) { const key = $(id); key.classList.toggle('choked', shut); key.setAttribute('aria-disabled', String(shut)); }
+    $('funDial')?.classList.toggle('choke', shut);
+    $('funPress')?.classList.toggle('choke', shut);       // the head in the pressure tube wobbles while the keys are shut
     changeText($('capPaceTxt'), shut ? _t('呛到水') : '');
   }
   // He swells while he rushes and sinks while he breathes: the CSS `scale` of the foe, which no press and no frame has to lay out. The track takes the shade of `slack`.
-  // Nothing moves for a player who asked for stillness.
+  // The goldfish in the porthole is relieved while he breathes (cell 1) and panics while he rushes (cell 0); his bubble speaks at every second breath. This is what is
+  // happening now, never what comes next. Nothing else moves for a player who asked for stillness.
   function funLook(t, breath) {
     if (t.breath === breath) return;
+    const first = t.breath === undefined;
     t.breath = breath;
+    $('funDial')?.classList.toggle('breath', breath);
+    // The pressure tube (art/fun-tubes.webp, right): `rush` is the whole story. The column and the head are two CSS transitions of transform that this class starts (up over 1.6 s,
+    // down over .3 s). Nothing here knows when the next breath comes. The very first time the tube has to be styled once, or it would start at the top.
+    const press = $('funPress');
+    if (press) { if (first) getComputedStyle(press.querySelector('.ft-column')).transform; press.classList.toggle('rush', !breath); }
+    if (breath && (t.breaths = (t.breaths || 0) + 1) % 2) funSay(t, 'breath');
     $('captureRing').classList.toggle('slack', breath);
     if (stillness()) return;
     const scene = $('arenaScene').classList; scene.toggle('fun-breath', breath); scene.toggle('fun-rush', !breath);
@@ -2945,10 +2957,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const changeText = (el, text) => { if (el && el.textContent !== String(text)) el.textContent = text; };
   const changeHtml = (el, html) => { if (el.madeOf !== html || html.includes('fired')) { el.madeOf = html; el.innerHTML = html; } };      // rapid taps repaint ten times a second; what stays the same is left alone, but a skill that fires again lights up again
-  // The fun week: the hits in the middle, and the ring around it fills with them. No health, charge, hearts, skills or combo.
+  // The fun week: the goldfish porthole in the middle, the duck tube at the left (water rises one third and one duck lights up for each hit, bottom first) and the pressure tube
+  // at the right (funLook). The ring fills with the hits. The words of the hits are the label of the duck tube. No health, charge, hearts, skills or combo.
+  // The tubes stand in the place of the two vitals (which stay hidden in this fight); art/fun-tubes.webp, cell 0 the duck tube, 1 the pressure tube, 2 the relaxed head, 3 the bursting head.
+  const funTubes = boss => `<div class="fun-tube left" id="funDucks" role="img" aria-label="${_t`命中 ${0} / ${boss.need}`}" style="--n:0"><div class="ft-body"><div class="ft-glass"><i class="ft-water"></i>${'<i class="fun-duck"></i>'.repeat(boss.need)}</div><i class="ft-art"></i></div></div>`
+    + '<div class="fun-tube right" id="funPress" aria-hidden="true"><div class="ft-body"><div class="ft-glass"><i class="ft-column"></i></div><i class="ft-art"></i><span class="ft-head"><i></i></span></div></div>';
   function paintFun(b, boss) {
-    const hits = b.funHits || 0, life = $('enemyLife');
-    if (b.scoreShown !== hits) { b.scoreShown = hits; life.classList?.add?.('score'); life.innerHTML = `<small>${_t('命中')}</small><b>${hits} / ${boss.need}</b>`; }
+    const hits = b.funHits || 0, tube = $('funDucks');
+    if (b.scoreShown !== hits) {
+      b.scoreShown = hits;
+      if (tube) {
+        tube.setAttribute('aria-label', _t`命中 ${hits} / ${boss.need}`); tube.style.setProperty('--n', hits);       // the water rises by a CSS transform, a duck from the bottom lights up
+        tube.querySelectorAll('.fun-duck').forEach((duck, i) => duck.classList.toggle('lit', i < hits));
+      }
+    }
     $('enemyHpRing').style?.setProperty?.('--hp', (hits / boss.need * 100).toFixed(2));
     changeText($('enemyPhase'), _t('娱乐周'));
     for (const id of ['foeBuffs', 'foeDebuffs', 'arenaCombo']) changeHtml($(id), '');
@@ -3259,7 +3281,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const dock = $('bottomDock'), t = activeTarget, on = mode === 'capture' && !!t?.arena && !t.prep && (t.finish ? ['map', 'hub'].includes(mainMode) : mainMode === 'ar');
     if (!dock || dock.inert === on) return;
     dock.inert = $('btnMe').inert = on;      // the player's pages lead to other diners and event fights dock.classList?.toggle?.('battle-locked', on);
-    paintExcuseKey();                        // the key of the book of excuses is gone in a fight
   }
   function pauseFight() {
     const t = activeTarget;
@@ -3434,6 +3455,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="foe-corner left">
               <div class="foe-title"><b>${target.enemy.name}</b><small id="enemyPhase"></small></div>
               <div class="foe-icons" id="foeBuffs"></div>
+              ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
             </div>
             <div class="foe-corner right">
               <div class="foe-tools">${target.boss ? `<div class="foe-clock" id="foeClock" role="timer">⏱ ${target.boss.limit ? Math.floor(target.boss.limit / 60) + ':' + String(target.boss.limit % 60).padStart(2, '0') : '2:00'}</div>` : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
@@ -3449,10 +3471,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
           <div class="heat-word" id="heatWord" aria-hidden="true"></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}${target.boss?.fun ? funTubes(target.boss) : ''}
           ${heatHtml()}
           <div class="ring-stage${target.boss?.fun ? ' play-fun' : target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+            <div class="ring-center">${target.boss?.fun ? '<div class="fun-dial" id="funDial" aria-hidden="true"></div>' : ''}<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -3648,7 +3670,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = activeTarget, b = t.battle, boss = t.boss, deg = capAngle;
     b.funPresses++;
     if (!hit) {
-      t.lock = boss.lock; funKeys(t);
+      t.lock = boss.lock; funKeys(t); funSay(t, 'miss');
       tapReact(deg, 'miss'); tipPop(deg, _t('呛到水'), 'miss'); cue('miss'); impact([60, 30, 60], true);
       return;
     }
@@ -3657,6 +3679,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     tapReact(deg, 'plain'); cue('hit'); impact(42);
     paintScore();
     if (b.funHits >= boss.need) endFight(t, true, () => t.finish(true));
+    else funSay(t, b.funHits === 1 ? 'hit' : 'hit2');
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
     const was = activeTarget.battle.combo, deg = capAngle;
@@ -4642,7 +4665,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
   const wallIcon = f => {
     const i = D.WALL_ITEMS.indexOf(f);
-    return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
+    return `<span aria-hidden="true" class="game-sprite wallart${f.id === 'w_puffer' ? ' soft' : ''}" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
   };
   function renderWallLooks(root, redraw) {
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
@@ -8308,7 +8331,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS.filter(f => !f.prize || stockOf(f.id) || state.walls.items.some(n => n.id === f.id)) : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
     // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
     const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
-    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
+    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near].sort((a, b) => (wall && b.prize && stockOf(b.id) ? 1 : 0) - (wall && a.prize && stockOf(a.id) ? 1 : 0)), more = shutAll.length - near.length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id), lv = waits(f);
@@ -8464,37 +8487,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   $('goldTop').onclick = () => showGold($('goldFull').hidden);
   document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
-  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js).
+  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js). Once an excuse is owned (fun.js) the tail of a red ribbon
+  // peeks out under the lower right of the portrait, like a bookmark in a book: it is behind the face, takes no touch, and the book itself is on the player's page.
   let meShown = '';
   function paintMe() {
-    const H = window.RIFT_HONORS, frame = H.of(state).frame, now = state.bossSprite + '|' + frame;
+    const H = window.RIFT_HONORS, frame = H.of(state).frame, marked = window.RIFT_FUN?.book(state).lines.length ? 1 : 0, now = state.bossSprite + '|' + frame + '|' + marked;
     if (now === meShown) return;
-    meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
+    meShown = now; $('btnMe').innerHTML = (marked ? '<i class="me-ribbon" aria-hidden="true"></i>' : '') + H.face(state.bossSprite, frame, 36);
   }
-  // The book of excuses (借口录, fun.js). Its key hangs at the lower right of the face once the first excuse is owned. In a fight (the dock is locked) it is gone,
-  // so the top bar is as it was; the pause menu of the fight has a key of its own (paintPause).
-  function paintExcuseKey() {
-    const key = $('btnExcuse');
-    if (key) key.hidden = !window.RIFT_FUN?.book(state).lines.length || !!$('bottomDock')?.inert;
-  }
-  // One sheet, the game's own card (ASK): the lines of the bosses beaten, a tap puts one on the lips (honors.fun.say), "on the lips" is what a lost fight says (adventure.js).
-  // Opened from the key above, from the pause of a fight and from the player's page. Closing leads back to where it came from, a paused fight stays paused. Gives the promise of the card.
+  // One sheet, the game's own card (ASK): the bookmarks of the bosses beaten in a centred row (fun.js excuseCard), always one back card at the end; a tap on a front puts it on
+  // the lips (honors.fun.say), "on the lips" is what a lost fight says (adventure.js). Opened from the pause of a fight and from the player's page. Closing leads back to where
+  // it came from, a paused fight stays paused. Gives the promise of the card.
   function openExcuses() {
     window.RIFT_HONORS.of(state);
     const F = window.RIFT_FUN, book = F.book(state);
     if (!book.lines.length) return Promise.resolve();
-    const day = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-    const rows = book.lines.map(l => `<button type="button" class="excuse-row${l.on ? ' on' : ''}" data-excuse="${l.id}" aria-pressed="${l.on}"><span class="excuse-line">“${l.line}”</span><small>${l.name} · ${day(l.when)}</small><em${l.on ? '' : ' hidden'}>${_t('挂在嘴边')}</em></button>`).join('');
-    return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet',
-      text: `<span class="excuse-list">${rows}</span>${book.left ? `<small class="excuse-left">${_t`还有 ${book.left} 句没听到`}</small>` : ''}` }).then(() => paintExcuseKey());
+    const cards = book.lines.map(l => F.excuseCard(l, { on: l.on })).join('') + F.excuseCard(null, { back: true, text: _t('下一句，等下一只怪家伙') });
+    return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet', text: `<span class="excuse-shelf${book.lines.length === 1 ? ' one' : ''}">${cards}</span>` });
   }
   document.addEventListener('click', e => {
     const row = e.target?.closest?.('[data-excuse]');
     if (!row || !window.RIFT_FUN.choose(state, row.dataset.excuse)) return;
     cue('tap'); saveState();
-    document.querySelectorAll('.excuse-row').forEach(b => { const on = b === row; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); b.querySelector('em').hidden = !on; });
+    document.querySelectorAll('.excuse-card[data-excuse]').forEach(b => { const on = b === row; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
   });
-  if ($('btnExcuse')) $('btnExcuse').onclick = () => { cue('tap'); openExcuses(); };
   // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
   let signShown = null, signNews = '', signFront = '';
   function paintSign() {
@@ -8519,7 +8535,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!$('goldFull').hidden) paintGold();
     document.querySelectorAll('#tabRest [data-fee]').forEach(b => { b.disabled = state.gold < Number(b.dataset.fee); });   // a guest may pay while the page is open: the keys wake up
     if ($('repTop')) $('repTop').textContent = D.shortMoney(state.rep);
-    paintMe(); paintExcuseKey();
+    paintMe();
     $('specialScans').hidden = state.exploreLv < 3;
     for (const lv of [4, 5]) {
       const label = [_t('四'),_t('五')][lv - 4] + _t('级探索 · ') + D.getSpecialScanCost(lv) + _t(' 金币');
@@ -10207,6 +10223,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         tasks: staffTasks(),
         talk: () => ({ title: D.getRepTitle(state.rep), rep: state.rep, shut: !!state.shut, dishes: getActiveMenuDishes().map(d => ({ name: d.name.replace(_t('【UR】'), ''), price: priceOf(d) })),
           guest: id => { const r = state.regulars[id], d = r?.dish && state.dishes.find(x => x.id === r.dish); return r && { days: r.days, last: r.last, dish: d ? d.name.replace(_t('【UR】'), '') : null }; } }),   // what people on the street may mention
+        excuse: () => window.RIFT_FUN?.saying(state) || '',      // the excuse on the lips (fun.js): the player's own character may say it when tapped (talk.js)
         trader: dinerTrader && { uid: dinerTrader.uid, ico: dinerTrader.type.ico },
         bossDirty: Object.entries(state.cleaners || {}).find(([, u]) => u === BOSS)?.[0],
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
@@ -10229,8 +10246,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
   // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
-  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
-    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'fun-bosses.webp', 'excuse-book.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
+  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'puffer-wall.webp', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
+    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'fun-bosses.webp', 'fun-dial.webp', 'fun-tubes.webp', 'excuse-cards.webp', 'excuse-ribbon.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
   const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
   function paintArriving() {
     const box = $('coverLoad'), ready = arriving.done >= arriving.all; if (!box) return;

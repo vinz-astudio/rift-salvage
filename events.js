@@ -488,9 +488,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.icon)}</i>
         <div class="event-top"><span>${_t('娱乐周')}</span></div>
         <div class="event-name"><b>${boss.name}</b><span>${_t('不限次数，随便玩')}</span><span class="event-time">⏳ ${leftText(ev)}</span></div><p>${boss.rule}</p></div>`;
+      // Under the top prize: what the first win gives. The decoration, and the back of a bookmark that turns into his own once it is won.
+      const first = boss.gift ? `<div class="fun-first${own ? ' got' : ''}"><span>${own ? _t('已拿到') : _t('第一次打赢：')}</span><span class="fun-first-pics"><span class="fun-deco" aria-hidden="true">${G.wallPic?.(boss.gift) || ''}</span>${own ? F.excuseCard(own, { small: true, attr: '' }) : F.excuseCard(null, { back: true })}</span></div>` : '';
       const excuse = own ? `<div class="fun-line"><small>${_t('借口录')}</small><b>“${own.line}”</b></div>` : '';
       const progress = `<div class="social-sub event-sub"><span>${_t`玩满 ${F.PLAYS} 场，直接拿最高奖励`}</span><span>${plays} / ${F.PLAYS}</span></div><div class="fun-bar" style="--w:${plays / F.PLAYS}"><i></i></div>
-        <div class="prize-chips fun-prize">${chipsOf(BY_MARK[3])}</div>${e.paid >= ev.week ? `<small class="fun-note">${_t('✓ 本周的奖励已经发放')}</small>` : ''}
+        <div class="prize-chips fun-prize">${chipsOf(BY_MARK[3])}</div>${e.paid >= ev.week ? `<small class="fun-note">${_t('✓ 本周的奖励已经发放')}</small>` : ''}${first}
         <div class="social-sub event-sub"><span>${_t('上榜就有，名次不影响')}</span></div><div class="prize-chips fun-prize">${chipsOf(BOARD)}</div>`;
       let list = '';
       if (!user()) list = `<div class="social-note">${_t('登录 Google 游戏账户后，可以看本周成绩。')}</div><button class="pill-btn ok" id="eventSign">${_t('使用 Google 登录')}</button>`;
@@ -513,11 +515,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function funCard({ st, ev, out, run }) {
       const boss = ev.fun, hits = run.hits, sec = ms => (ms / 1000).toFixed(2), e = mineOf(st);
       const leave = () => { G.settle(null); open(); }, again = () => { G.settle(null); if (G.state === st) playFun(); };
-      const count = out.counted ? _t`🎮 第 ${e.plays} 场，玩满 ${F.PLAYS} 场拿最高奖励` : _t`这一场不算数：至少要按 ${F.PRESSES} 下`;
-      const text = `<div class="end-score"><div><small>${_t('命中')}</small><strong>${hits} / ${boss.need}</strong></div></div>
-        <div class="end-note ${out.best ? 'best' : ''}">${hits ? _t`最后一下：第 ${sec(run.last)} 秒` : _t('一下都没打中')}</div>
-        <div class="end-first"><div class="end-word"><strong>${F.joke(hits, boss)}</strong></div>${out.gift ? `<div class="end-gift">${G.wallPic?.(out.gift) || ''}<span><small>${_t('🎁 得到挂饰')}</small><b>${D.WALL_ITEMS.find(x => x.id === out.gift)?.name || ''}</b></span></div>` : ''}</div>
-        <div class="end-note">${count}</div>${out.first ? `<div class="end-note best">${_t('📝 借口录多了一句')}</div>` : ''}${out.paid ? `<div class="end-note best">${_t('🎁 玩满了！最高奖励已经发到「本周活动」里')}</div>` : ''}`;
+      // Everything stands in the middle, in this order: the three ducks, the time of the last hit as the one big number (with no hit the joke alone, in large letters),
+      // the joke or the boss's line in his speech bubble with his face, on the first win the two gifts side by side, and the count towards the prize with a thin bar.
+      const joke = F.joke(hits, boss), name = D.WALL_ITEMS.find(x => x.id === out.gift)?.name || '', mine = F.linesOf(st).find(x => x.id === boss.id);
+      const ducks = `<div class="fun-end-ducks" role="img" aria-label="${_t`命中 ${hits} / ${boss.need}`}">${Array.from({ length: boss.need }, (_, i) => `<i class="fun-duck${i < hits ? ' lit' : ''}"></i>`).join('')}</div>`;
+      const big = hits ? `<div class="fun-end-time${out.best ? ' best' : ''}"><small>${_t('最后一下')}</small><strong>${_t`${sec(run.last)} 秒`}</strong></div>` : `<div class="fun-end-joke">${joke}</div>`;
+      const said = hits ? `<div class="excuse-say end-say"><span class="excuse-face">${G.icon?.(ev.icon) || ''}</span><span class="excuse-bubble">“${joke}”</span></div>` : '';
+      const gifts = out.first && mine ? `<div class="fun-gifts"><div class="fun-gift"><small>${_t('新借口')}</small>${F.excuseCard(mine, { small: true, attr: '' })}</div>${out.gift ? `<div class="fun-gift"><small>${_t('新挂饰')}</small><span class="fun-deco">${G.wallPic?.(out.gift) || ''}</span><b>${name}</b></div>` : ''}</div>` : '';
+      const count = out.counted ? `<div class="fun-end-count"><span>${_t`第 ${e.plays} / ${F.PLAYS} 场`}</span><div class="end-bar" style="--w:${Math.min(1, e.plays / F.PLAYS)}"><i></i></div></div>` : `<div class="fun-end-count"><span>${_t`这一场不算数：至少要按 ${F.PRESSES} 下`}</span></div>`;
+      const text = `<div class="fun-end">${ducks}${big}${said}${gifts}${count}${out.paid ? `<div class="end-note best">${_t('🎁 玩满了！最高奖励已经发到「本周活动」里')}</div>` : ''}</div>`;
       G.settle({ event: true, excuse: !run.won, banner: `<div class="outcome-banner ${run.won ? 'win' : 'try'}">${_t`🌀 娱乐周 · ${boss.name}`}</div>`, title: run.won ? _t('赢了！') : _t('时间到'), text, keys: [[_t('再来一场'), again], [_t('回到活动'), leave]] });
     }
     // Unlimited tries. Quitting in the pause goes back to the page with no result and counts for nothing; restarting begins a new run.

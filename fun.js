@@ -12,6 +12,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // rush: how long he holds his breath; slow: how slowly the pointer goes while he breathes, breath: for how long; ramp: seconds to speed up or slow down.
   const BOSSES = [
     { id: 'puffer', name: _t('憋气河豚'), icon: ['fun', 0], need: 3, limit: 15, span: 8, lock: 1, top: 1800, ramp: .12, slow: [60, 160], breath: [.5, 1.1], rush: [.5, 1.6],
+      card: 1,         // the cell of his bookmark in art/excuse-cards.webp (cell 0 is the back). The next bosses add cells to the right
+      // What the vain fish says in the speech bubble of the fight, one line for each event, a variant picked by chance (say).
+      says: { start: [_t('来打我呀，咕噜咕噜'), _t('我这么帅，你舍得打吗？'), _t('憋气比赛？我能憋到明天')], breath: [_t('呼——憋不住了'), _t('呼——就换一口，不算输'), _t('哈——空气真香')],
+        miss: [_t('噗，呛到了吧'), _t('哈哈，打偏啦！'), _t('我的鳞片可不是谁都碰得到的')], hit: [_t('哎哟！我的脸！'), _t('别打脸，我靠脸吃饭！'), _t('我这张帅脸啊！')], hit2: [_t('等等，我还没换气！'), _t('喂，这一下不算，我在眨眼！'), _t('说好让我先换气的呢！')] },
       line: _t('可恶，要不是我需要换气……！'), gift: 'w_puffer', rule: _t('15 秒打中 3 下就赢。他憋着气，1 秒转 5 圈；只有换气时才慢下来。'), board: _t('最慢打中最后一下的人排第一') }
   ];
   const PLAYS = 20, PRESSES = 3, AHEAD = [60, 300], FOE_COLOR = '#59c7ff';        // PLAYS: counted runs for the prize. PRESSES: at least so many in a run that counts.
@@ -68,7 +72,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const joke = (hits, boss) => hits >= boss.need ? boss.line : [_t('一下都没打中，他连气都没换。'), _t('打中 1 下，河豚在水里偷笑。'), _t('就差 1 下！他的脸都憋紫了。')][Math.max(0, hits)] || boss.line;
 
   // ---- The excuses a player owns: honors.fun.won { bossId: when }.
-  const linesOf = st => { const won = st?.honors?.fun?.won || {}; return BOSSES.filter(b => Number.isFinite(won[b.id]) && won[b.id] > 0).map(b => ({ id: b.id, name: b.name, line: b.line, when: won[b.id] })); };
+  const linesOf = st => { const won = st?.honors?.fun?.won || {}; return BOSSES.filter(b => Number.isFinite(won[b.id]) && won[b.id] > 0).map(b => ({ id: b.id, name: b.name, line: b.line, card: b.card, when: won[b.id] })); };
+  // One line of the boss's speech bubble for an event: 'start', 'breath', 'miss', 'hit', 'hit2'. A variant by chance, never the one before it.
+  let lastSaid = '';
+  function say(boss, kind, rnd = Math.random) {
+    const all = boss?.says?.[kind] || [], from = all.length > 1 ? all.filter(x => x !== lastSaid) : all;
+    return lastSaid = from.length ? from[Math.floor(rnd() * from.length)] : '';
+  }
+  // ---- The bookmark (art/excuse-cards.webp: one row of cells of 300 x 510; cell 0 is the back, a boss's own is `card`). Both the sheet and the pages draw it.
+  // The words go on the empty paper field of the front (CSS: left 13 %, right 24 %, top 64 %, bottom 7 %: the tassel hangs at the right). l: a line of book() (or null for the back). Options:
+  // on: it is on the lips (gold outline, and a label under it); small: the card alone, no print under it; back: the back, with `text` on it;
+  // attr: what makes it a key (default data-excuse, the sheet chooses by it); '' makes it a plain box that cannot be pressed. cls: one more class for the box round it.
+  const CARDS = 1 + Math.max(...BOSSES.map(b => b.card || 0));
+  function excuseCard(l, { on = false, small = false, back = false, text = '', attr, cls: more = '' } = {}) {
+    const key = attr === undefined ? `data-excuse="${l?.id}"` : attr, tap = !back && key !== '', words = back ? text : `“${l.line}”`;
+    const cls = `excuse-card${on ? ' on' : ''}${small ? ' small' : ''}${back ? ' back' : ''}`, style = `--cell:${back ? 0 : l.card};--cells:${CARDS}`;
+    const card = tap ? `<button type="button" class="${cls}" ${key} aria-pressed="${on}" style="${style}"><span class="excuse-words">${words}</span></button>`
+      : `<span class="${cls}" style="${style}"${back ? ' aria-hidden="true"' : ''}><span class="excuse-words">${words}</span></span>`;   // a span, not a div: the sheet puts it inside a <p>
+    return `<span class="excuse-item${more ? ' ' + more : ''}">${card}${small || back ? '' : `<small class="excuse-by">${l.name}</small><em class="excuse-on">${_t('挂在嘴边')}</em>`}</span>`;
+  }
   // The record in the save, read with care (honors.js calls it): the week, counted plays, the best score and what was sent, the week paid, the first wins.
   function normalize(f) {
     f = f && typeof f === 'object' && !Array.isArray(f) ? f : {};
@@ -86,5 +108,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.say = id; return true;
   }
 
-  global.RIFT_FUN = { BOSSES, PLAYS, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose };
+  global.RIFT_FUN = { BOSSES, PLAYS, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard };
 })(typeof window !== 'undefined' ? window : globalThis);

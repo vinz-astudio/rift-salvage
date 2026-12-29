@@ -1021,7 +1021,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .coin.rep { background-position-x:33.3333%; } .coin.exp { background-position-x:66.6667%; } .coin.energy { background-position-x:100%; }
 .nowrap { white-space:nowrap; }
 .game-sprite { --icon:36px; }
-.game-sprite.wallart { background-image:url('./art/wallart.png'); background-size:400% 400%; }
+.game-sprite.wallart { background-image:url('./art/wallart.png'); background-size:400% 400%; } .game-sprite.wallart.soft { image-rendering:auto; }   /* the puffer (cell 12) is smooth art */
 .wall-choices { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-bottom:12px; }
 .wall-choices button { min-height:52px; padding:4px; border:1px solid var(--line); border-radius:5px; background:transparent; color:var(--text); font-size:13px; font-weight:700; }
 .wall-choices button.on { border-color:var(--amber); background:rgba(240,168,75,.2); }
@@ -3783,39 +3783,106 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .first-line.taken { opacity:.7; } .first-line b { color:#ffcf8a; }
 .perk-line { margin-top:2px; font-size:12px; font-weight:700; line-height:1.4; color:#ffd98a; overflow-wrap:anywhere; }
 .opens-pics > i.gift > .staff-sprite-thumb { width:40px; height:40px; border-radius:9px; }
-/* The book of excuses (借口录). The key is a worn notebook tucked into the lower right of the face, over every page: it ends above the row with the "?" and the chips, and beside
-   the gold, so it covers none of them. Hidden until the first excuse is owned, and in a fight. On the iPhone the wrap around the key takes the place, the key fills it. */
-.me-box { position:relative; }
-.me-box > .excuse-key, .me-box > .key-wrap:has(> .excuse-key) { position:absolute; right:-10px; bottom:-6px; z-index:2; width:40px; height:32px; }
-.excuse-key { padding:0; border:0; background:url('./art/excuse-book.webp') right 3px bottom 0/29px 29px no-repeat; cursor:pointer; -webkit-tap-highlight-color:transparent; }
-.key-wrap > .excuse-key { width:100%; height:100%; }
-.me-box > .excuse-key[hidden], .me-box > .key-wrap:has(> .excuse-key[hidden]) { display:none; }
-.excuse-key:active { transform:scale(.92); }
-/* The sheet: the game's own card (ASK) with one key to close. */
+/* The book of excuses (借口录). The bookmark (art/excuse-cards.webp, cells of 300 x 510: cell 0 the back, then one for each boss; --cells counts them, --cell is the one shown). The words stand on the
+   empty paper field of the front (left 13 %, right 24 %, top 64 %, bottom 7 %), the size goes by the width of the card (container query units). One look for the sheet, the player's
+   page, the card at the end of a run and the event page. */
+.excuse-item { display:grid; justify-items:center; align-content:start; gap:3px; min-width:0; }
+.excuse-card { container-type:inline-size; position:relative; display:block; width:100%; aspect-ratio:300 / 510; box-sizing:border-box; margin:0; padding:0; border:0; background:url('./art/excuse-cards.webp') calc(var(--cell,0) * 100% / (var(--cells,2) - 1)) 0 / calc(var(--cells,2) * 100%) 100% no-repeat; image-rendering:auto; color:#4a2620; font:inherit; text-align:center; -webkit-tap-highlight-color:transparent; }
+button.excuse-card { cursor:pointer; } button.excuse-card:active { transform:scale(.97); }
+.excuse-words { position:absolute; left:13%; right:24%; top:64%; bottom:7%; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9.4cqw; font-weight:900; line-height:1.25; text-wrap:balance; overflow-wrap:anywhere; }   /* the paper field: the tassel hangs at the right, so the body is left of the middle */
+html[lang="en"] .excuse-words { font-size:7.4cqw; line-height:1.2; }
+.excuse-card.back .excuse-words { font-size:8.6cqw; font-weight:800; color:#fff0cf; text-shadow:0 1px 0 #123b40, 0 0 4px #123b40, 0 0 4px #123b40; }
+html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
+.excuse-card.on { filter:drop-shadow(0 0 2px #ffd34e) drop-shadow(0 0 7px #ffc02e); }
+.excuse-by { font-size:11px; line-height:1.2; color:#7a5a46; text-align:center; overflow-wrap:anywhere; }
+.excuse-on { font-style:normal; padding:1px 9px; border-radius:99px; background:#c9643b; color:#fff7e4; font-size:12px; font-weight:900; line-height:1.4; }
+.excuse-card:not(.on) ~ .excuse-on { display:none; }
+/* The sheet: the game's own card (ASK) with one key to close. The bookmarks stand in a centred row that wraps: two in a row are 140 px wide, a single front 190 px. */
 .ask-card.excuse-sheet { width:min(100%,360px); }
+.ask-card.excuse-sheet h3 { font-size:15px; }
 .ask-card.excuse-sheet .ask-keys { grid-template-columns:1fr; }
-.ask-card.excuse-sheet p { text-align:left; }
-.excuse-list { display:grid; gap:8px; }
-.excuse-row { position:relative; display:grid; gap:2px; width:100%; min-height:48px; box-sizing:border-box; padding:9px 12px; border:2px solid #b89a6e; border-radius:12px; background:#f7e6c0; color:#4a2620; font:inherit; text-align:left; cursor:pointer; }
-.excuse-row.on { border-color:#c9643b; background:#ffe9b8; box-shadow:inset 0 0 0 1px #c9643b; }
-.excuse-line { font-size:15px; font-weight:900; line-height:1.4; }
-.excuse-row small { font-size:12px; color:#7a5a46; }
-.excuse-row em { justify-self:start; margin-top:3px; padding:1px 8px; border-radius:99px; background:#c9643b; color:#fff7e4; font-size:12px; font-style:normal; font-weight:900; }
-.excuse-row em[hidden] { display:none; }
-.excuse-left { display:block; margin-top:8px; font-size:12px; color:#7a5a46; }
-.pause-book { width:100%; min-height:40px; margin:0 0 10px; font-size:14px; font-weight:900; background:#f6e3b8; color:#4a2c22; border-color:#4a2c22; }
+.ask-card.excuse-sheet p { max-height:calc(62 * var(--dvh)); text-align:center; }
+.excuse-shelf { display:flex; flex-wrap:wrap; justify-content:center; gap:14px 12px; }
+.excuse-shelf > .excuse-item { flex:none; width:min(146px, 46%); }
+.key-wrap:has(> .pause-book), .excuse-item > .key-wrap { display:block; width:100%; }
+.me-mark .excuse-words, .fun-first .excuse-words { font-size:0 !important; } .me-mark .excuse-words::after, .fun-first .excuse-card:not(.back) .excuse-words::after { content:"……！"; font-size:21cqw; }   /* too small for the sentence: the tap opens the book */
+.pause-book { display:block; box-sizing:border-box; width:100%; min-height:48px; margin:0 0 10px; padding:4px; font-size:16px; font-weight:900; background:#f6e3b8; color:#4a2c22; border-color:#4a2c22; }
+/* The corner of the avatar: only the tail of a red ribbon peeks out under the lower right of the portrait, behind it, like a bookmark in a book. It takes no touch. */
+.me-key > .face { position:relative; z-index:1; }
+.me-ribbon { position:absolute; z-index:0; right:6px; top:calc(100% - 13px); width:13px; height:26px; background:url('./art/excuse-ribbon.webp') center top / 100% 100% no-repeat; image-rendering:auto; pointer-events:none; }
+/* The player's page: the bookmark on the lips hangs over the top right edge of the pass (which clips its own corners, so it stands on the wrap), turned by 4 degrees. The name keeps its room. */
+.me-pass-wrap { position:relative; flex:none; }
+.me-mark { position:absolute; z-index:3; top:-8px; right:12px; width:60px; pointer-events:auto; }   /* 8 px above the pass, hanging inside the banner: no room is made for it above the pass */
+.me-mark .excuse-card { pointer-events:auto; } .me-mark .excuse-words { pointer-events:none; }
+#socialBody .me-pass-wrap.marked .me-face { padding-right:82px; min-height:104px; }                   /* 60 + 12 + 10: the name keeps clear of the bookmark */
+#socialBody .me-pass-wrap.marked .me-head-text b { font-size:16px; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
+#socialBody .me-pass-wrap.marked .me-head-text > span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+@media (max-width:350px) { .me-mark { width:46px; right:8px; } #socialBody .me-pass-wrap.marked .me-face { gap:8px; padding-left:8px; padding-right:58px; min-height:92px; } }   /* the ID stays whole on a small phone */
 /* A lost fight says the excuse on the lips, in a speech bubble next to the face. */
 .excuse-say { display:flex; align-items:center; gap:10px; margin:2px 0 8px; text-align:left; }
 .excuse-face { flex:none; display:block; width:40px; height:40px; }
 .excuse-bubble { position:relative; flex:1; min-width:0; padding:7px 10px; border:2px solid #4a2c22; border-radius:12px; background:#fff3d8; color:#4a2620; font-size:13px; font-weight:800; line-height:1.4; overflow-wrap:anywhere; }
 .excuse-bubble::before { content:""; position:absolute; left:-7px; top:13px; width:10px; height:10px; border-left:2px solid #4a2c22; border-bottom:2px solid #4a2c22; background:#fff3d8; transform:rotate(45deg); }
-/* The first win of a fun week: the decoration beside the excuse. */
-.end-first { display:flex; flex-wrap:wrap; gap:8px; align-items:stretch; } .end-first .end-word { flex:1 1 150px; min-width:0; }
-.end-gift { --icon:48px; flex:none; display:flex; align-items:center; gap:8px; margin-top:8px; padding:6px 10px; border-radius:8px; background:#2b1822; color:#fff6d6; text-align:left; } .end-gift small { display:block; font-size:11px; color:#e2c9a6; } .end-gift b { font-size:13px; }
-/* The player's page: the excuses under the medals. */
-.me-excuses { display:grid; gap:6px; }
-.me-excuse { display:grid; gap:1px; width:100%; min-height:44px; box-sizing:border-box; padding:8px 12px; border:2px solid #b89a6e; border-radius:12px; background:#f7e6c0; color:#4a2620; font:inherit; font-size:14px; font-weight:800; line-height:1.4; text-align:left; cursor:pointer; }
-.me-excuse.on { border-color:#c9643b; background:#ffe9b8; } .me-excuse small { font-size:12px; font-weight:900; color:#c9643b; }
+.excuse-shelf { padding:8px 4px; }
+/* The ducks (art/fun-dial.webp, cell 3 of 4): dark silhouettes until a hit lights one, then a short pop. The same ducks stand in the porthole of the fight and on the card at the end of a run. */
+.fun-duck { display:block; aspect-ratio:1; background:url('./art/fun-dial.webp') 100% 0 / 400% 100% no-repeat; image-rendering:auto; filter:brightness(0) invert(.8) sepia(.5) saturate(.9); }   /* not hit yet: a soft warm brown silhouette on the cream card (about the empty part of the bar) */
+.fun-duck.lit { filter:none; animation:duck-pop .38s cubic-bezier(.2,1.6,.4,1); }
+.fun-tube .fun-duck { filter:brightness(0) invert(.5) sepia(.45) hue-rotate(165deg) saturate(.55); opacity:.9; }   /* in the dark tube: a dim blue-grey */
+.fun-tube .fun-duck.lit { filter:none; opacity:1; animation:duck-hop .55s cubic-bezier(.2,.9,.3,1); }
+@keyframes duck-pop { 0% { scale:.6; } 55% { scale:1.35; } 100% { scale:1; } }
+/* The fight: the goldfish porthole fills the inner circle (about 52 % of the ring), cell 0 while he rushes, 1 while he breathes, 2 while a miss locks the keys: the position of one picture, nothing laid out.
+   Three ducks sit on its lower rim. It bobs like the middle of the other rings, and stands still for whoever asked for less movement. */
+.capture-wrap.fun .arena-meter { display:none; }
+.fun-dial { position:relative; width:52%; aspect-ratio:1; background:url('./art/fun-dial.webp') 0 0 / 400% 100% no-repeat; image-rendering:auto; animation:ring-bob 1.6s ease-in-out infinite; }
+.fun-dial.breath { background-position-x:calc(100% / 3); } .fun-dial.choke { background-position-x:calc(100% * 2 / 3); }
+@media (prefers-reduced-motion:reduce) { .fun-dial, .fun-duck.lit { animation:none; } }
+/* The two tubes of the fun week (art/fun-tubes.webp, one row of 4 cells of 100 x 600: 0 the duck tube, 1 the pressure tube, 2 the relaxed head, 3 the bursting head). They stand where the vitals
+   stand in an ordinary fight (same top, bottom and edge), the picture 1 : 6 and centred. Everything is laid out in percent of that picture: the glass runs from x 20 to 78 and from y 116 to 520.
+   Behind the glass: the water and the ducks (left), the red column (right); the head lies in front. Only transform and opacity move. */
+.fun-tube { position:absolute; top:calc(8% + 12px); bottom:calc(4% + 12px); z-index:2; width:min(44px,11cqw); display:flex; align-items:center; justify-content:center; pointer-events:none; }
+.fun-tube.left { left:3px; } .fun-tube.right { right:3px; }
+.ft-body { position:relative; flex:none; height:min(100%, calc(min(44px,11cqw) * 6)); aspect-ratio:1 / 6; }
+.ft-glass { position:absolute; left:20%; width:58%; top:19.333%; height:67.333%; overflow:hidden; border-radius:10px; }
+.ft-art, .ft-head, .ft-head > i { position:absolute; inset:0; display:block; background:url('./art/fun-tubes.webp') 0 0 / 400% 100% no-repeat; image-rendering:auto; }
+.ft-head { background:none; }
+.fun-tube.right .ft-art { background-position-x:calc(100% / 3); }
+.ft-head { transform:translateY(36.667%); transition:transform .3s ease-out; }                                       /* rest: his centre on the foot of the glass (y 520) */
+.ft-head > i { background-position-x:100%; }                                                                          /* his head is in the middle of its cell, so he wobbles round himself */
+.fun-tube.right:not(.rush) .ft-head > i { background-position-x:calc(100% * 2 / 3); }                                /* relaxed while he breathes, bursting while he rushes */
+.ft-water { position:absolute; inset:0; background:#2d7d9a; transform:translateY(calc((1 - var(--n,0) / 3) * 100%)); transition:transform .5s ease-out; }
+.ft-water::before { content:""; position:absolute; left:0; right:0; top:-4px; height:5px; background:radial-gradient(circle at 50% 100%, #6fb9d2 0 3.2px, transparent 3.7px) 0 0 / 8px 5px repeat-x; }
+.ft-water::after { content:""; position:absolute; left:0; right:0; top:0; height:2px; background:#6fb9d2; }
+.fun-tube .fun-duck { position:absolute; left:50%; width:80%; translate:-50% -50%; }                                  /* in percent of the glass: 46 of the 58 units wide */
+.fun-tube .fun-duck:nth-child(2) { top:85.4%; } .fun-tube .fun-duck:nth-child(3) { top:46.8%; } .fun-tube .fun-duck:nth-child(4) { top:11.4%; }    /* the chambers (bands at y 208 and 380), from the bottom; child 1 is the water */
+.fun-tube .fun-duck.lit::after { content:""; position:absolute; left:50%; top:78%; width:120%; aspect-ratio:2 / 1; border:2px solid #cfeaf4; border-radius:50%; translate:-50% -50%; opacity:0; animation:duck-splash .6s ease-out; }
+.ft-column { position:absolute; inset:0; background:linear-gradient(#d9726a 0, #b8463f 3%); transform-origin:50% 100%; transform:scaleY(0); transition:transform .3s ease-out; }
+.fun-tube.right.rush .ft-column { transform:scaleY(1); transition:transform 1.6s linear; }
+.fun-tube.right.rush .ft-head { transform:translateY(-30.667%); transition:transform 1.6s linear; }                  /* the head rides the top of the column: y 520 up to y 116 */
+.fun-tube.right.choke .ft-head > i { animation:head-wobble .32s ease-in-out infinite; }
+@keyframes duck-hop { 0% { translate:-50% -50%; scale:.8; } 35% { translate:-50% -105%; scale:1.1; } 70% { translate:-50% -45%; scale:.95; } 100% { translate:-50% -50%; scale:1; } }
+@keyframes duck-splash { 0% { scale:.3; opacity:.95; } 100% { scale:1.5; opacity:0; } }
+@keyframes head-wobble { 0%, 100% { rotate:-6deg; } 50% { rotate:6deg; } }
+@media (prefers-reduced-motion:reduce) { .ft-water, .ft-column, .ft-head, .fun-tube.right.rush .ft-column, .fun-tube.right.rush .ft-head { transition:none; } .fun-tube .fun-duck.lit, .fun-tube.right.choke .ft-head > i, .fun-tube .fun-duck.lit::after { animation:none; } }
+@container (max-height:560px) { .fun-tube { top:calc(8% + 7px); bottom:calc(4% + 7px); } }
+/* His speech bubble, at the left under his name tag: short, never wider than 40 % of the scene, changed by events only. */
+.foe-corner.left { position:relative; }
+.foe-say { position:absolute; left:0; top:100%; margin-top:6px; width:max-content; max-width:40cqw; box-sizing:border-box; padding:5px 9px; border:2px solid #4a2c22; border-radius:12px; background:#fff3d8; color:#4a2620; font-size:12px; font-weight:900; line-height:1.3; text-wrap:balance; overflow-wrap:anywhere; contain:layout style; pointer-events:none; }
+.foe-say::before { content:""; position:absolute; left:14px; top:-7px; width:10px; height:10px; border-left:2px solid #4a2c22; border-top:2px solid #4a2c22; background:#fff3d8; transform:rotate(45deg); }
+.foe-say:empty { display:none; }
+/* The card at the end of a run of the fun week: everything in the middle, no dark bar. */
+.fun-end { display:grid; justify-items:center; gap:8px; text-align:center; }
+.fun-end-ducks { display:flex; justify-content:center; gap:10px; } .fun-end-ducks .fun-duck { width:52px; }
+.fun-end-time { display:grid; justify-items:center; gap:0; line-height:1.1; } .fun-end-time small { font-size:12px; font-weight:800; color:#7a5a46; }
+.fun-end-time strong { font-size:40px; font-weight:900; font-variant-numeric:tabular-nums; color:#4a2620; } .fun-end-time.best strong { color:#b8650f; text-shadow:0 0 10px #ffd34e88; }
+.fun-end-joke { max-width:100%; font-size:24px; font-weight:900; line-height:1.3; color:#4a2620; text-wrap:balance; overflow-wrap:anywhere; }
+.excuse-say.end-say { justify-self:stretch; justify-content:center; margin:0; } .end-say .excuse-face { overflow:hidden; border-radius:50%; background:#2a7fb533; } .end-say .excuse-face .game-sprite { --icon:40px; } .end-say .excuse-bubble { flex:0 1 auto; text-align:left; }
+.fun-gifts { display:flex; justify-content:center; align-items:stretch; gap:16px; }              /* captions on one line, the pictures centred to each other below */
+.fun-gift { display:grid; grid-auto-rows:auto; justify-items:center; grid-template-rows:auto 1fr auto; align-items:center; gap:4px; min-width:0; } .fun-gift small { font-size:11px; font-weight:900; color:#c9643b; } .fun-gift b { max-width:120px; font-size:12px; line-height:1.25; }
+.fun-gift .excuse-item { width:96px; } .fun-deco { display:block; line-height:0; } .fun-deco .game-sprite { --icon:120px; }   /* the sprite sets its own --icon: it has to be set on the sprite */
+.fun-end-count { display:grid; justify-items:center; gap:4px; width:100%; font-size:13px; font-weight:800; } .fun-end-count .end-bar { width:80%; margin:0; }
+/* The event page: under the top prize, what the first win gives. */
+.fun-first { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:6px 12px; padding:6px 0; font-size:13px; font-weight:800; color:#ffe7b8; } .fun-first.got { color:#9be88f; }
+.fun-first-pics { display:flex; align-items:center; gap:10px; } .fun-first-pics > * { display:flex; align-items:center; justify-content:center; } .fun-first .fun-deco .game-sprite { --icon:72px; } .fun-first .excuse-card { width:calc(72px * 300 / 510); }
 /* The places of a fun week stand on a line of their own. */
 .engraved.fun { color:#9fd9f5 !important; }
 

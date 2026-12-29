@@ -138,6 +138,8 @@
     const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
     const going = STORIES.find(s => s.id === voice.story);
     if (going) return tell(going, voice);
+    // The player's own character, tapped in the own diner: about one time in three the excuse on the lips (fun.js, 借口录) is what comes out.
+    if (who.role === 'boss' && st.talk && st.excuse && Math.random() < 1 / 3) { const line = st.excuse(); if (line) return answer(line); }
     // Bosses, traders and the player as a guest tell no stories. Staff stories speak to the player as their boss.
     if (!block || (key === block && st.talk)) {
       const open = STORIES.filter(s => s.who.includes(key) && ready(s)), fresh = open.filter(s => !memory.told[s.id]);
