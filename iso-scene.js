@@ -48,10 +48,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // 0 = down-right (+x), 1 = down-left (+y), 2 = up-left (-x, back on down-right), 3 = up-right (-y, back on down-left)
   // A visible right panel faces +x on a front sprite or -x on a rear sprite.
   const FRONT_NATIVE = { f_water_fountain: 1 };
-  const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 3 };
+  const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 2 };
   const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
   const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13,
     f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
+  const ASYM_BACK = { f_counter: 0, f_gas_range: 1, f_holo_menu: 2, f_water_fountain: 3, f_coffee: 4, f_wok: 5, f_aquarium: 6, f_neon_sign: 7, o_arrow: 9 };
   const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
@@ -165,7 +166,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image(); let tries = 0;
     img.onload = resolve; img.onerror = () => { console.warn('Missing artwork: ' + file); setTimeout(() => { img.src = './art/' + file; }, Math.min(15000, 1000 * 2 ** tries++)); }; img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('asymBack', 'asym-back.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp')]);
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -1023,7 +1024,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const r=((rot||0)%4+4)%4, back=r>=2;
       const native = back ? (id==='f_counter'?3:BACK_NATIVE[id]??2) : FRONT_NATIVE[id]??0;
       if (id==='f_trophy_shelf' && r===1) return grounded(id,r,images.trophiesLeft,1,0,x,y,alpha,false);
+      if (id==='o_arrow' && r===1) return grounded(id,r,images.asymBack,4,8,x,y,alpha,false);
       if (ASYM_LEFT[id]!=null && r===1) return grounded(id,r,images.asymLeft,4,ASYM_LEFT[id],x,y,alpha,false);
+      if (back && ASYM_BACK[id]!=null && r!==native) return grounded(id,r,images.asymBack,4,ASYM_BACK[id],x,y,alpha,false);
       if (PAIRS[id]!=null) return grounded(id,r,images.details,4,PAIRS[id]+Number(back && !TABLES.has(id)),x,y,alpha,r!==native);
       if (OUTDOOR_ART[id]) return grounded(id,r,images.outdoor,4,OUTDOOR_ART[id][Number(back)],x,y,alpha,r!==native);
       if (back && FURN_BACK[id]!=null) return grounded(id,r,images.furnBack,4,FURN_BACK[id],x,y,alpha,r!==native);
