@@ -9,16 +9,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const startOf = week => week * WEEK + 4 * DAY - EAST;
   const SINCE = weekOf(Date.UTC(2027, 0, 4) - EAST);                            // the first fun week: Monday 2027-01-04. Earlier weeks never.
   // A speed is in degrees a second, a time in seconds, span in degrees. Bosses take turns, one for each fun week since the first.
+  // plays: counted runs for the top prize: as many as a skilled player needs for one win (Vinz). tools/fun-sim.cjs: the puffer is beaten in 15.5 % of the runs, so 6.5, rounded up.
   // rush: how long he holds his breath; slow: how slowly the pointer goes while he breathes, breath: for how long; ramp: seconds to speed up or slow down.
   const BOSSES = [
-    { id: 'puffer', name: _t('憋气河豚'), icon: ['fun', 0], need: 3, limit: 15, span: 8, lock: 1, top: 1800, ramp: .12, slow: [60, 160], breath: [.5, 1.1], rush: [.5, 1.6],
+    { id: 'puffer', name: _t('憋气河豚'), icon: ['fun', 0], need: 3, plays: 7, limit: 15, span: 8, lock: 1, top: 1800, ramp: .12, slow: [60, 160], breath: [.5, 1.1], rush: [.5, 1.6],
       card: 1,         // the cell of his bookmark in art/excuse-cards.webp (cell 0 is the back). The next bosses add cells to the right
       // What the vain fish says in the speech bubble of the fight, one line for each event, a variant picked by chance (say).
       says: { start: [_t('来打我呀，咕噜咕噜'), _t('我这么帅，你舍得打吗？'), _t('憋气比赛？我能憋到明天')], breath: [_t('呼——憋不住了'), _t('呼——就换一口，不算输'), _t('哈——空气真香')],
         miss: [_t('噗，呛到了吧'), _t('哈哈，打偏啦！'), _t('我的鳞片可不是谁都碰得到的')], hit: [_t('哎哟！我的脸！'), _t('别打脸，我靠脸吃饭！'), _t('我这张帅脸啊！')], hit2: [_t('等等，我还没换气！'), _t('喂，这一下不算，我在眨眼！'), _t('说好让我先换气的呢！')] },
       line: _t('可恶，要不是我需要换气…！'), rows: _t('可恶，要不是|我需要换气…！'), gift: 'w_puffer', rule: _t('15 秒打中 3 下就赢。他憋着气，1 秒转 5 圈；只有换气时才慢下来。'), board: _t('最慢打中最后一下的人排第一') }
   ];
-  const PLAYS = 20, PRESSES = 3, AHEAD = [60, 300], FOE_COLOR = '#59c7ff';        // PLAYS: counted runs for the prize. PRESSES: at least so many in a run that counts.
+  const PRESSES = 3, AHEAD = [60, 300], FOE_COLOR = '#59c7ff';        // PRESSES: at least so many in a run that counts.
   const BASE = 200000, STEP = 20000, MOST = 300000;                             // MOST: what firestore.rules takes
 
   // Only weeks whose Monday is the first Monday of a month (UTC+8). Every month has one, so the turn is the count of months since January 2027.
@@ -117,5 +118,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.say = id; return true;
   }
 
-  global.RIFT_FUN = { BOSSES, PLAYS, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard, lips, lineOf, came, tagKey };
+  global.RIFT_FUN = { BOSSES, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard, lips, lineOf, came, tagKey };
 })(typeof window !== 'undefined' ? window : globalThis);

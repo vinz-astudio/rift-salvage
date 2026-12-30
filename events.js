@@ -248,7 +248,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   // ---- A finished run of the fun week. r: { end: 'won' | 'full', hits, last (ms of the last hit), presses }. A run that was quit never gets here.
-  // It counts when it was won or ran the full time, with at least F.PRESSES presses. F.PLAYS counted runs give the top prize once: `paid` is the week it was given,
+  // It counts when it was won or ran the full time, with at least F.PRESSES presses. boss.plays counted runs give the top prize once: `paid` is the week it was given,
   // so it is never given twice, not after claiming, a reload or a clock set back. pay: the gold of the diner's best hour (G.hourGold), as the ordinary event keeps it.
   // Returns what happened: { counted, paid, best, first, plays }.
   function funDone(st, r, now = Date.now(), pay = 0) {
@@ -266,7 +266,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if ((r.presses || 0) >= F.PRESSES) {
       f.plays = Math.min(9999, f.plays + 1); out.counted = true;
-      if (f.plays >= F.PLAYS && f.paid < week) { (h.prizes ||= []).push({ week, mark: 3, pay: Math.max(0, Math.round(pay) || 0) }); f.paid = week; out.paid = true; }
+      if (f.plays >= boss.plays && f.paid < week) { (h.prizes ||= []).push({ week, mark: 3, pay: Math.max(0, Math.round(pay) || 0) }); f.paid = week; out.paid = true; }
     }
     out.plays = f.plays;
     return out;
@@ -482,7 +482,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     // ---- The fun week. The page: the boss and his rule, the excuse he is owed, how many runs count towards the top prize, and the board with its absurd rule.
     function drawFun(ev) {
-      const st = G.state, boss = ev.fun, e = mineOf(st), own = F.linesOf(st).find(x => x.id === boss.id), plays = Math.min(e.plays || 0, F.PLAYS);
+      const st = G.state, boss = ev.fun, e = mineOf(st), own = F.linesOf(st).find(x => x.id === boss.id), plays = Math.min(e.plays || 0, boss.plays);
       el('socialTitle').textContent = _t('🌀 本周活动'); el('socialTabs').innerHTML = '';
       el('socialFoot').innerHTML = `<div class="event-keys fun"><div><button id="eventGo"><b>${_t('挑战 · 不限次数')}</b></button></div></div>`;
       const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.icon)}</i>
@@ -491,7 +491,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // Under the top prize: what the first win gives. The decoration, and the back of a bookmark that turns into his own once it is won.
       const first = boss.gift ? `<div class="fun-first${own ? ' got' : ''}"><span>${own ? _t('已拿到') : _t('第一次打赢：')}</span><span class="fun-first-pics"><span class="fun-deco" aria-hidden="true">${G.wallPic?.(boss.gift) || ''}</span>${own ? F.excuseCard(own, { small: true, attr: F.tagKey(own) }) : F.excuseCard(null, { back: true })}</span></div>` : '';
       const excuse = own ? `<div class="fun-line"><small>${_t('借口录')}</small><b>“${own.line}”</b></div>` : '';
-      const progress = `<div class="social-sub event-sub"><span>${_t`玩满 ${F.PLAYS} 场，直接拿最高奖励`}</span><span>${plays} / ${F.PLAYS}</span></div><div class="fun-bar" style="--w:${plays / F.PLAYS}"><i></i></div>
+      const progress = `<div class="social-sub event-sub"><span>${_t`玩满 ${boss.plays} 场，直接拿最高奖励`}</span><span>${plays} / ${boss.plays}</span></div><div class="fun-bar" style="--w:${plays / boss.plays}"><i></i></div>
         <div class="prize-chips fun-prize">${chipsOf(BY_MARK[3])}</div>${e.paid >= ev.week ? `<small class="fun-note">${_t('✓ 本周的奖励已经发放')}</small>` : ''}${first}
         <div class="social-sub event-sub"><span>${_t('上榜就有，名次不影响')}</span></div><div class="prize-chips fun-prize">${chipsOf(BOARD)}</div>`;
       let list = '';
@@ -523,7 +523,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const rest = `<div class="fun-end-left">${_t`还剩 ${sec(run.won ? Math.max(0, boss.limit * 1000 - run.last) : 0)} 秒`}</div>`;
       const said = hits ? `<div class="excuse-say end-say"><span class="excuse-face">${G.icon?.(ev.icon) || ''}</span><span class="excuse-bubble">“${joke}”</span></div>` : '';
       const gifts = out.first && mine ? `<div class="fun-gifts"><div class="fun-gift"><small>${_t('新借口')}</small>${F.excuseCard(mine, { small: true, attr: F.tagKey(mine) })}</div>${out.gift ? `<div class="fun-gift"><small>${_t('新挂饰')}</small><span class="fun-deco">${G.wallPic?.(out.gift) || ''}</span><b>${name}</b></div>` : ''}</div>` : '';
-      const count = out.counted ? `<div class="fun-end-count"><span>${_t`第 ${e.plays} / ${F.PLAYS} 场`}</span><div class="end-bar" style="--w:${Math.min(1, e.plays / F.PLAYS)}"><i></i></div></div>` : `<div class="fun-end-count"><span>${_t`这一场不算数：至少要按 ${F.PRESSES} 下`}</span></div>`;
+      const count = out.counted ? `<div class="fun-end-count"><span>${_t`第 ${e.plays} / ${boss.plays} 场`}</span><div class="end-bar" style="--w:${Math.min(1, e.plays / boss.plays)}"><i></i></div></div>` : `<div class="fun-end-count"><span>${_t`这一场不算数：至少要按 ${F.PRESSES} 下`}</span></div>`;
       const text = `<div class="fun-end">${ducks}${big}${rest}${said}${gifts}${count}${out.paid ? `<div class="end-note best">${_t('🎁 玩满了！最高奖励已经发到「本周活动」里')}</div>` : ''}</div>`;
       G.settle({ event: true, excuse: !run.won, banner: `<div class="outcome-banner ${run.won ? 'win' : 'try'}">${_t`🌀 娱乐周 · ${boss.name}`}</div>`, title: run.won ? _t('赢了！') : _t('时间到'), text, keys: [[_t('再来一场'), again], [_t('回到活动'), leave]] });
     }
