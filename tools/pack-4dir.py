@@ -260,24 +260,56 @@ for sheet, names in (('agy_tables.png', ('f_scrap_table', 'f_crate_table', 'f_ir
         im = common({name: cut(q)})[name]
         furn(name, lower(name, im) if name in LOWER else im)
 
-# the ultra-rare last cherry tree (cell 74): design "D" of its own 2x2 sheet, one view for all four sides
-rgb = np.asarray(Image.open('docs/art/source/sakura/agy.png').convert('RGB'))
-rgb = rgb[rgb.shape[0] // 2:, rgb.shape[1] // 2:]
+# the ultra-rare last cherry tree (cells 74 and 75): design "D" redrawn in the game's chunky style, front top left, back bottom right
+sheet = np.asarray(Image.open('docs/art/source/sakura/codex.png').convert('RGB'))
+H, W = sheet.shape[0] // 2, sheet.shape[1] // 2
+for n, rgb in ((74, sheet[:H, :W]), (75, sheet[H:, W:])):
+    label, _ = __import__('scipy.ndimage').ndimage.label(rgb.min(2) > 236)
+    edge = set(label[0]) | set(label[-1]) | set(label[:, 0]) | set(label[:, -1])
+    tree = Image.fromarray(np.dstack([rgb, np.where(np.isin(label, [m for m in edge if m]), 0, 255).astype(np.uint8)]), 'RGBA')
+    tree = tree.crop(tree.getbbox())
+    k = 236 / tree.height
+    tree = tree.convert('RGBa').resize((round(tree.width * k), 236), Image.LANCZOS).convert('RGBA')
+    cell = Image.new('RGBA', (240, 240))
+    cell.paste(tree, ((240 - tree.width) // 2, 238 - tree.height))
+    put('details.webp', n, cell)
+    print('cherry tree', n, 'card box', [int(v / 2.4) for v in cell.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()])
+
+# the jellyfish tank (cells 4 and 5 of details): symmetrical end to end and front to back, so one drawing and its mirror
+# picture are all four sides, the same size from everywhere
+rgb = np.asarray(Image.open('docs/art/source/tank/codex.png').convert('RGB'))
+rgb = rgb[:rgb.shape[0] // 2, :rgb.shape[1] // 2]
 label, _ = __import__('scipy.ndimage').ndimage.label(rgb.min(2) > 236)
 edge = set(label[0]) | set(label[-1]) | set(label[:, 0]) | set(label[:, -1])
-tree = Image.fromarray(np.dstack([rgb, np.where(np.isin(label, [n for n in edge if n]), 0, 255).astype(np.uint8)]), 'RGBA')
-tree = tree.crop(tree.getbbox())
-k = 236 / max(tree.size)
-tree = tree.convert('RGBa').resize((round(tree.width * k), round(tree.height * k)), Image.LANCZOS).convert('RGBA')
+tank = Image.fromarray(np.dstack([rgb, np.where(np.isin(label, [n for n in edge if n]), 0, 255).astype(np.uint8)]), 'RGBA')
+tank = tank.crop(tank.getbbox())
+k = 190 / tank.height
+tank = tank.convert('RGBa').resize((round(tank.width * k), 190), Image.LANCZOS).convert('RGBA')
 cell = Image.new('RGBA', (240, 240))
-cell.paste(tree, ((240 - tree.width) // 2, 238 - tree.height))
-put('details.webp', 74, cell)
-print('cherry tree card box', [int(v / 2.4) for v in cell.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()])
+cell.paste(tank, ((240 - tank.width) // 2, 236 - tank.height))
+for name, n, im in (('details.webp', 4, cell), ('details.webp', 5, cell),
+                    ('asym-left.webp', 9, cell.transpose(Image.FLIP_LEFT_RIGHT)), ('asym-back.webp', 6, cell.transpose(Image.FLIP_LEFT_RIGHT))):
+    put(name, n, im)
+print('tank card box', [int(v / 2.4) for v in cell.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()])
+
+# the cash desk seen from the staff side: the register's display faces the customers, so here we see its plain back
+for name, cols, n in (('asym-back.webp', 4, 0), ('outdoor.png', 4, 1)):
+    x, y = n % cols * 240, n // cols * 240
+    a = np.asarray(atlases[name].crop((x, y, x + 240, y + 240)).convert('RGBA')).copy()
+    nd = __import__('scipy.ndimage').ndimage
+    m = (np.abs(a[..., :3].astype(int) - (90, 51, 39)).sum(2) < 50) & (a[..., 3] > 250)
+    m[100:] = False
+    label, count = nd.label(nd.binary_opening(m, np.ones((3, 3))))
+    panel = nd.binary_fill_holes(label == 1 + np.argmax(nd.sum(label > 0, label, range(1, count + 1))))
+    panel = nd.binary_dilation(panel, iterations=3)
+    casing = nd.binary_dilation(panel, iterations=4) & ~nd.binary_dilation(panel) & (a[..., 0] > 190)
+    a[panel, :3] = np.median(a[casing][:, :3], 0)
+    put(name, n, Image.fromarray(a, 'RGBA'))
 
 for name, a in atlases.items():
     path = pathlib.Path('art') / name
     if name.endswith('.png'):
         a.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE).save(path, optimize=True)
     else:
-        a.save(path, quality=94, method=6)
+        a.save(path, quality=(93 if name == 'details.webp' else 94), method=6)
     print(name, path.stat().st_size)

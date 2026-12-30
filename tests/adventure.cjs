@@ -9,7 +9,7 @@ function boot(db = {}) {
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance: { now: () => ms }, console, Image: class {}, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: f => (frames.set(++raf, f), raf), cancelAnimationFrame: id => frames.delete(id), wall: () => now });
   vm.runInContext('Date.now = () => wall(); { const real = Math.random; Math.random = () => globalThis.__rnd ?? real(); }', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { cloudPayload, applyCloudState, saveState, get state() { return state; }, D, adventure, mode: setMainMode, open: openDrawer, press(hit, right = false) { judgeCaptureTap(hit ? capTargetDeg + captureSpan() / 2 : capTargetDeg - 20, right); }, rush: pressCapture, get ring() { return { angle: capTargetDeg, span: captureSpan(), dir: capDir, pointer: capAngle }; }, get bonus() {return rightBonus()}, edge(right) { judgeCaptureTap(capTargetDeg+1,right); }, get stop() { return capHoldUntil - performance.now(); }, get cap() { return mode; }, set cap(v) { mode = v; }, get hits() { return capHits; }, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
@@ -672,7 +672,7 @@ for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick();
   const t = y.g.target; t.battle.guard = 9999; t.battle.lives = 3; y.run(5); assert(t.battle.spent > 0 && t.battle.spent < 1000); assert(y.get('foeClock').textContent.startsWith('⏱ 1:5') || y.get('foeClock').textContent === '⏱ 2:00');
   t.battle.spent = (y.A.BOSS_LIMIT - .05) * 1000; t.rush = { duration: 2200, left: 2200, taps: 0 }; y.run(8);
-  assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('时间到')); assert(!s.bestTimes.boss_d1);
+  assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('时间到')); assert(!s.bestTimes.boss_d1); assert(y.get('advCard').innerHTML.includes('剩余 <b>0.0s</b>'), 'no time was left, and the card says so');
 }
 // Practice pays nothing and writes nothing down. A pause stops the clock; restart, prepare and leave.
 {
@@ -681,7 +681,7 @@ for (const part of [0, .6]) {
   y.get('raidGo').onclick(); assert(!y.g.adventure.busy(), 'no energy, no challenge');
   y.get('raidTry').onclick(); assert(y.g.adventure.busy()); y.run(3); const t = y.g.target; t.battle.bonus += 900; near1(a.sta, 50);
   for (let n = 0; n < 900 && y.g.adventure.busy(); n++) { if (y.g.target.rush) y.run(58); else { y.g.press(true, y.g.target.arcZone !== 'left'); y.run(2); } }
-  const text = y.get('advCard').innerHTML; assert(text.includes('练习完成') && text.includes('评级') && !text.includes('NEW RECORD')); assert.equal(seen(), old, 'nothing changes');
+  const text = y.get('advCard').innerHTML; assert(text.includes('练习完成') && text.includes('评级') && !text.includes('NEW RECORD')); assert.equal(+text.match(/剩余 <b>([\d.]+)s/)[1], +(y.A.BOSS_LIMIT - Math.max(.1, t.battle.spent / 1000)).toFixed(1), 'the time left of the limit'); assert.equal(seen(), old, 'nothing changes');
   y.get('advKey0').onclick(); assert(y.g.adventure.busy(), 'again at once'); y.run(3);
   const p = y.g.target, dock = y.get('bottomDock'); assert.equal(dock.inert, true, 'the dock is locked in a fight');
   y.get('btnPause').onclick(); assert(p.paused); const spent = p.battle.spent; y.run(50); assert.equal(p.battle.spent, spent, 'the clock stands');

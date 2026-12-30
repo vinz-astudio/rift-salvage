@@ -31,7 +31,7 @@ function device(db = {}, agent = 'Windows') {
     localStorage: store, setTimeout: (f, ms) => { timers.push([f, now + (ms || 0)]); return timers.length; }, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   vm.runInContext('Date.now = () => wall()', c);
   c.askStub = { sure: async () => d.answer, text: async () => null };
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     // The game's question card needs a real page: here it answers what d.answer says, like confirm() does.
     if (f === 'app') s = s.replace('const ASK = (() => {', 'const ASK = globalThis.askStub || (() => {');

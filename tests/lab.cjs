@@ -26,7 +26,8 @@ for (const [id, def] of Object.entries(D.ITEMS)) {
   for (const x of [t.flav, t.tex, t.own, t.traits]) assert.equal(new Set(x).size, x.length, id);
   if (def.isSeasoning) { assert.equal(t.tex + t.own, '', id); assert.equal(k.hidden, 0); continue; }
   assert(t.own.length, id + ' has a texture of its own');
-  assert([...t.tex].every(x => !t.own.includes(x) && !t.tex.includes(OPP[x])), id + ' can have all it likes');
+  // Opposites are liked together only as a pair at the start of the row (outside, inside); the codex always shows both.
+  const pair = D.texPair(id); assert([...t.tex].every(x => !t.own.includes(x) && (pair.includes(x) || !t.tex.includes(OPP[x]))), id + ' can have all it likes'); assert(!pair || base >= 3 && k.tex.startsWith(pair), id);
   assert(k.hidden >= 1 && k.hidden <= 3 && k.flav && k.tex, id); assert.equal(t.flav.length + t.tex.length - k.flav.length - k.tex.length, k.hidden, id);
   (likes[base] ||= []).push(t.flav.length + t.tex.length);
 }
@@ -51,11 +52,29 @@ D.ITEMS.new_food = { ...D.ITEMS.jerky_beef }; D.ITEMS.new_spice = { ...D.ITEMS.a
   assert.equal(wide(it, hot, sour, food('rotten_beef')), D.ITEMS.new_food.edibleRange[1] - D.ITEMS.new_food.edibleRange[0]); assert.equal(D.evaluateDish([it, hot]).edible, 26);
   assert.equal(D.evaluateDish([best('new_food')]).pollution, 18); assert.equal(wide(beef, food('new_spice')), plain); assert.equal(D.knownTaste('new_food').hidden, 0); }
 delete D.ITEMS.new_food; delete D.ITEMS.new_spice;
-// Technique: a liked texture widens, a wrong one narrows, repeating it adds nothing, its opposite drives it out.
+// Technique: a liked texture widens, a wrong one narrows, repeating it adds nothing, the first one of an opposite cancels.
 const via = (id, ...ways) => { const it = food(id); for (const w of ways) D.labApply([it], w); return it; };
-assert(wide(via('jerky_beef', 'boil')) > plain); assert(wide(via('jerky_beef', 'grind')) < plain);
-assert.equal(wide(via('jerky_beef', 'boil', 'boil')), wide(via('jerky_beef', 'boil')));
-assert.deepEqual(D.labTextures(via('jerky_beef', 'boil')).join(''), 'sw'); assert.deepEqual(D.labTextures(via('jerky_beef', 'boil', 'smoke')).sort().join(''), 'dh');
+assert(wide(via('jerky_beef', 'boil', 'boil')) > plain); assert.equal(wide(via('jerky_beef', 'boil')), plain); assert(wide(via('jerky_beef', 'grind')) < plain);
+assert.equal(wide(via('jerky_beef', 'boil', 'boil', 'boil')), wide(via('jerky_beef', 'boil', 'boil')));
+const sides = it => { const t = D.labTextures(it); return [...t.out].sort().join('') + '/' + [...t.inn].sort().join(''); };
+// Its own dryness and hardness are inside: the first boil takes them away, the second makes it soft and moist, the third changes nothing. Smoke stays outside.
+assert.equal(D.labClash([food('jerky_beef')], 'boil').map(x => x.join('')).join(), 'hs,dw');
+for (const [ways, want] of [[[], '/dh'], [['boil'], '/'], [['boil', 'boil'], '/sw'], [['boil', 'boil', 'boil'], '/sw'], [['boil', 'smoke'], 'dh/'], [['smoke'], 'dh/dh'], [['smoke', 'coat'], 'h/dh'], [['boil', 'boil', 'freeze'], '/w']]) assert.equal(sides(via('jerky_beef', ...ways)), want, ways.join());
+assert(D.labChanges([via('jerky_beef', 'boil')], 'boil')); assert(!D.labChanges([via('jerky_beef', 'boil', 'boil')], 'boil'));
+// Crisp outside and sticky inside live side by side and both count; the letters of a pair count on their own side only.
+{ const id = 'pure_wagyu', fit = it => { const r = D.labRange(it, D.labAir([it])); return r.good + '/' + r.bad; };
+  assert.equal(D.texPair(id), 'rg'); assert.equal(fit(via(id, 'pan_sear', 'grind')), '2/0'); assert.equal(fit(via(id, 'grind', 'pan_sear')), '2/0');
+  const turned = food(id); turned.x = { r: 20, G: 20 }; assert.equal(fit(turned), '0/0'); }
+// Every pair can be had without anything wrong, and every hidden texture is found by one technique used at most twice, without Quantum Cook.
+{ const plain = Object.keys(D.LAB_METHODS).filter(m => m !== 'quantum_cook'), foods = Object.keys(D.ITEMS).filter(id => !D.isSpice(id) && !id.includes('__')); let pairs = 0;
+  for (const id of foods) {
+    for (const t of D.hiddenLikes(id).t) assert(plain.some(m => D.evaluateDish([via(id, m, m)]).fit.finds.some(([, l]) => l === t)), id + ' ' + t);
+    if (!D.texPair(id)) continue; pairs++;
+    assert(plain.some(a => plain.some(b => { const it = via(id, a, b), got = D.labGained(it), r = D.labRange(it, D.labAir([it])); return [...D.texPair(id)].every(t => got[t]); })), id);
+  } assert.equal(pairs, 24); }
+// Quantum Cook adds what the player knows the food likes, never a hidden texture. With nothing left to add, only its heat works.
+{ const id = 'mutant_rat', open = D.knownTaste(id).tex, hid = D.hiddenLikes(id).t, all = () => Object.keys(D.labGained(via(id, ...Array(6).fill('quantum_cook')))).sort().join('');
+  assert(hid); assert.equal(all(), [...open].sort().join('')); D.useFinds(() => ({ [id]: { t: hid } })); assert.equal(all(), [...open + hid].sort().join('')); D.useFinds(() => null); }
 // However wrong, the best char itself still works; however right, never past the char limit.
 for (const [id, def] of Object.entries(D.ITEMS)) if (!def.isSeasoning) {
   const it = best(id), all = ['S', 'W', 'B', 'H', 'T', 'O', 'N'], air = good => ({ ...D.labAir([it]), smelly: good ? [] : ['x'], flav: Object.fromEntries(all.filter(f => D.tasteOf(id).flav.includes(f) === good).map(f => [f, { good: 35, bad: 17 }])) });
@@ -130,7 +149,7 @@ assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bon
   assert.equal(J(Object.keys(D.knownTaste(id)).sort()), J(Object.keys(base).sort()));
   // A texture is found the same way: the technique gives it, the dish meets it.
   const tid = ids.find(i => D.hiddenLikes(i).t), tl = D.hiddenLikes(tid).t[0], way = Object.values(D.LAB_METHODS).find(m => m.tex.includes(tl) && m.tex !== '?');
-  rec = {}; { const it = best(tid); D.labApply([it], way.id); const fit = D.evaluateDish([it]).fit; assert(fit.finds.some(([i, x]) => i === tid && x === tl), 'texture ' + tl); assert.equal(fit.secret, fit.finds.length);
+  rec = {}; { const it = best(tid); D.labApply([it], way.id); D.labApply([it], way.id); const fit = D.evaluateDish([it]).fit; assert(fit.finds.some(([i, x]) => i === tid && x === tl), 'texture ' + tl); assert.equal(fit.secret, fit.finds.length);
     rec = { [tid]: { t: tl } }; assert(!D.evaluateDish([it]).fit.finds.some(([i, x]) => i === tid && x === tl)); assert(D.knownTaste(tid).tex.includes(tl)); }
   // A broken record changes nothing: wrong types, letters that are not hidden likes of the food, foods that do not exist, a thrown error.
   for (const bad of [null, 'junk', 7, [], { [id]: 'x' }, { [id]: null }, { [id]: { f: 5, t: {}, n: [] } }, { [id]: { f: 'zzz', t: 'Q', n: 'z' } }, { gone: { f: 'S' } }, { [id]: [l] }]) {
@@ -143,6 +162,8 @@ assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bon
 // The sixth star: sure when every term is met, gone (but almost) when any one is missed, and never without the steps.
 {
   const Q = 'quantum_cook', ids = ['s_leviathan_fin', 'p_gold_bamboo', 'p_sun_squash'];
+  // Found by the player: else Quantum Cook could not bring the hidden textures.
+  D.useFinds(() => Object.fromEntries(ids.map(id => { const h = D.hiddenLikes(id); return [id, { f: h.f, t: h.t }]; })));
   const make = ({ spice = ['z_truffle_salt', 'z_void_nectar'], off = 0, food = ids, more = [] } = {}) => {
     const pot = food.map(id => D.labItem(id)), by = id => pot.filter(x => x.id === id), steps = [], step = (m, on, h) => { D.labApply(on, m); steps.push(m); for (const x of on) D.labHeat(x, h); };
     for (const h of [500, 500, 275]) step(Q, pot, h); step('boil', by(ids[0]), 1152); step('precision_bake', by(ids[2]), 495);

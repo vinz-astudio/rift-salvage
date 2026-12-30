@@ -111,6 +111,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const columnCost = cols => BAG_DEAR[cols - BAG_CRAFT] || Math.round(90 * 1.32 ** (cols - BAG_START) / 10) * 10;   // about the old total: 9 cells a column
 
   if ('serviceWorker' in navigator) {
+    // A new worker takes over only after it has the new pictures (sw.js); the diner on screen may still hold the old ones.
+    if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => window.RIFT_SCENE?.refreshArt?.());
     window.addEventListener('load', () => {
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     });
@@ -212,7 +214,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
-    news: '14.15',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
+    news: '14.16',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
@@ -366,12 +368,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
-    if (save.news === '14.15') return;
-    save.news = '14.15';
+    const had = save.news;
+    if (had === '14.16') return;
+    save.news = '14.16';
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     social.mail = Array.isArray(social.mail) ? social.mail : [];
-    if (!social.mail.some(m => m.id === 'news-14.15') && !(social.gone || []).includes('news-14.15'))
-      social.mail.unshift({ id: 'news-14.15', tab: 'game', kind: 'notice', title: _t('🎉 v14.15 更新啦'), text: _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。'), at: Date.now(), read: false });
+    // Oldest first: each goes on top of the one before. A save that was told about a release gets only the later ones.
+    [['14.15', _t('🎉 v14.15 更新啦'), _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。')],
+      ['14.16', _t('🎉 v14.16 更新啦'), _t('🐡 疯狂娱乐周来了！每个月会有一周，活动首领换成一只怪家伙。1 月 4 日先登场的是「憋气河豚」，挑战不限次数，打赢能拿到纪念挂饰，还有它的一句借口。\n🍜 口感分里外了：每种手法只影响外层或里层，可以做出「外脆里糯」。同一层里相反的口感会互相抵消。\n✨ 奇珍可以下厨了：巡航找到过的奇珍，5 级工厂能复制，拿来做菜。\n🏭 高阶加工配方提早一级开放。')]
+    ].forEach(([v, title, text]) => {
+      if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
+      social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
+    });
   }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
   // (f9 is f8 now, f23 is f17). Such a save gets fill: story.js puts the scenes of the levels it has reached in the list, once, so they do not all play.
@@ -1316,7 +1324,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const H = window.RIFT_HONORS;
     return [got.foods.length && { title: _t('新食材（各 2 份）'), count: got.foods.length, html: got.foods.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') },
       got.recipes.length && { ...giftGroup(0, got.recipes), title: _t('首领招牌菜') },
-      got.marks.length && { title: _t('称号、头像框和勋章'), count: got.marks.length, html: got.marks.map(id => `<i class="gift">${H.medal(id, 30)}<b>${H.MARKS.find(m => m.id === id).name}<small>${_t('在「头像」里领取')}</small></b></i>`).join('') },
+      got.marks.length && { title: _t('称号、头像框和勋章'), count: got.marks.length, html: got.marks.map(id => `<i class="gift">${H.prize(id, 30)}<b>${H.MARKS.find(m => m.id === id).name}<small>${_t('在「头像」里领取')}</small></b></i>`).join('') },
       got.pan && { title: _t('奇珍'), count: 1, html: `<i class="gift">${D.rarePic('star_pan')}<b>${D.EQUIP_ITEMS.star_pan.name}<small>${_t('已放进装备仓库，并且上了锁。')}</small></b></i>` }].filter(Boolean);
   }
   const groupHtml = g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`;
@@ -1411,6 +1419,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!r) return null;
     foundRare(r);
     return r;
+  }
+  // A copy of a curio food (D.CURIOS) that drops now, or null: only of originals already found, one of them evenly. on: 'cruise' with the scan level of the catch,
+  // or 'boss' (adventure.js asks only after a win by hand at 地狱 rated SSS). Nothing is drawn while nothing could drop.
+  const curiosFound = () => D.CURIOS.filter(id => state.rares.includes(D.ITEMS[id].curio));
+  function curioDrop(on, level) {
+    const C = D.CURIO_DROP, found = curiosFound();
+    if (!found.length || (on === 'cruise' ? !(level >= C.cruiseLevel) : on !== 'boss')) return null;
+    return Math.random() < (on === 'cruise' ? C.cruise : C.boss) ? found[Math.floor(Math.random() * found.length)] : null;
   }
   // The story of the diner (story.js) gives one: just as if it had been found, and nothing at all when the player has it already.
   function giveRare(id) {
@@ -2430,12 +2446,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const ringCombo = () => activeTarget?.battle ? activeTarget.battle.combo : capCombo;
   function captureSpan() {
     const b = activeTarget.battle;
+    if (activeTarget.boss?.fun) return activeTarget.boss.span;                // the fun week: nothing widens it, no combo, weapon or skill
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(ringCombo(), 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
   // The share of the arc, around its middle, that counts as precise.
-  const coreShare = () => activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
+  const coreShare = () => activeTarget.boss?.fun ? 1 : activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
@@ -2444,6 +2461,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const PACE = { fast: [_t('⚡ 极速 · 额外数量'), '#98ffae'], normal: [_t('普通数量'), '#ffe7b8'], slow: [_t('迟缓 · 最低数量'), '#ff9d8a'] };
   function paintPace() {
     const el = $('capPaceTxt');
+    if (activeTarget.boss?.fun) return;                                     // the fun week: the line under the ring is the word of the lock (funKeys)
     if (activeTarget.battle) {                                              // fights are rated at the end, only finds go by laps
       const alert = activeTarget.boss && capTravel >= 360;
       el.textContent = alert ? _t('当心！下圈受击') : _t('破防蓄力 ') + Math.floor(activeTarget.battle.charge || 0) + '%';
@@ -2462,6 +2480,40 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const between = (near, far) => near + Math.random() * (far - near);
   const FAKE = '#57d957';                    // the one thing that tells a fake arc from a real one
   const hasGame = (boss, game) => window.RIFT_ADVENTURE.plays(boss, game);      // a boss in hell plays two games at once
+  // ---- The fun week (fun.js): a boss who holds his breath. The arc is as wide as he says and is put 60 to 300 degrees ahead; the pointer keeps its way.
+  function placeFun() {
+    const span = captureSpan(), [near, far] = window.RIFT_FUN.AHEAD, gap = between(near, far);
+    capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
+  }
+  // His speech bubble (under his name tag) changes on events only, never on a timer: the start, a breath, a miss, a hit (fun.js say).
+  const funSay = (t, kind) => changeText($('foeSay'), window.RIFT_FUN.say(t.boss, kind));
+  // Both keys grey out while he chokes on the water, and a word says so. The goldfish in the porthole is dizzy (cell 2 of art/fun-dial.webp: a class, no layout).
+  function funKeys(t) {
+    const shut = t.lock > 0;
+    if (t.keysShut === shut) return;
+    t.keysShut = shut;
+    for (const id of ['triggerPad', 'rightPad']) { const key = $(id); key.classList.toggle('choked', shut); key.setAttribute('aria-disabled', String(shut)); }
+    $('funDial')?.classList.toggle('choke', shut);
+    $('funPress')?.classList.toggle('choke', shut);       // the head in the pressure tube wobbles while the keys are shut
+    changeText($('capPaceTxt'), shut ? _t('呛到水') : '');
+  }
+  // He swells while he rushes and sinks while he breathes: the CSS `scale` of the foe, which no press and no frame has to lay out. The track takes the shade of `slack`.
+  // The goldfish in the porthole is relieved while he breathes (cell 1) and panics while he rushes (cell 0); his bubble speaks at every second breath. This is what is
+  // happening now, never what comes next. Nothing else moves for a player who asked for stillness.
+  function funLook(t, breath) {
+    if (t.breath === breath) return;
+    const first = t.breath === undefined;
+    t.breath = breath;
+    $('funDial')?.classList.toggle('breath', breath);
+    // The pressure tube (art/fun-tubes.webp, right): `rush` is the whole story. The column and the head are two CSS transitions of transform that this class starts (up over 1.6 s,
+    // down over .3 s). Nothing here knows when the next breath comes. The very first time the tube has to be styled once, or it would start at the top.
+    const press = $('funPress');
+    if (press) { if (first) getComputedStyle(press.querySelector('.ft-column')).transform; press.classList.toggle('rush', !breath); }
+    if (breath && (t.breaths = (t.breaths || 0) + 1) % 2) funSay(t, 'breath');
+    $('captureRing').classList.toggle('slack', breath);
+    if (stillness()) return;
+    const scene = $('arenaScene').classList; scene.toggle('fun-breath', breath); scene.toggle('fun-rush', !breath);
+  }
   function placeArc() {
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];
@@ -2808,7 +2860,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
-    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
@@ -2945,12 +2997,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const total = b.total.toLocaleString('en-US'), el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
     if (b.scoreShown !== total) { b.scoreShown = total; el.classList?.add?.('score'); el.innerHTML = `<small>${_t('总伤害')}</small><b>${total}</b>`; }   // two rows: one long row leaves the plate
     $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
-    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
+    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
   }
   const changeText = (el, text) => { if (el && el.textContent !== String(text)) el.textContent = text; };
   const changeHtml = (el, html) => { if (el.madeOf !== html || html.includes('fired')) { el.madeOf = html; el.innerHTML = html; } };      // rapid taps repaint ten times a second; what stays the same is left alone, but a skill that fires again lights up again
+  // The fun week: the goldfish porthole in the middle, the duck tube at the left (water rises one third and one duck lights up for each hit, bottom first) and the pressure tube
+  // at the right (funLook). The ring fills with the hits. The words of the hits are the label of the duck tube. No health, charge, hearts, skills or combo.
+  // The tubes stand in the place of the two vitals (which stay hidden in this fight); art/fun-tubes.webp, cell 0 the duck tube, 1 the pressure tube, 2 the relaxed head, 3 the bursting head.
+  const funTubes = boss => `<div class="fun-tube left" id="funDucks" role="img" aria-label="${_t`命中 ${0} / ${boss.need}`}" style="--n:0"><div class="ft-body"><div class="ft-glass"><i class="ft-water"></i>${'<i class="fun-duck"></i>'.repeat(boss.need)}</div><i class="ft-art"></i></div></div>`
+    + '<div class="fun-tube right" id="funPress" aria-hidden="true"><div class="ft-body"><div class="ft-glass"><i class="ft-column"></i></div><i class="ft-art"></i><span class="ft-head"><i></i></span></div></div>';
+  function paintFun(b, boss) {
+    const hits = b.funHits || 0, tube = $('funDucks');
+    if (b.scoreShown !== hits) {
+      b.scoreShown = hits;
+      if (tube) {
+        tube.setAttribute('aria-label', _t`命中 ${hits} / ${boss.need}`); tube.style.setProperty('--n', hits);       // the water rises by a CSS transform, a duck from the bottom lights up
+        tube.querySelectorAll('.fun-duck').forEach((duck, i) => duck.classList.toggle('lit', i < hits));
+      }
+    }
+    $('enemyHpRing').style?.setProperty?.('--hp', (hits / boss.need * 100).toFixed(2));
+    changeText($('enemyPhase'), _t('娱乐周'));
+    for (const id of ['foeBuffs', 'foeDebuffs', 'arenaCombo']) changeHtml($(id), '');
+  }
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
+    if (boss?.fun) return paintFun(b, boss);
     const { ELEMENTS } = window.RIFT_ADVENTURE;
     const phase = bossPhase(b);
     const life = b.hp + ' / ' + b.max;
@@ -3228,12 +3299,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (b.hp <= 0) return false;
     b.spent = (b.spent || 0) + elapsed;
     if (!target.boss) return false;
-    const left = Math.max(0, Math.ceil(BOSS_LIMIT - b.spent / 1000));
+    const limit = target.boss.limit || BOSS_LIMIT, left = Math.max(0, Math.ceil(limit - b.spent / 1000));
     if (left !== target.left) {
       target.left = left;
       const el = $('foeClock');
-      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= 20); }
-      if (left === 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
+      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= Math.min(20, limit / 3)); }
+      if (left === 30 && limit > 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
     }
     if (target.boss.grow?.(b.spent / 1000)) {                              // a new ring joins with the next target
       $('captureRing').classList.add('play-' + target.boss.joined.id);
@@ -3270,9 +3341,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       + `<div class="pause-keys"><button class="pill-btn amber" id="pauseGo">${_t('继续')}</button>`
       + (menu.restart ? `<button class="pill-btn" id="pauseAgain">${_t('重来')}</button>` : '')
       + `<button class="pill-btn" id="pausePrep">${_t('整备')}</button><button class="pill-btn danger" id="pauseQuit">${_t('退出')}</button></div>`
+      + (window.RIFT_FUN?.book(state).lines.length ? `<button class="pill-btn pause-book" id="pauseBook">${_t('📒 借口录')}</button>` : '')       // the book of excuses, over the pause
       + `<small>${[menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
     const still = go => () => { if (activeTarget === t && t.paused) go(); };
     $('pauseGo').onclick = still(resumeFight);
+    if ($('pauseBook')) $('pauseBook').onclick = still(openExcuses);                   // closing it leads back to this pause: the fight stays paused
     $('pausePrep').onclick = still(() => { t.prep = true; lockDock(); openDrawer('trip', 'gear'); });
     if (menu.restart) $('pauseAgain').onclick = still(() => { t.leave(); menu.restart(); });
     let sure = false;                                                        // leaving takes a second tap
@@ -3325,6 +3398,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function pressCapture(right = false) {
     if (mode !== 'capture' || activeTarget.paused || activeTarget.ending) return;
     if (capHoldUntil || activeTarget.intro > 0 || activeTarget.rush?.intro > 0) return void window.BistroAudio.touch?.();
+    if (activeTarget.lock > 0) return void window.BistroAudio.touch?.();      // the fun week: he is choking on the water, both keys are locked
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -3335,13 +3409,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
   const rollArcZone = () => {
-    if (!activeTarget?.arena) return;
+    if (!activeTarget?.arena || activeTarget.boss?.fun) return;
     // A boss of colours: the colour says which key, not the side of the ring.
     if (hasGame(activeTarget.boss, 'colour')) { activeTarget.arcZone = Math.random() < .1 ? 'purple' : Math.random() < .5 ? 'right' : 'left'; return; }
     activeTarget.arcZone = Math.random() < .22 ? 'purple' : (rightBonus() ? 'right' : 'left');
   };
   const zoneColor = zone => zone === 'purple' ? '#c85cff' : zone === 'right' ? '#ff7849' : '#3ce8ff';
   function showHandBonus() {
+    if (activeTarget?.boss?.fun) return;                                    // both keys do the same
     const zone = activeTarget?.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : (rightBonus() ? 'right' : 'left');
     const isPurple = zone === 'purple', right = zone === 'right';
     for (const [id, side] of [['triggerPad', false], ['rightPad', true]]) {
@@ -3371,6 +3446,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
+    else if (target.boss?.fun) placeFun();
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${D.rarity(t.id)}素材 · ${target.def.shape.length} 格`;
@@ -3417,15 +3493,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b>${chips('red', 4)}</div>`;
 
     captureStage().innerHTML = target.arena ? `
-      <div class="capture-wrap arena" style="--rc:${t.color}">
+      <div class="capture-wrap arena${target.boss?.fun ? ' fun' : ''}" style="--rc:${t.color}">
         <div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
           <div class="foe-corners">
             <div class="foe-corner left">
               <div class="foe-title"><b>${target.enemy.name}</b><small id="enemyPhase"></small></div>
               <div class="foe-icons" id="foeBuffs"></div>
+              ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
             </div>
             <div class="foe-corner right">
-              <div class="foe-tools">${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
+              <div class="foe-tools">${target.boss ? `<div class="foe-clock" id="foeClock" role="timer">⏱ ${target.boss.limit ? Math.floor(target.boss.limit / 60) + ':' + String(target.boss.limit % 60).padStart(2, '0') : '2:00'}</div>` : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
           </div>
@@ -3438,10 +3515,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
           <div class="heat-word" id="heatWord" aria-hidden="true"></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}${target.boss?.fun ? funTubes(target.boss) : ''}
           ${heatHtml()}
-          <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+          <div class="ring-stage${target.boss?.fun ? ' play-fun' : target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
+            <div class="ring-center">${target.boss?.fun ? '<div class="fun-dial" id="funDial" aria-hidden="true"></div>' : ''}<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -3543,6 +3620,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
       const acceleration = 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
+      if (target.boss?.fun) {                                              // the fun week: the speed comes from his breath. The pointer and the clock go on, whatever the keys do
+        const speed = target.boss.at(target.clock);
+        capAngle = (capAngle + capDir * speed * dt + 360) % 360;
+        if (target.lock > 0) { target.lock = Math.max(0, target.lock - dt); funKeys(target); }
+        funLook(target, speed < target.boss.top * .4);
+        paintRing();
+        capRaf = requestAnimationFrame(loop);
+        return;
+      }
       const c = target.clock * (target.boss?.flow || 1), wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
       target.tide = tide;
@@ -3573,6 +3659,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
+    if (activeTarget.boss?.fun) return judgeFun(hit);
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
@@ -3620,6 +3707,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ...(heavy && activeTarget.arena ? [{ transform: `translate(${dx}px,-6px) rotate(${rot}deg) scale(1.14,0.86)`, offset: .55 }] : []),     // held for a moment: the hit has weight; the pointer never stops
       { transform: 'none' }
     ], heavy ? activeTarget.arena ? 270 : 190 : 120);
+  }
+  // The fun week: a hit counts and the next arc is put ahead; a miss locks both keys for a second while the pointer and the clock go on.
+  // There is no pause of the pointer after a press (capHoldUntil), and nothing but the hits and the time of the last one is kept.
+  function judgeFun(hit) {
+    const t = activeTarget, b = t.battle, boss = t.boss, deg = capAngle;
+    b.funPresses++;
+    if (!hit) {
+      t.lock = boss.lock; funKeys(t); funSay(t, 'miss');
+      tapReact(deg, 'miss'); tipPop(deg, _t('呛到水'), 'miss'); cue('miss'); impact([60, 30, 60], true);
+      return;
+    }
+    b.funHits++; b.funLast = Math.min(boss.limit * 1000, Math.round(b.spent || 0));
+    placeFun();
+    tapReact(deg, 'plain'); cue('hit'); impact(42);
+    paintScore();
+    if (b.funHits >= boss.need) endFight(t, true, () => t.finish(true));
+    else funSay(t, b.funHits === 1 ? 'hit' : 'hit2');
   }
   function judgeBattle(hit, sharp, right = false, late = false) {
     const was = activeTarget.battle.combo, deg = capAngle;
@@ -3840,6 +3944,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     markDiscoveredItem(bonusId);
     const r1 = addLoot(target.itemId, mainQty);
     const r2 = addLoot(bonusId, bonusQty);
+    // Scan Lv.5: now and then a copy of a curio food that was found already, into the box like the rest.
+    const curio = curioDrop('cruise', target.level), r3 = curio ? addLoot(curio, D.CURIO_DROP.count) : { overflowed: 0 };
+    if (curio) markDiscoveredItem(curio);
+    const curioRow = curio ? `<div class="loot-row"><div class="ico">${itemIco(D.ITEMS[curio])}</div><div class="info"><b>${D.rarity(5)} ${D.ITEMS[curio].name} ×${D.CURIO_DROP.count}</b><div class="sub">${r3.text}</div></div></div>` : '';
 
     const xpGain = 8 + target.tier * 6;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
@@ -3858,7 +3966,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="loot-title">${D.rarity(t.id)} · 捕获成功！ (+${xpGain} 探索经验)<br><span style="font-size:13px;color:${PACE[pace][1]}">${PACE[pace][0]}</span></div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
-        ${foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : ''}
+        ${(foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '') + curioRow}
         <div class="loot-row">
           <div class="ico">${itemIco(def)}</div>
           <div class="info">
@@ -3880,7 +3988,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     `;
     $('btnCloseLoot').onclick = () => restoreExploration();
     $('btnConfirmLoot').onclick = () => restoreExploration();
-    if (r1.overflowed + r2.overflowed > 0) settleStaging();
+    if (r1.overflowed + r2.overflowed + r3.overflowed > 0) settleStaging();
     rollRare(def.cat === 'season' ? 'plant' : def.cat);
   }
 
@@ -4170,11 +4278,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Where a piece of furniture sits in its picture, in hundredths: left, top, right, bottom.
   const FURN_BOX = { f_scrap_table: [3, 12, 97, 86], f_crate_table: [3, 8, 97, 91], f_iron_booth: [3, 8, 96, 92], f_velvet_booth: [3, 12, 97, 88], f_barrel_stove: [27, 3, 73, 97], f_shroom_lamp: [25, 3, 74, 97],
     f_potted_moss: [14, 3, 86, 97], f_water_fountain: [14, 3, 85, 97], f_holo_menu: [15, 25, 86, 96], f_carpet_rug: [3, 25, 97, 74], f_gas_range: [17, 6, 83, 96], f_reactor_oven: [14, 5, 86, 96], f_neon_sign: [27, 15, 72, 99],
-    f_rust_cat: [29, 43, 71, 99], f_jukebox: [20, 8, 79, 96], f_fridge_display: [27, 24, 73, 99], f_aquarium: [20, 19, 80, 98], f_trophy_shelf: [17, 7, 83, 96], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99],
+    f_rust_cat: [29, 43, 71, 99], f_jukebox: [20, 8, 79, 96], f_fridge_display: [27, 24, 73, 99], f_aquarium: [18, 19, 80, 98], f_trophy_shelf: [17, 7, 83, 96], f_coffee: [25, 25, 75, 99], f_cactus: [28, 31, 72, 99],
     f_spool: [23, 52, 77, 98], f_hood: [21, 47, 79, 99], f_vending: [28, 24, 72, 99], f_arcade: [28, 24, 72, 99], f_bookshelf: [27, 28, 73, 99], f_fan: [31, 29, 69, 99], f_heater: [31, 43, 69, 99], f_robot: [31, 29, 69, 99],
     f_tireflower: [23, 52, 77, 99], f_kiln: [22, 35, 78, 99], f_lampjar: [35, 24, 65, 99], f_bench: [21, 36, 79, 99], f_piano: [18, 24, 82, 99],
     f_manhole: [23, 52, 77, 98], f_tyre: [22, 53, 78, 98], f_mosaic: [21, 52, 79, 99], f_roadsign: [21, 51, 79, 99], f_wok: [23, 33, 77, 99], f_steamer: [26, 27, 74, 99],
-    f_starglobe: [25, 25, 75, 99], f_sakura: [10, 0, 90, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99],
+    f_starglobe: [25, 25, 75, 99], f_sakura: [12, 0, 87, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99],
     // The rugs of rugs.webp (rows 2 and 3): a flat lozenge across the cell. Measure again once the picture is in.
     ...Object.fromEntries(D.FURNITURE.filter(f => f.rug != null).map(f => [f.id, [3, 22, 97, 80]])) };
   function furnPicHtml(id, w, h, unit) {
@@ -4608,7 +4716,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
   const wallIcon = f => {
     const i = D.WALL_ITEMS.indexOf(f);
-    return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 50}%"></span>`;
+    return `<span aria-hidden="true" class="game-sprite wallart${f.id === 'w_puffer' ? ' soft' : ''}" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
   };
   function renderWallLooks(root, redraw) {
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
@@ -4660,13 +4768,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Entries marked off are set aside: the next step passes them by. `s` holds the places in `steps` of those an entry went through.
   const LAB_UTENSIL = Object.fromEntries(D.UTENSILS.flatMap(u => u.methods.map(m => [m.id, u])));
   const newDraft = () => ({ pot: [], steps: [], main: '', name: '', vessel: '' });
+  // Textures of a pot saved before there was an outside and an inside go to the side where they count.
+  function cleanTex(it) {
+    const old = typeof it.gone !== 'string', own = D.tasteOf(it.id).own;
+    const x = Object.fromEntries(Object.entries(it.x || {}).filter(([k]) => D.TEXTURES[k.toLowerCase()]).map(([k, v]) => [old ? D.texHome(it.id, k.toLowerCase()) : k, Math.max(0, Math.min(99, Number(v) || 0))]));
+    return { x, gone: [...own].filter(t => old ? x[D.TEX_OPPOSITE[t]] : it.gone.includes(t)).join('') };
+  }
   function cleanDraft(d) {
     const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0)), known = list => (Array.isArray(list) ? list : []).filter(m => D.LAB_METHODS[m]);
     const steps = known(d?.steps).slice(0, D.LAB.maxSteps);
     const pot = (Array.isArray(d?.pot) ? d.pot : []).filter(it => D.ITEMS[it?.id]).slice(0, 200)
       .map(it => ({ ...D.labItem(it.id, Math.max(1, Math.trunc(num(it.n, D.LAB.maxFood)))), h: num(it.h, 9999), k: num(it.k, 99) || 1, p: Number.isFinite(it.p) ? num(it.p, 9) : 1, a: num(it.a, 999),
         s: (Array.isArray(it.s) ? [...new Set(it.s)].filter(i => Number.isInteger(i) && i >= 0 && i < steps.length).sort((a, b) => a - b) : it.raw ? [] : steps.map((_, i) => i)),   // a pot saved before v13.57: all of it took every step
-        x: Object.fromEntries(Object.entries(it.x || {}).filter(([t]) => D.TEXTURES[t]).map(([t, v]) => [t, num(v, 99)])), ...(typeof it.t === 'string' ? { t: [...it.t].filter(t => D.TRAITS[t]).join('') } : {}), ...(typeof it.f === 'string' ? { f: [...it.f].filter(f => D.FLAVORS[f]).join('') } : {}), ...(it.raw ? { raw: true } : it.off ? { off: true } : {}) }));
+        ...cleanTex(it), ...(typeof it.t === 'string' ? { t: [...it.t].filter(t => D.TRAITS[t]).join('') } : {}), ...(typeof it.f === 'string' ? { f: [...it.f].filter(f => D.FLAVORS[f]).join('') } : {}), ...(it.raw ? { raw: true } : it.off ? { off: true } : {}) }));
     return { pot, steps, main: D.ITEMS[d?.main] ? d.main : '', name: plainName(d?.name || ''), vessel: D.isVessel(d?.vessel) ? d.vessel : '' };
   }
   const wip = () => state.labDraft ||= newDraft();
@@ -4685,8 +4799,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const rawOf = id => wip().pot.find(it => it.raw && it.id === id);
   const labStock = id => Math.max(0, (state.vault[id] || 0) - (rawOf(id)?.n || 0));
   // Lighting the same fire again under the same food goes on with the last step instead of starting another one.
-  // Other food under the same fire is a new step.
-  const goesOn = id => { const { pot, steps } = wip(), last = steps.length - 1; return D.LAB_METHODS[id].kind === 'manual_heat' && steps[last] === id && pot.every(it => !it.raw && !it.off === !!it.s?.includes(last)); };
+  // Other food under the same fire is a new step, and so is a fire that still has a texture to give: its first one only cancelled the opposite. After the last step it only heats.
+  const goesOn = id => { const { pot, steps } = wip(), last = steps.length - 1; return D.LAB_METHODS[id].kind === 'manual_heat' && steps[last] === id && (steps.length >= D.LAB.maxSteps || !D.labChanges(inStep(), id)) && pot.every(it => !it.raw && !it.off === !!it.s?.includes(last)); };
   function stopHeating() {
     if (!heatTimer) return;
     clearInterval(heatTimer); heatTimer = null;
@@ -4712,7 +4826,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!inStep().length) { toast(_t('全部放在一旁了，先选要加工的')); return false; }
     if (!more && d.steps.length >= D.LAB.maxSteps) { toast(_t`最多 ${D.LAB.maxSteps} 步，可以出菜了`); return false; }
     if (!takeRaw()) return false;
-    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const pairs = D.labApply(inStep(), m.id); if (pairs.length) toast(_t`已抵消：${cancelWords(pairs)}`); }
+    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const tex = texClash(m), words = [cancelWords(D.labApply(inStep(), m.id)), tex].filter(Boolean).join(_t('、')); if (words) toast(_t`已抵消：${words}`); }
     return true;
   }
   function runMethod() {
@@ -4741,6 +4855,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What cancelled each other, or would, in words.
   const cancelWords = pairs => pairs.map(([x, by]) => `${D.FLAVORS[x] || D.TRAITS[x]} × ${D.TRAITS[by]}`).join(_t('、'));
   // What the food in the pot is known to like, to light up the seasonings and techniques that suit it.
+  // Textures by side: one word for both, such as 外脆里糯.
+  const texJoin = list => list.join(window.RIFT_I18N?.lang === 'en' ? ' & ' : '');
+  const sideWords = (out, inn) => out && inn ? _t`外${out}里${inn}` : out ? _t`外${out}` : inn ? _t`里${inn}` : '';
+  const texNow = it => { const now = D.labTextures(it), word = list => texJoin(list.map(t => D.TEXTURES[t])); return sideWords(word(now.out), word(now.inn)); };
+  // The known likes of a food in textures; `has`: what it has gained, to light them up. A pair is one word, and each half lights up by itself.
+  function texLikes(id, has = {}) {
+    const pair = D.texPair(id), half = t => has[t] ? `<b class="got">${D.TEXTURES[t]}</b>` : D.TEXTURES[t];
+    return (pair && tag(sideWords(half(pair[0]), half(pair[1])), has[pair[0]] && has[pair[1]] ? 'yes' : ''))
+      + [...D.knownTaste(id).tex].filter(t => !pair.includes(t)).map(t => tag(D.TEXTURES[t], has[t] ? 'yes' : '')).join('');
+  }
+  const texClash = m => D.labClash(inStep(), m.id).map(x => x.map(t => D.TEXTURES[t]).join(' × ')).join(_t('、'));
   const potLikes = (key, pot = wip().pot) => new Set(pot.filter(it => !D.isSpice(it.id)).flatMap(it => [...D.knownTaste(it.id)[key]]));
   // Where the char will be after this step, for techniques with a known heat. It says nothing about the hidden range.
   function afterStep() {
@@ -4761,8 +4886,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const willCancel = () => D.labCancel(inStep().map(it => ({ ...it })));
   // On the technique key: its heat, and what it would cancel. Relighting the same fire cancels nothing.
   function wayTip(m) {
-    const pairs = m.cancels && inStep().length && !goesOn(m.id) ? willCancel() : [];
-    return pairs.length ? `<span class="way-cancel">${_t`会抵消：${cancelWords(pairs)}`}</span>` : m.id === 'meld' && inStep().length ? _t('这些素材没有可以抵消的特性') : heatWord(m);
+    const fresh = inStep().length && !goesOn(m.id), words = fresh ? [m.cancels && cancelWords(willCancel()), texClash(m)].filter(Boolean).join(_t('、')) : '';
+    return words ? `<span class="way-cancel">${_t`会抵消：${words}`}</span>` : m.id === 'meld' && inStep().length ? _t('这些素材没有可以抵消的特性') : heatWord(m);
   }
   const labTip = (d, hot) => hot ? _t('看准火候，香熟就停火') : d.pot.some(it => it.off) ? inStep().length ? _t`这一步只加工 ${inStep().length} 样，放一旁的不受影响` : _t('全部放在一旁了，先选要加工的') : !labMethod().cancels && willCancel().length ? _t('锅里有相反的特性，用带「抵消」的手法就能去掉') : d.pot.some(it => it.raw) ? _t('喜欢的味道和口感越多，越容易做好') : _t('可以加料、换手法，或直接出菜');
   // The eight steps a dish can have, with the tools used so far.
@@ -4773,10 +4898,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The known likes of one item: green once the pot has them. Those the codex keeps back are only counted.
   const likeTags = (it, air) => `<span class="pot-likes">${likeWords(it, air)}</span>`;
   function likeWords(it, air) {
-    const k = D.knownTaste(it.id), now = D.labTextures(it), meets = D.labMeets(it.id, air);
+    const k = D.knownTaste(it.id), now = texNow(it), meets = D.labMeets(it.id, air);
     return (k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : '')
-      + [...k.flav].map(f => tag(D.FLAVORS[f], meets[f] ? 'yes' : '')).join('') + [...k.tex].map(t => tag(D.TEXTURES[t], now.includes(t) ? 'yes' : '')).join('')
-      + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now.length ? `<span>${_t`现在${tasteWords(now, D.TEXTURES)}`}</span>` : '');
+      + [...k.flav].map(f => tag(D.FLAVORS[f], meets[f] ? 'yes' : '')).join('') + texLikes(it.id, D.labGained(it))
+      + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now ? `<span>${_t`现在${now}`}</span>` : '');
   }
   const wayPic = id => D.bookPic('u_' + LAB_UTENSIL[id].id);
   // The picture of an item on a plate in the colour of its rarity, with how many there are.
@@ -4824,7 +4949,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const methodPerks = m => [m.cancels && _t('相反特性抵消'), m.pollMult < 1 && _t`污染 -${Math.round((1 - m.pollMult) * 100)}%`, m.pollAdd && _t`污染 +${m.pollAdd}`, m.limitMult > 1 && _t`耐焦 ×${m.limitMult}`, m.setsLiquid && _t('出汤')].filter(Boolean).join(' · ');
 
   // A technique gives its textures only to what joins the step.
-  const texTags = m => { const likes = potLikes('tex', inStep()); return m.tex === '?' ? tag(_t('补一种合适的口感'), 'yes') : [...m.tex].map(t => tag('+' + D.TEXTURES[t], likes.has(t) ? 'yes' : '')).join(''); };
+  function texTags(m) {
+    const pot = inStep().filter(it => !D.isSpice(it.id)), key = t => m.out ? t.toUpperCase() : t;
+    if (m.tex === '?') return !pot.length || pot.some(it => D.labGives(it, m).length) ? tag(_t('补一种已知喜欢的口感'), 'yes') : tag(_t('没有已知的口感可补'));
+    return [...m.tex].map(t => tag('+' + (m.out ? sideWords(D.TEXTURES[t], '') : sideWords('', D.TEXTURES[t])), pot.some(it => D.knownTaste(it.id).tex.includes(t) && D.texFits(it.id, key(t))) ? 'yes' : '')).join('');
+  }
 
   function setLabView(view) {
     stopHeating(); lab.view = view;
@@ -4915,7 +5044,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Seasonings show the flavour they bring, food its known likes. Green: it suits what is in the pot.
   function pickTags(id, likes, air) {
     const k = D.knownTaste(id), spice = D.isSpice(id), meets = D.labMeets(id, air);
-    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${[...k.tex].map(t => tag(D.TEXTURES[t])).join('')}${traitTags({ id })}</span>`;
+    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${spice ? '' : texLikes(id)}${traitTags({ id })}</span>`;
   }
   let labShown = '';
   function renderLabPick(root) {
@@ -7132,7 +7261,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
-    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+    const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;   // a copied curio food is no kind of its own
     const beaten = d.bosses ? A.BOSSES.filter(b => A.bossBeaten(state.bestTimes, b.key, d.grade)).length : 0, gradeName = d.bosses ? A.GRADES[d.grade].name : '';   // any bosses, at this difficulty or a higher one
     return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
       d.bosses && [d.bosses === 1 ? _t`打败任意一位首领（${gradeName}）` : _t`打败任意 ${d.bosses} 位首领（${gradeName}）（现有 ${beaten}）`, beaten >= d.bosses],
@@ -7432,7 +7561,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // One line of the list: { id, it, have, use, left: hours, low }. Things never owned that no dish asks for stay in the codex.
   function stockRows() {
     const use = menuUse();
-    return Object.keys(D.ITEMS).filter(id => state.vault[id] > 0 || use[id]).map(id => {
+    return [...Object.keys(D.ITEMS), ...D.CURIOS].filter(id => state.vault[id] > 0 || use[id]).map(id => {      // copies of curio foods are not among the keys
       const have = state.vault[id] || 0, u = use[id], left = u ? have / u.hour : Infinity;
       return { id, it: D.ITEMS[id], have, use: u, left, low: !!u && !u.bought && left < STOCK_LOW };
     });
@@ -7539,8 +7668,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const A = window.RIFT_ADVENTURE, key = Object.keys(D.BOSS_GIFTS).find(k => D.BOSS_GIFTS[k].recipe === id);
     return key && ['👑', _t('首领'), _t`第一次打赢${A.GRADES[3].name}难度的${A.BOSSES.find(b => b.key === key).name}`];
   }
+  // A copy of a curio food (D.CURIOS): copied in the workshop, or dropped, once its original was found. The codex entry of the original says the same once it is found.
+  function curioWays(id) {
+    const C = D.CURIO_DROP, make = D.makePlan(id), pct = p => +(p * 100).toFixed(2) + '%';
+    return [['⚗️', _t('加工坊'), _t`找到原版以后，工厂 Lv.${make.lv} 起可以复制：` + partList(make.needs) + _t`，每批 ${make.count} 份。`],
+      ['🧭', _t('巡航探索'), _t`扫描 Lv.${C.cruiseLevel} 每次捕获，有 ${pct(C.cruise)} 的机会掉 ${C.count} 份复制品，从找到过的奇珍里随机一种。`],
+      ['👑', _t('首领'), _t`${window.RIFT_ADVENTURE.GRADES.at(-1).name}难度亲手打出 SSS 评级，有 ${pct(C.boss)} 的机会掉 ${C.count} 份复制品，从找到过的奇珍里随机一种。练习和速战不算。`]];
+  }
   function itemWays(id) {
     const A = window.RIFT_ADVENTURE, it = D.ITEMS[id], { tier, cat } = it, F = D.FARM, out = [], known = state.discoveredItems.includes(id) || state.vault[id] > 0;
+    if (it.curio) return curioWays(id);
     if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
     const odds = D.EXPLORE_LEVELS.map(l => l.probs[tier]), last = D.EXPLORE_LEVELS.filter(l => l.probs[tier] > 0).at(-1).lv;
     out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
@@ -7574,7 +7711,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!k.own) return [];
     // A like the player found by cooking carries a small mark; a new one also the new-tag, until the entry has been looked at.
     const mark = x => k.found.includes(x) ? ` <span class="found-mark" title="${_t('自己发现的')}">🔎</span>` + (k.fresh.includes(x) ? ` <i class="new-tag">${_t('新')}</i>` : '') : '';
-    const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）` + mark(t);
+    // One of a pair is only right on its own side, so only the techniques of that side are named.
+    const pair = D.texPair(id), sided = t => t === pair[0] ? _t`外${D.TEXTURES[t]}` : t === pair[1] ? _t`里${D.TEXTURES[t]}` : D.TEXTURES[t];
+    const ways = t => _t`${sided(t)}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t) && D.texFits(id, m.out ? t.toUpperCase() : t)).map(m => m.name).join(_t('、'))}）` + mark(t);
     return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + [...k.flav].map(f => D.FLAVORS[f] + mark(f)).join(_t('、')),
       _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), k.hidden > 0 && _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];
   }
@@ -7659,7 +7798,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     trader: ['🧳', _t('旅商'), _t('和旅商打开交易时')], ruin: ['🏚️', _t('遗迹'), _t('在遗迹里翻开一个事件时')], harvest: ['🌱', _t('培育'), _t('在工厂亲手收成一块地时，机器人收的不算')], maker: ['⚗️', _t('加工坊'), _t('在工厂收取一台加工机时')],
     story: ['📖', _t('餐厅故事'), _t('餐厅扩建到 26 级，看故事的结局时得到。')] };
   const rareRow = (r, row) => { const known = state.rares.includes(r.id), [ico, name, at] = RARE_WAYS[r.on], when = D.RARE_LEVEL[r.id] ? _t`店面 ${D.RARE_LEVEL[r.id]} 级起，` + at : at;
-    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc], ...row, ico: r.tab === 'recipe' && row ? row.ico : D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
+    const copy = D.CURIOS.find(c => D.ITEMS[c].curio === r.id), copies = () => [_t`可以复制成能下锅的「${D.ITEMS[copy].name}」。`, ...curioWays(copy).map(([i, where, text]) => `${i} ${where}${_t('：')}${text}`)];
+    return { id: r.id, note: '', have: known ? 1 : 0, about: () => [r.desc, ...(known && copy ? copies() : [])], ...row, ico: r.tab === 'recipe' && row ? row.ico : D.rarePic(r.id), name: rareText(r).name, sec: _t('✨ 奇珍'), known, tier: ['food', 'build', 'recipe', 'gear'].includes(r.tab) ? 5 : undefined,
       ways: () => [[ico, name, r.p ? when + _t`，每次有 ${+(r.p * 100).toFixed(2)}% 的机会。` : when]] }; };
   const withRares = (tab, list) => () => { const rows = list(), of = D.RARES.filter(r => r.tab === tab), ids = new Set(of.map(r => r.id));
     return [...rows.filter(e => !ids.has(e.id)), ...of.map(r => rareRow(r, rows.find(e => e.id === r.id)))]; };
@@ -8313,8 +8453,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? canBuy(f) : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
     // The gold is on the key; the card keeps the materials, with what is there and what is needed.
-    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare;
-    const getKey = f.rare ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${_t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
+    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare && !f.prize;   // a prize piece (D.WALL_ITEMS) has no price and no buy key
+    const getKey = f.rare || f.prize ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${_t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
     // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
     const count = `<small class="tray-count">${_t`已放 ${placed}`}</small>`;
@@ -8322,7 +8462,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
       ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
-    if (!ready && !f.rare) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
+    if (!ready && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = deselect;
     // A long description takes smaller print, so no word of it is cut.
     const desc = tray.querySelector?.('.tray-desc');
@@ -8411,15 +8551,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       info.innerHTML = _t('点卡片放置或选中站位，按住站位或卡片拖到想要的格子，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
+    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS.filter(f => !f.prize || stockOf(f.id) || state.walls.items.some(n => n.id === f.id)) : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
     // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
     const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
-    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near], more = shutAll.length - near.length;
+    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near].sort((a, b) => (wall && b.prize && stockOf(b.id) ? 1 : 0) - (wall && a.prize && stockOf(a.id) ? 1 : 0)), more = shutAll.length - near.length;
     // Fixed order: a card never jumps away while the player buys or places it.
     body.innerHTML = `<div class="build-grid">${list.map(f => {
       const n = stockOf(f.id), lv = waits(f);
       if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
-      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
+      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : f.prize ? _t('已全部挂好') : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
     }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
     body.querySelectorAll('[data-card]').forEach(b => {
       b.onclick = () => { draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild(); showPicked(); };
@@ -8624,13 +8764,41 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   $('goldTop').onclick = () => showGold($('goldFull').hidden);
   document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
-  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js).
+  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js). Once an excuse is owned (fun.js) the tail of a red ribbon
+  // peeks out under the lower right of the portrait, like a bookmark in a book: it is behind the face, takes no touch, and the book itself is on the player's page.
   let meShown = '';
   function paintMe() {
-    const H = window.RIFT_HONORS, frame = H.of(state).frame, now = state.bossSprite + '|' + frame;
+    const H = window.RIFT_HONORS, frame = H.of(state).frame, marked = window.RIFT_FUN?.book(state).lines.length ? 1 : 0, now = state.bossSprite + '|' + frame + '|' + marked;
     if (now === meShown) return;
-    meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
+    meShown = now; $('btnMe').innerHTML = (marked ? '<i class="me-ribbon" aria-hidden="true"></i>' : '') + H.face(state.bossSprite, frame, 36);
   }
+  // One sheet, the game's own card (ASK): the bookmarks of the bosses beaten in a centred row (fun.js excuseCard), always one back card at the end; a tap on a front puts it on
+  // the lips (honors.fun.say), "on the lips" is what a lost fight says (adventure.js). Opened from the pause of a fight and from the player's page. Closing leads back to where
+  // it came from, a paused fight stays paused. Gives the promise of the card.
+  function openExcuses() {
+    window.RIFT_HONORS.of(state);
+    const F = window.RIFT_FUN, book = F.book(state);
+    if (!book.lines.length) return Promise.resolve();
+    const cards = book.lines.map(l => F.excuseCard(l, { on: l.on })).join('') + F.excuseCard(null, { back: true, text: _t('下一句，等下一只怪家伙') });
+    return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet', text: `<span class="excuse-shelf${book.lines.length === 1 ? ' one' : ''}">${cards}</span>` });
+  }
+  // One bookmark, large enough to read. Every small one opens it: data-tag holds the id of its boss, anybody's. own: from the player's own page, with a key to the whole book.
+  function openTag(id, own = false) {
+    const F = window.RIFT_FUN, line = F.lineOf(id);
+    if (!line) return Promise.resolve();
+    let more = false;
+    const shown = ASK.sure({ title: line.name, html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet one-tag', text: F.excuseCard(line, { small: true, attr: '', cls: 'big-tag' }) + (own ? `<button type="button" class="pill-btn tag-book" id="tagBook">${_t('📒 借口录')}</button>` : '') });
+    if (own && $('tagBook')) $('tagBook').onclick = () => { more = true; document.querySelector('.ask-modal.open [data-ask="yes"]')?.click(); };
+    return shown.then(() => more ? openExcuses() : undefined);
+  }
+  document.addEventListener('click', e => {
+    const tag = e.target?.closest?.('[data-tag]');
+    if (tag) { cue('tap'); openTag(tag.dataset.tag); return; }
+    const row = e.target?.closest?.('[data-excuse]');
+    if (!row || !window.RIFT_FUN.choose(state, row.dataset.excuse)) return;
+    cue('tap'); saveState();
+    document.querySelectorAll('.excuse-card[data-excuse]').forEach(b => { const on = b === row; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  });
   // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
   let signShown = null, signNews = '', signFront = '';
   function paintSign() {
@@ -8744,6 +8912,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
+  // The bosses of the fun week (art/fun-bosses.webp): cells of 400 in one row, in the order of RIFT_FUN.BOSSES. --cells: how many there are.
+  const funIcon = i => { const n = window.RIFT_FUN.BOSSES.length; return `<span aria-hidden="true" class="game-sprite fun" style="--pos:${n > 1 ? i * 100 / (n - 1) : 0}% 0;--cells:${n}"></span>`; };
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
   const adventure = window.RIFT_ADVENTURE.create({
     itemIco, mayUse, pickKey: PICK.key,
@@ -8754,7 +8924,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     energy: () => state.energy, shortEnergy, spendEnergy: n => { state.energy = Math.max(0, state.energy - n); }, prepping: () => !!activeTarget?.prep,
     guardKeys, closeWindow: () => closeDrawer(false), openTrip: page => openDrawer('trip', page), met: markMet,
     openCruise: () => { closeDrawer(); setMainMode('ar'); },
-    rare: rollRare, storeLoot: (lootMap, gold = 0) => {
+    rare: rollRare, curio: on => curioDrop(on), storeLoot: (lootMap, gold = 0) => {
       if (lootMap && typeof lootMap.items === 'object' && 'gold' in lootMap) { gold = lootMap.gold || 0; lootMap = lootMap.items; }
       if (gold) state.gold += gold;
       for (const [id, n] of Object.entries(lootMap || {})) if (n > 0) {
@@ -8764,7 +8934,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       saveState(); updateHUD();
     },
     note: noteGuide,
-    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 25}% 0"></span>` : sheet === 'book' ? D.bookSprite(i) : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
+    icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 25}% 0"></span>` : sheet === 'book' ? D.bookSprite(i) : sheet === 'fun' ? funIcon(i) : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
       const before = { mode, target: activeTarget, pad: !$('scanBar').hidden };
@@ -8797,8 +8967,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const F = D.FARM, GROW_IDS = Object.keys(D.ITEMS).filter(id => D.growPlan(id)), MAKE_IDS = Object.keys(D.FARM_RECIPES);
   // What only exploring and swap orders bring: parts, and seasonings nobody should eat.
   const SWAP_IDS = Object.keys(D.ITEMS).filter(id => !D.growPlan(id));
-  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed).
-  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => MAKE_IDS.filter(foodOpen);
+  // What the factory may grow or make, and what an order may bring: open foods only (a product is hidden while it is closed). A curio food is copied once its original was found.
+  const growIds = () => GROW_IDS.filter(foodOpen), makeIds = () => [...MAKE_IDS.filter(foodOpen), ...curiosFound()];
   const FARM_TABS = [['need', _t('厨房要用')], ['plant', _t('菌植')], ['sea', _t('水产')], ['meat', _t('肉类')], ['season', _t('调味')]];
   // farmOpen: the open sheet. A plot number, 'm' + machine number, 'lv', 'halls', 'helpers', 'orders', or -1.
   let farmOpen = -1, farmClock = null, farmTab = '', farmPick = '', farmTimes = 1, farmSlots = 1, farmBotOnly = false, farmDish = '', farmSort = '', farmShow = '', orderTab = 'rest', orderSort = 'need', farmHeld = false;
@@ -9040,6 +9210,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function makeBlock(id, times = 1) {
     const plan = D.makePlan(id);
+    if (plan.curio && !curiosFound().includes(id)) return _t('还没找到这件奇珍，不能复制');
     if (!featureOpen('shop')) return featureNeed('shop');
     if (plan.lv > (state.farmLv || 1)) return _t`工厂 Lv.${plan.lv} 解锁`;
     return Object.entries(plan.needs).every(([k, n]) => (state.vault[k] || 0) >= n * times) ? '' : _t('材料不够');
@@ -9055,7 +9226,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!short.length) return;
     state.farmMissed = (state.farmMissed || 0) + 1;
     const lost = state.farmLost ||= {}, dish = pickWeighted(short);
-    for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n) lost[id] = (lost[id] || 0) + n;
+    for (const [id, n] of Object.entries(dish.materials)) if ((state.vault[id] || 0) < n && !D.ITEMS[id]?.curio) lost[id] = (lost[id] || 0) + n;   // a copied curio food is never ordered
   }
   // Pieces one plot can bring within the hour, 0 for what cannot be grown yet or takes longer.
   function hourPieces(id) {
@@ -9411,7 +9582,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const grows = l => D.rarity(l), cut = l => '-' + Math.round((1 - F.levels[l - 1].speed) * 100) + '%', none = _t('还不行');
     const bulk = l => F.bulk.upTo[l - 1] < 0 ? none : D.rarity(F.bulk.upTo[l - 1]), bots = l => l < F.helper.lv ? none : D.rarity(F.helper.upTo[l - 1]);
     const row = (name, f) => [name, f(lv), at(to, f)];
-    return farmHead(_t`培育工厂 Lv.${lv}` + (next ? ` <i>→</i> Lv.${to}` : '')) + gains([row(_t('最高能种'), grows), row(_t('每批收成'), l => '×' + D.YIELD[l - 1]), row(_t('培育时间'), cut), row(_t('一次连种多批，最高'), bulk), row(_t('帮手能种，最高'), bots)]) +
+    return farmHead(_t`培育工厂 Lv.${lv}` + (next ? ` <i>→</i> Lv.${to}` : '')) + gains([row(_t('最高能种'), grows), row(_t('加工机能做，最高'), l => l < 2 ? none : D.rarity(Math.min(l + 1, 5))), row(_t('每批收成'), l => '×' + D.YIELD[l - 1]), row(_t('培育时间'), cut), row(_t('一次连种多批，最高'), bulk), row(_t('帮手能种，最高'), bots)]) +
       (next ? partChips(next) + goKey('farmUpgrade', _t('升级工厂'), canPay(next)) + '<p>' + _t('零件用「交换订单」换，探索、战斗和食材市场也有。') + '</p>' : '<p>' + _t('已经是最高等级。') + '</p>');
   }
   function hallSheet() {
@@ -9575,19 +9746,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <span class="crop-name">${D.rarity(it.tier)} ${it.name} ×${plan.count}${fresh ? NEW : ''}</span><span class="crop-side"><b>${mins(growMs(plan))}</b>${making ? '' : botTag(id)}</span>
         ${dish ? dishNote(id) : `<small class="farm-kitchen ${rank > 2 ? 'wanted' : ''}">${cropKitchenNote(id)}</small>`}<small class="farm-uses ${block ? 'lack' : ''}">${D.rarityText(uses)}</small></button>`;
     };
-    const all = making ? makeIds() : growIds(), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
+    const all = making ? makeIds() : growIds(), kinds = all.filter(id => !D.ITEMS[id].curio), limit = most && most < empty ? making ? _t`材料只够 ${most} 台` : slotsShort(farmPick, room) : '';
     const heading = t => `<b class="order-dish">${t}</b>`;
     const rows = list.map((x, k) => (farmSort || x.group === list[k - 1]?.group ? '' : heading((x.block ? making ? _t('还不能做') : _t('还不能种') : making ? _t('现在能做') : _t('现在能种')) + ' · ' + FARM_GROUPS[x.group])) + choice(x)).join('');
     // What the picked dish needs besides: say where it comes from.
     const others = dish && farmTab === 'need' && !farmShow && (making || !farmBotOnly) ? Object.keys(dish.materials).filter(id => !all.includes(id)) : [];
-    const rest = others.length ? heading(_t('这里没有的食材')) + others.map(id => `<div class="farm-card farm-other">${farmPic(id)}<b>${D.rarity(D.ITEMS[id].tier)} ${D.ITEMS[id].name}</b>${dishNote(id)}<small>${D.growPlan(id) ? _t('去地里种') : _t('靠探索、市场或交换')}</small></div>`).join('') : '';
+    const rest = others.length ? heading(_t('这里没有的食材')) + others.map(id => `<div class="farm-card farm-other">${farmPic(id)}<b>${D.rarity(D.ITEMS[id].tier)} ${D.ITEMS[id].name}</b>${dishNote(id)}<small>${D.growPlan(id) ? _t('去地里种') : D.ITEMS[id].curio ? _t('找到原版后，在加工坊复制') : _t('靠探索、市场或交换')}</small></div>`).join('') : '';
     const finds = `<div class="filter-bar farm-find">${PICK.key({ list: farmDishes(), value: farmDish, name: _t('按菜谱找食材'), attr: 'id="farmDishKey"' })}${PICK.key({ list: FARM_SORTS, value: farmSort, name: _t('排序'), attr: 'id="farmSortKey"' })}${
       PICK.key({ list: [['', _t('全部')], ['ready', making ? _t('现在能做') : _t('现在能种')], ['short', _t('正缺的')], ['new', _t('新食材')]], value: farmShow, name: _t('显示范围'), attr: 'id="farmShowKey"' })}</div>`;
     const botKey = making ? '' : `<button class="bot-only ${farmBotOnly ? 'on' : ''}" id="farmBotOnly" aria-pressed="${farmBotOnly}">${BOT}${_t('帮手能种')}</button>`;
     show(farmHead(making ? _t('选择加工项目') : cost ? _t('修复并开工') + ` <span class="${poor ? 'short' : ''}">${itemIco(D.ITEMS.scrap_wire)}×${cost}</span>` : _t('选择生产项目'),
       poor ? _t('用「交换订单」换废电线，或去探索采集。') : making ? D.rarityText(_t('做出 1 份 IV 级以上的食材，就能拿去地里种。')) : _t('收获后直接进仓库，供厨师做菜。'), botKey) + farmTabs(FARM_TABS, farmTab, 'farmTab-') + finds +
       '<div class="farm-list" id="farmList">' + (rows + rest || '<p class="farm-found">' + (dish || farmShow ? _t('没有符合条件的食材。换个分类，或把筛选改回「全部」。') : farmBotOnly && !making ? _t('这一类没有帮手能种的食材。') : _t('菜谱里没有能培育的食材。去实验台研发新菜，或看其他分类。')) + '</p>') +
-      '<p class="farm-found">' + _t`图鉴已收录 ${all.filter(id => state.discoveredItems.includes(id)).length}/${all.length} 种` + '</p></div><div class="farm-dock">' +
+      (making && (state.farmLv || 1) >= F.curio.lv ? '<p class="farm-found">' + _t('找到过的奇珍食材，可以在这里复制，复制品能下锅。') + '</p>' : '') +
+      '<p class="farm-found">' + _t`图鉴已收录 ${kinds.filter(id => state.discoveredItems.includes(id)).length}/${kinds.length} 种` + '</p></div><div class="farm-dock">' +
       (empty > 1 ? `<p class="slot-note">${making ? _t`一起开几台机器（共 ${empty} 台）` : _t`一起种几个空槽（共 ${empty} 个）`}${limit && ` <b>${limit}</b>`}</p><div class="slot-row"><div class="farm-tabs slot-strip" id="slotStrip">` +
         Array.from({ length: empty }, (_, k) => k + 1).map(n => `<button id="slots-${n}" class="${n === slots ? 'on' : ''}" aria-pressed="${n === slots}" aria-label="${making ? _t`${n} 台` : _t`${n} 槽`}" ${n > Math.max(1, most) ? 'disabled' : ''}>${n}</button>`).join('') + '</div>' +
         (empty > 5 ? `<div class="farm-tabs"><button id="slotsMost" class="${slots === most ? 'on' : ''}" ${most > 1 ? '' : 'disabled'}>${_t`最多 ${Math.max(1, most)}`}</button></div>` : '') + '</div>' : '') +
@@ -10355,6 +10527,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         tasks: staffTasks(),
         talk: () => ({ title: D.getRepTitle(state.rep), rep: state.rep, shut: !!state.shut, dishes: getActiveMenuDishes().map(d => ({ name: d.name.replace(_t('【UR】'), ''), price: priceOf(d) })),
           guest: id => { const r = state.regulars[id], d = r?.dish && state.dishes.find(x => x.id === r.dish); return r && { days: r.days, last: r.last, dish: d ? d.name.replace(_t('【UR】'), '') : null }; } }),   // what people on the street may mention
+        excuse: () => window.RIFT_FUN?.saying(state) || '',      // the excuse on the lips (fun.js): the player's own character may say it when tapped (talk.js)
         trader: dinerTrader && { uid: dinerTrader.uid, ico: dinerTrader.type.ico },
         bossDirty: Object.entries(state.cleaners || {}).find(([, u]) => u === BOSS)?.[0],
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
@@ -10376,8 +10549,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Every sheet the diner and its pages are drawn from. The cover stays until they are here, so that nobody sees them come in piece by piece.
   // A slow line is not held up for more than FIRST_WAIT: then the game opens and the rest follows.
-  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'rugs.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
-    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'frames.webp', 'medals.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
+  const FIRST_ART = ['plate.jpg', 'walls.jpg', 'wallart.png', 'puffer-wall.webp', 'doors.webp', 'people.png', 'sit.png', 'act.png', 'sit-looks.webp', 'lift.webp', 'furn.png', 'furn-back.webp', 'details.webp', 'rugs.webp', 'outdoor.png', 'asym-left.webp', 'trophies-left.webp', 'travelers.webp',
+    'icons.png', 'social-icons.png', 'furn-icons.png', 'pack.webp', 'kit.webp', 'frames.webp', 'medals.webp', 'book.webp', 'chest.webp', 'recipe-page.webp', 'pencil.webp', 'bosses.webp', 'bosses-event.webp', 'fun-bosses.webp', 'fun-dial.webp', 'fun-tubes.webp', 'excuse-cards.webp', 'excuse-ribbon.webp', 'advcamp.png', 'advfoes.png', 'hall.webp', 'greenhouse.webp', 'growth.webp', 'tanks.webp', 'plating-food.webp', 'plating-vessels.webp'];
   const FIRST_WAIT = 25000, arriving = { done: 0, all: FIRST_ART.length, waiting: false, enter: null, pics: [] };
   function paintArriving() {
     const box = $('coverLoad'), ready = arriving.done >= arriving.all; if (!box) return;
@@ -10529,7 +10702,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
-    icon: v => adventure.icon(v), itemIco,
+    icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses, openTag,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
     ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
     song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },

@@ -33,7 +33,7 @@ function player(uid, name) {
     setTimeout: () => 0, clearTimeout: noop, setInterval: noop
   });
   ctx.globalThis = ctx;
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'boards', 'events', 'duel']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), ctx, { filename: f + '.js' });
   const D = ctx.window.RIFT_DATA;
   const state = {
     gold: 1000, rep: 50, floor: 2, posts: { boss: null, chef: null, waiter: null }, staff: [{ uid: 9, role: 'chef', onDuty: true, spriteId: 6, name: 'x', wage: 99 }],
@@ -63,7 +63,7 @@ function player(uid, name) {
   vm.runInContext(fs.readFileSync('visit.js', 'utf8'), ctx, { filename: 'visit.js' });
   vm.runInContext(fs.readFileSync('social.js', 'utf8'), ctx, { filename: 'social.js' });
   const api = ctx.window.RIFT_SOCIAL;
-  return { uid, state, log, el, api, on, game: ctx.window.RIFT_GAME, T: api._test, D, publish() { server.shops[uid] = { ...api.card(), uid, at: clock }; } };
+  return { uid, state, log, el, api, on, F: ctx.window.RIFT_FUN, game: ctx.window.RIFT_GAME, T: api._test, D, publish() { server.shops[uid] = { ...api.card(), uid, at: clock }; } };
 }
 const flush = () => new Promise(r => setTimeout(r, 0));
 
@@ -173,9 +173,14 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   }
   // From the fifth order of the same dish the recipe can be learned, once.
   assert.equal(a.T.learnChance(5), 0.05); assert(a.T.learnChance(6) > 0.05); assert.equal(a.T.learnChance(99), 0.15);
+  // A dish with more stars takes longer: the average number of orders until it is learned.
+  const orders = stars => { let left = 1, mean = 0; for (let n = 1; n < 3000; n++) { mean += left; left *= 1 - a.T.learnChance(n, stars); } return Math.round(mean); };
+  same([0, 1, 2, 3, 4, 5, 6].map(orders), [14, 14, 28, 51, 79, 116, 116]);
+  { const now = clock; clock = a.D.SOCIAL.learnSlowFrom - 1; same([1, 5].map(orders), [14, 14], 'the old rule until the week turns'); clock += 1; same([1, 5].map(orders), [14, 116]); clock = now; }
   a.T.S().tastes[b.uid + ':11'] = 5;
-  assert.equal(a.T.tryLearn(a.T.visiting, dish, 0.051), null);
-  const learned = a.T.tryLearn(a.T.visiting, dish, 0.01);
+  const atFive = a.T.learnChance(5, dish.recipe.edibleStars);
+  assert.equal(a.T.tryLearn(a.T.visiting, dish, atFive), null);
+  const learned = a.T.tryLearn(a.T.visiting, dish, atFive / 2);
   assert.equal(learned.name, '辐射鱼汤'); assert.equal(learned.learnedFrom, '老鲍'); assert.notEqual(learned.id, 11);
   assert.equal(a.state.dishes[0], learned); assert.equal(a.state.menu[learned.id].active, true);
   assert.equal(a.T.tryLearn(a.T.visiting, dish, 0), null, 'learned only once'); assert.equal(a.T.unread('game'), 1);
@@ -275,6 +280,53 @@ const flush = () => new Promise(r => setTimeout(r, 0));
     for (const bad of ['<img src=x onerror=alert(1)>', '很'.repeat(40), '官方客服', { a: 1 }, null, 7]) assert.equal(forged(bad), '', String(bad));
     b.state.dinerName = ''; b.publish(); a.T.enter(a.T.readShop(server.shops[b.uid]), false); assert(a.el('visitSign').innerHTML.includes('的餐厅'), 'without a name it is the diner of its owner');
     const all = a.T.S().mail; a.T.S().mail = []; a.state.guide = { at: [5, 0, 0, 0] }; a.state.lessons = { n: {} }; a.game.synced = true; a.T.sendLetters(); assert(a.T.S().mail.some(m => m.id === 'name-open' && m.go === 'name')); a.T.S().mail = all;
+  }
+
+  // The excuse on the lips: only its id goes out on the card; what comes back is checked against our own bosses and their weeks.
+  {
+    const F = b.F, line = F.BOSSES[0].line, mine = () => JSON.parse(server.shops[b.uid].cardJson);
+    const read = body => a.T.readShop({ ...server.shops[b.uid], cardJson: JSON.stringify(body) });
+    b.state.honors = undefined; b.publish(); assert.equal(mine().excuse, '', 'nothing owned: an empty field');
+    b.state.honors = { fun: { won: { puffer: 5 }, say: 'puffer' } }; b.publish();
+    assert.equal(mine().excuse, 'puffer', 'the id goes out'); assert(!server.shops[b.uid].cardJson.includes(line) && !server.shops[b.uid].cardJson.includes(F.BOSSES[0].name), 'the words stay at home');
+    b.state.honors = { fun: { won: { puffer: 5 }, say: '' } }; b.publish(); assert.equal(mine().excuse, 'puffer', 'none chosen: the first one won, as the own page shows');
+    b.state.honors = { fun: { won: { puffer: 5 }, say: 'puffer' } }; b.publish();
+    const shop = a.T.readShop(server.shops[b.uid]); assert.equal(shop.excuse, 'puffer', 'the id comes back');
+    for (const bad of ['nobody', 'Puffer', '<img src=x onerror=alert(1)>', line, F.BOSSES[0].name, '', null, 7, true, { id: 'puffer' }, ['puffer'], '__proto__', 'constructor', 'toString']) assert.equal(read({ ...mine(), excuse: bad }).excuse, '', 'made up: ' + JSON.stringify(bad));
+    { const old = mine(); delete old.excuse; const seen = read(old); assert(seen && seen.menu.length === 1, 'a card of an older version still works'); assert.equal(seen.excuse, ''); }
+    const was = clock; clock = Date.UTC(2026, 5, 1); assert.equal(read(mine()).excuse, '', 'a boss whose week cannot have come'); clock = was; assert.equal(read(mine()).excuse, 'puffer');
+    assert.equal(F.lineOf('puffer').line, line); assert.equal(F.lineOf('nobody'), null); assert.equal(F.lineOf('constructor'), null); assert.equal(F.lineOf(null), null);
+
+    // The visit bar: the tag hangs there only when the owner has one, and a tap on face, name or tag opens the pass.
+    a.T.enter(shop, false);
+    let bar = a.el('visitBar'); assert(bar.innerHTML.includes('bar-tag') && bar.innerHTML.includes('data-tag="puffer"') && bar.innerHTML.includes('data-pass') && bar.innerHTML.includes('visit-open'), 'tag in the bar'); assert(bar.classList.contains('tagged'));
+    assert(bar.innerHTML.indexOf('bar-tag') < bar.innerHTML.indexOf('visit-who') && bar.innerHTML.includes('visitOrder') && bar.innerHTML.includes('visitHome'), 'the keys are all still there');
+    a.T.enter(a.T.readShop({ ...server.shops[b.uid], cardJson: JSON.stringify({ ...mine(), excuse: '' }) }), false);
+    assert(!bar.innerHTML.includes('bar-tag') && !bar.classList.contains('tagged') && bar.innerHTML.includes('visit-open'), 'no tag, the bar looks as before');
+    // The pass of another player: same drawing as the own page, read only.
+    a.T.enter(shop, false); a.T.openPass(a.T.passOfShop(a.T.visiting)); {
+      const body = a.el('socialBody').innerHTML;
+      assert.equal(a.el('socialTitle').textContent, '👤 店长名片'); assert.equal(a.el('socialTabs').innerHTML, '', 'no tabs of the own page');
+      assert(body.includes('class="me-pass"') && body.includes('me-face') && body.includes('老鲍') && body.includes('ID ' + b.T.codeOf(b.uid)) && body.includes('me-stats'), 'the look of the own pass');
+      assert(body.includes('pass-tag') && body.includes('data-tag="puffer"') && body.includes('q-open') && body.includes('我需要换气…！</span>') && body.includes('打赢憋气河豚，才说得出口'), 'the tag with its sentence, once, and how it is earned');
+      for (const key of ['meLook', 'meDiner', 'meAccount', 'data-frame', 'data-book', 'me-actions', 'frame-grid']) assert(!body.includes(key), 'a visitor has no ' + key);
+    }
+    a.T.openPass(a.T.passOfShop({ ...shop, excuse: '' })); assert(!a.el('socialBody').innerHTML.includes('pass-tag') && a.el('socialBody').innerHTML.includes('me-pass'), 'no excuse, no tag');
+    // The own page uses the same drawing, with the tag hung over the top.
+    a.state.honors = { fun: { won: { puffer: 5 }, say: 'puffer' } }; a.T.renderMe();
+    { const body = a.el('socialBody').innerHTML; assert(body.includes('me-pass-wrap marked') && body.includes('me-mark') && body.includes('meLook') && body.includes('来访的玩家和好友也看得到'), 'own page: tag and note'); assert(!body.includes('pass-tag')); }
+    a.state.honors = undefined; a.T.renderMe(); assert(!a.el('socialBody').innerHTML.includes('me-mark') && !a.el('socialBody').innerHTML.includes('me-pass-wrap marked') && !a.el('socialBody').innerHTML.includes('来访的玩家和好友也看得到'), 'no tag, no margin, no note');
+    // Friends: seenFriend keeps the id, the list shows the tag small, a tap on the face opens the pass.
+    { const kept = a.T.S().friends, id = 'uid-friend-9'; server.shops[id] = { ...server.shops[b.uid], uid: id, code: 'FRIEND99' };
+      const f = { uid: id, name: 'x', code: 'FRIEND99' }; a.T.S().friends = [f]; await a.T.meetFriends();
+      assert.equal(f.excuse, 'puffer', 'seenFriend keeps the excuse'); assert.equal(f.floor, shop.floor);
+      a.T.openView('friends'); let html = a.el('socialBody').innerHTML; assert(html.includes('friend-tag') && html.includes(`data-fpass="${id}"`) && html.includes('friend-face'));
+      f.excuse = '<b>x</b>'; a.T.openView('friends'); assert(!a.el('socialBody').innerHTML.includes('friend-tag'), 'a forged id in the save shows nothing');
+      f.excuse = 'puffer'; a.T.openPass(a.T.passOfFriend(f)); html = a.el('socialBody').innerHTML; assert(html.includes('pass-tag') && html.includes('me-pass') && !html.includes('meLook'));
+      a.T.S().friends = kept; delete server.shops[id]; }
+    // In their diner, a tap on the owner's character may say the excuse (talk.js reads hostExcuse); without one, nothing.
+    a.T.enter(shop, false); assert.equal(a.log.scene.hostExcuse(), line); a.T.enter(a.T.readShop({ ...server.shops[b.uid], cardJson: JSON.stringify({ ...mine(), excuse: '' }) }), false); assert.equal(a.log.scene.hostExcuse(), '');
+    a.T.enter(shop, false); a.el('socialModal').classList.remove('open');
   }
 
   // Leaving puts our own diner back.

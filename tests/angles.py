@@ -32,6 +32,25 @@ for sheet,(cols,indices) in checks.items():
         edges = cells[i][:3]
         assert edges, (sheet,i,'no reference edges')
         angle = np.median([abs(a) for _,a in edges])
-        tolerance = 1.5 if sheet == 'details' and i in (4,5,6,7) else 3
+        # details 14 and 30 have only short rails: re-saving the sheet, with their own pixels unchanged, moves the measure by up to 1.2 deg.
+        tolerance = 1.5 if sheet == 'details' and i in (4,5,6,7) else 4 if sheet == 'details' and i in (14,30) else 3
         assert abs(angle-target) <= tolerance, (sheet,i,edges,angle)
         print(f'{sheet} {i:02d}  {angle:.1f} deg')
+
+# The back of a piece is the cell after its front (tables have one cell). A redraw of the front alone leaves the old piece
+# on the two turned views: the two cells must stand about equally tall (a chimney or a hologram may make up a quarter).
+import re
+data = (root.parent / 'data.js').read_text(encoding='utf-8')
+details = cv2.imdecode(np.fromfile(str(root / 'details.webp'), dtype=np.uint8), -1)
+def height(i):
+    y, x = divmod(i, 4)
+    rows = np.where((details[y*240:y*240+240, x*240:x*240+240, 3] > 60).any(1))[0]
+    return int(rows[-1] - rows[0] + 1)
+for line in data.splitlines():
+    m = re.search(r"id: '(\w+)'.*?\bpair: (\d+)", line)
+    if not m or "cat: 'table'" in line:
+        continue
+    piece, front = m[1], int(m[2])
+    a, b = height(front), height(front + 1)
+    assert min(a, b) >= .72 * max(a, b), (piece, 'front and back differ in height', a, b)
+    print(f'{piece} front {a} back {b}')

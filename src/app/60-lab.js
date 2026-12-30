@@ -4,13 +4,19 @@
   // Entries marked off are set aside: the next step passes them by. `s` holds the places in `steps` of those an entry went through.
   const LAB_UTENSIL = Object.fromEntries(D.UTENSILS.flatMap(u => u.methods.map(m => [m.id, u])));
   const newDraft = () => ({ pot: [], steps: [], main: '', name: '', vessel: '' });
+  // Textures of a pot saved before there was an outside and an inside go to the side where they count.
+  function cleanTex(it) {
+    const old = typeof it.gone !== 'string', own = D.tasteOf(it.id).own;
+    const x = Object.fromEntries(Object.entries(it.x || {}).filter(([k]) => D.TEXTURES[k.toLowerCase()]).map(([k, v]) => [old ? D.texHome(it.id, k.toLowerCase()) : k, Math.max(0, Math.min(99, Number(v) || 0))]));
+    return { x, gone: [...own].filter(t => old ? x[D.TEX_OPPOSITE[t]] : it.gone.includes(t)).join('') };
+  }
   function cleanDraft(d) {
     const num = (v, max) => Math.max(0, Math.min(max, Number(v) || 0)), known = list => (Array.isArray(list) ? list : []).filter(m => D.LAB_METHODS[m]);
     const steps = known(d?.steps).slice(0, D.LAB.maxSteps);
     const pot = (Array.isArray(d?.pot) ? d.pot : []).filter(it => D.ITEMS[it?.id]).slice(0, 200)
       .map(it => ({ ...D.labItem(it.id, Math.max(1, Math.trunc(num(it.n, D.LAB.maxFood)))), h: num(it.h, 9999), k: num(it.k, 99) || 1, p: Number.isFinite(it.p) ? num(it.p, 9) : 1, a: num(it.a, 999),
         s: (Array.isArray(it.s) ? [...new Set(it.s)].filter(i => Number.isInteger(i) && i >= 0 && i < steps.length).sort((a, b) => a - b) : it.raw ? [] : steps.map((_, i) => i)),   // a pot saved before v13.57: all of it took every step
-        x: Object.fromEntries(Object.entries(it.x || {}).filter(([t]) => D.TEXTURES[t]).map(([t, v]) => [t, num(v, 99)])), ...(typeof it.t === 'string' ? { t: [...it.t].filter(t => D.TRAITS[t]).join('') } : {}), ...(typeof it.f === 'string' ? { f: [...it.f].filter(f => D.FLAVORS[f]).join('') } : {}), ...(it.raw ? { raw: true } : it.off ? { off: true } : {}) }));
+        ...cleanTex(it), ...(typeof it.t === 'string' ? { t: [...it.t].filter(t => D.TRAITS[t]).join('') } : {}), ...(typeof it.f === 'string' ? { f: [...it.f].filter(f => D.FLAVORS[f]).join('') } : {}), ...(it.raw ? { raw: true } : it.off ? { off: true } : {}) }));
     return { pot, steps, main: D.ITEMS[d?.main] ? d.main : '', name: plainName(d?.name || ''), vessel: D.isVessel(d?.vessel) ? d.vessel : '' };
   }
   const wip = () => state.labDraft ||= newDraft();
@@ -29,8 +35,8 @@
   const rawOf = id => wip().pot.find(it => it.raw && it.id === id);
   const labStock = id => Math.max(0, (state.vault[id] || 0) - (rawOf(id)?.n || 0));
   // Lighting the same fire again under the same food goes on with the last step instead of starting another one.
-  // Other food under the same fire is a new step.
-  const goesOn = id => { const { pot, steps } = wip(), last = steps.length - 1; return D.LAB_METHODS[id].kind === 'manual_heat' && steps[last] === id && pot.every(it => !it.raw && !it.off === !!it.s?.includes(last)); };
+  // Other food under the same fire is a new step, and so is a fire that still has a texture to give: its first one only cancelled the opposite. After the last step it only heats.
+  const goesOn = id => { const { pot, steps } = wip(), last = steps.length - 1; return D.LAB_METHODS[id].kind === 'manual_heat' && steps[last] === id && (steps.length >= D.LAB.maxSteps || !D.labChanges(inStep(), id)) && pot.every(it => !it.raw && !it.off === !!it.s?.includes(last)); };
   function stopHeating() {
     if (!heatTimer) return;
     clearInterval(heatTimer); heatTimer = null;
@@ -56,7 +62,7 @@
     if (!inStep().length) { toast(_t('全部放在一旁了，先选要加工的')); return false; }
     if (!more && d.steps.length >= D.LAB.maxSteps) { toast(_t`最多 ${D.LAB.maxSteps} 步，可以出菜了`); return false; }
     if (!takeRaw()) return false;
-    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const pairs = D.labApply(inStep(), m.id); if (pairs.length) toast(_t`已抵消：${cancelWords(pairs)}`); }
+    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const tex = texClash(m), words = [cancelWords(D.labApply(inStep(), m.id)), tex].filter(Boolean).join(_t('、')); if (words) toast(_t`已抵消：${words}`); }
     return true;
   }
   function runMethod() {
@@ -85,6 +91,17 @@
   // What cancelled each other, or would, in words.
   const cancelWords = pairs => pairs.map(([x, by]) => `${D.FLAVORS[x] || D.TRAITS[x]} × ${D.TRAITS[by]}`).join(_t('、'));
   // What the food in the pot is known to like, to light up the seasonings and techniques that suit it.
+  // Textures by side: one word for both, such as 外脆里糯.
+  const texJoin = list => list.join(window.RIFT_I18N?.lang === 'en' ? ' & ' : '');
+  const sideWords = (out, inn) => out && inn ? _t`外${out}里${inn}` : out ? _t`外${out}` : inn ? _t`里${inn}` : '';
+  const texNow = it => { const now = D.labTextures(it), word = list => texJoin(list.map(t => D.TEXTURES[t])); return sideWords(word(now.out), word(now.inn)); };
+  // The known likes of a food in textures; `has`: what it has gained, to light them up. A pair is one word, and each half lights up by itself.
+  function texLikes(id, has = {}) {
+    const pair = D.texPair(id), half = t => has[t] ? `<b class="got">${D.TEXTURES[t]}</b>` : D.TEXTURES[t];
+    return (pair && tag(sideWords(half(pair[0]), half(pair[1])), has[pair[0]] && has[pair[1]] ? 'yes' : ''))
+      + [...D.knownTaste(id).tex].filter(t => !pair.includes(t)).map(t => tag(D.TEXTURES[t], has[t] ? 'yes' : '')).join('');
+  }
+  const texClash = m => D.labClash(inStep(), m.id).map(x => x.map(t => D.TEXTURES[t]).join(' × ')).join(_t('、'));
   const potLikes = (key, pot = wip().pot) => new Set(pot.filter(it => !D.isSpice(it.id)).flatMap(it => [...D.knownTaste(it.id)[key]]));
   // Where the char will be after this step, for techniques with a known heat. It says nothing about the hidden range.
   function afterStep() {
@@ -105,8 +122,8 @@
   const willCancel = () => D.labCancel(inStep().map(it => ({ ...it })));
   // On the technique key: its heat, and what it would cancel. Relighting the same fire cancels nothing.
   function wayTip(m) {
-    const pairs = m.cancels && inStep().length && !goesOn(m.id) ? willCancel() : [];
-    return pairs.length ? `<span class="way-cancel">${_t`会抵消：${cancelWords(pairs)}`}</span>` : m.id === 'meld' && inStep().length ? _t('这些素材没有可以抵消的特性') : heatWord(m);
+    const fresh = inStep().length && !goesOn(m.id), words = fresh ? [m.cancels && cancelWords(willCancel()), texClash(m)].filter(Boolean).join(_t('、')) : '';
+    return words ? `<span class="way-cancel">${_t`会抵消：${words}`}</span>` : m.id === 'meld' && inStep().length ? _t('这些素材没有可以抵消的特性') : heatWord(m);
   }
   const labTip = (d, hot) => hot ? _t('看准火候，香熟就停火') : d.pot.some(it => it.off) ? inStep().length ? _t`这一步只加工 ${inStep().length} 样，放一旁的不受影响` : _t('全部放在一旁了，先选要加工的') : !labMethod().cancels && willCancel().length ? _t('锅里有相反的特性，用带「抵消」的手法就能去掉') : d.pot.some(it => it.raw) ? _t('喜欢的味道和口感越多，越容易做好') : _t('可以加料、换手法，或直接出菜');
   // The eight steps a dish can have, with the tools used so far.
@@ -117,10 +134,10 @@
   // The known likes of one item: green once the pot has them. Those the codex keeps back are only counted.
   const likeTags = (it, air) => `<span class="pot-likes">${likeWords(it, air)}</span>`;
   function likeWords(it, air) {
-    const k = D.knownTaste(it.id), now = D.labTextures(it), meets = D.labMeets(it.id, air);
+    const k = D.knownTaste(it.id), now = texNow(it), meets = D.labMeets(it.id, air);
     return (k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : '')
-      + [...k.flav].map(f => tag(D.FLAVORS[f], meets[f] ? 'yes' : '')).join('') + [...k.tex].map(t => tag(D.TEXTURES[t], now.includes(t) ? 'yes' : '')).join('')
-      + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now.length ? `<span>${_t`现在${tasteWords(now, D.TEXTURES)}`}</span>` : '');
+      + [...k.flav].map(f => tag(D.FLAVORS[f], meets[f] ? 'yes' : '')).join('') + texLikes(it.id, D.labGained(it))
+      + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now ? `<span>${_t`现在${now}`}</span>` : '');
   }
   const wayPic = id => D.bookPic('u_' + LAB_UTENSIL[id].id);
   // The picture of an item on a plate in the colour of its rarity, with how many there are.
@@ -168,7 +185,11 @@
   const methodPerks = m => [m.cancels && _t('相反特性抵消'), m.pollMult < 1 && _t`污染 -${Math.round((1 - m.pollMult) * 100)}%`, m.pollAdd && _t`污染 +${m.pollAdd}`, m.limitMult > 1 && _t`耐焦 ×${m.limitMult}`, m.setsLiquid && _t('出汤')].filter(Boolean).join(' · ');
 
   // A technique gives its textures only to what joins the step.
-  const texTags = m => { const likes = potLikes('tex', inStep()); return m.tex === '?' ? tag(_t('补一种合适的口感'), 'yes') : [...m.tex].map(t => tag('+' + D.TEXTURES[t], likes.has(t) ? 'yes' : '')).join(''); };
+  function texTags(m) {
+    const pot = inStep().filter(it => !D.isSpice(it.id)), key = t => m.out ? t.toUpperCase() : t;
+    if (m.tex === '?') return !pot.length || pot.some(it => D.labGives(it, m).length) ? tag(_t('补一种已知喜欢的口感'), 'yes') : tag(_t('没有已知的口感可补'));
+    return [...m.tex].map(t => tag('+' + (m.out ? sideWords(D.TEXTURES[t], '') : sideWords('', D.TEXTURES[t])), pot.some(it => D.knownTaste(it.id).tex.includes(t) && D.texFits(it.id, key(t))) ? 'yes' : '')).join('');
+  }
 
   function setLabView(view) {
     stopHeating(); lab.view = view;
@@ -259,7 +280,7 @@
   // Seasonings show the flavour they bring, food its known likes. Green: it suits what is in the pot.
   function pickTags(id, likes, air) {
     const k = D.knownTaste(id), spice = D.isSpice(id), meets = D.labMeets(id, air);
-    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${[...k.tex].map(t => tag(D.TEXTURES[t])).join('')}${traitTags({ id })}</span>`;
+    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${spice ? '' : texLikes(id)}${traitTags({ id })}</span>`;
   }
   let labShown = '';
   function renderLabPick(root) {

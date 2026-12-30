@@ -6,7 +6,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 // The record of the week lives in the save (state.honors.event, see honors.js); medals count how often a mark was reached.
 (function (global) {
   'use strict';
-  const A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS, D = global.RIFT_DATA;
+  const A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS, D = global.RIFT_DATA, F = global.RIFT_FUN;
   const WEEK = 604800000, DAY = 86400000, EAST = 8 * 3600000, TRIES = 3;
   const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK), dayOf = ms => Math.floor((ms + EAST) / DAY);   // Monday 00:00 UTC+8; firestore.rules counts the same
   const endOf = week => (week + 1) * WEEK + 4 * DAY - EAST, FIRST = weekOf(Date.UTC(2026, 11, 22));              // the first week is number 1
@@ -47,7 +47,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const KINDS = 20, PAY = 1000, PLACES = 10, PICKED = 4, TOP_TIER = 5;
   const BY_MARK = [{ hours: 1, pieces: 1500, tiers: [1, 2] }, { hours: 2, pieces: 3000, tiers: [2, 3] }, { hours: 4, pieces: 5000, tiers: [3, 4], pick: 200 }, { hours: 6, pieces: 8000, tiers: [3, 4], pick: 200, either: 100 }];
   const BY_PLACE = [{ to: 1, best: 300, gear: 1, crown: true }, { to: 3, either: 200 }, { to: PLACES, pick: 300 }];
-  const prizeOf = p => p.place ? BY_PLACE.find(x => p.place <= x.to) : BY_MARK[p.mark];
+  // The board of a fun week: everybody on it gets this one set, whatever the place, won or not ({ week, board: true } in honors.prizes).
+  const BOARD = { pick: 300 };
+  const prizeOf = p => p.board ? BOARD : p.place ? BY_PLACE.find(x => p.place <= x.to) : BY_MARK[p.mark];
   const FOOD = ['meat', 'sea', 'plant', 'season'], plain = id => !id.endsWith('__up') && !D.isVessel(id);
   // What the week can pay out: food by lot, and anything of V and VI by choice. The codex reads this too.
   const paid = id => plain(id) && (D.ITEMS[id].tier >= PICKED || FOOD.includes(D.ITEMS[id].cat) && BY_MARK.some(x => x.tiers.includes(D.ITEMS[id].tier)));
@@ -92,6 +94,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ev.goals = goalsOf(n).map(g => n ? { ...g, gift: 0 } : g);
     return ev;
   }
+  // The fun week (fun.js) has no rings, rules or marks, only its boss. eventOf stays as it was for every week, so the weeks around a fun week keep the turn they would
+  // have had (n counts every week, fun or not). viewOf is the event as the pages see it: the fun one in a fun week.
+  // boss: what the pages read of an ordinary boss; fun: the boss itself. The picture is a cell of art/fun-bosses.webp.
+  function funOf(week) {
+    const fun = F.bossOf(week);
+    return { week, no: week - FIRST + 1, end: endOf(week), fun, boss: { key: 'fun', name: fun.name, cat: 'junk' }, icon: fun.icon, rings: [], picks: [], goals: [], title: fun.name };
+  }
+  const viewOf = week => F.isFun(week) ? funOf(week) : eventOf(week);
   // The time left in words.
   const leftText = ev => { const hours = Math.max(1, Math.ceil((ev.end - Date.now()) / 3600000)); return hours > 48 ? _t`还剩 ${Math.floor(hours / 24)} 天` : _t`还剩 ${hours} 小时`; };
 
@@ -150,15 +160,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- The record of this week. A new week settles the old one: marks reached but not claimed are given, nothing is lost.
   // Until v13.45 best was a time in seconds (scale missing): those marks are given the same way, and the week starts again with damage.
   const SCALE = 2, OLD = { rave1: 120, rave2: 88, rave3: 75 };
+  // The record of the fun week lives apart from the damage of the ordinary event (honors.fun). It follows the weeks like the ordinary one, so that a clock set back changes nothing.
+  // A new week settles the old: no marks and no places, only the board is asked once (engrave) for the champion. paid and won stay for good.
+  const funRec = h => h.fun || (h.fun = F.normalize(null));
+  function endFunWeek(h, week) {
+    const f = funRec(h);
+    if (f.week >= week) return f;
+    if (f.week && f.best && F.isFun(f.week)) h.past = { week: f.week, asked: !f.sent, low: true };
+    Object.assign(f, { week, plays: 0, best: 0, sent: 0 });
+    return f;
+  }
+  // The record that holds the score of this week: the fun one in a fun week, else the ordinary one. Both have week, best and sent.
+  function mineOf(st, now = Date.now()) {
+    const e = record(st, now);
+    return F.isFun(weekOf(now)) ? funRec(H.of(st)) : e;
+  }
   function record(st, now = Date.now()) {
     const h = H.of(st), week = weekOf(now), e = h.event, seconds = e.scale !== SCALE;
+    endFunWeek(h, week);
     if (e.week > week && !seconds) return e;                 // a clock set back changes nothing
     if (e.week !== week || seconds) {
       const old = { ...e };
-      const given = !old.week ? [] : seconds ? Object.keys(OLD).filter(id => old.best > 0 && old.best <= OLD[id] && !old.got.includes(id))
+      const given = !old.week || F.isFun(old.week) ? [] : seconds ? Object.keys(OLD).filter(id => old.best > 0 && old.best <= OLD[id] && !old.got.includes(id))
         : eventOf(old.week).goals.filter(g => reached(old, g) && !old.got.includes(g.id)).map(g => g.id);
       for (const id of given) grant(h, id, !seconds && old.week <= FIRST);
-      if (old.week && old.best && !seconds) {
+      if (old.week && old.best && !seconds && !F.isFun(old.week)) {      // damage that an older version wrote in a fun week is dropped
         const mark = eventOf(old.week).goals.filter(g => reached(old, g)).length - 1;
         h.past = { week: old.week, asked: !old.sent, low: mark < 0 };
         if (old.week > FIRST && mark >= 0) (h.prizes ||= []).push({ week: old.week, mark, pay: old.pay || 0 });
@@ -170,7 +196,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const reached = (e, g) => e.best > 0 && e.best >= g.need;
   // The marks reached this week, for the event card on the exploring page. Only looks: a new week is settled by record().
-  const met = st => { const e = H.of(st).event; return e.week === weekOf(Date.now()) && e.scale === SCALE ? eventOf(e.week).goals.filter(g => reached(e, g)).map(g => g.id) : []; };
+  const met = st => { const e = H.of(st).event; return e.week === weekOf(Date.now()) && e.scale === SCALE ? viewOf(e.week).goals.filter(g => reached(e, g)).map(g => g.id) : []; };
   // owed: marks whose materials are still to be handed over (hand, below).
   function grant(h, id, gift = true) {
     h.times[id] = (h.times[id] || 0) + 1;
@@ -196,7 +222,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function finish(st, week, damage) {
     const e = record(st), n = Math.floor(damage);
-    if (e.week !== week || !(n > e.best)) return false;
+    if (F.isFun(week) || e.week !== week || !(n > e.best)) return false;      // a fun week has no damage
     e.best = n; return true;
   }
   // Letters for a run. The four marks of the week are A, S, SS and SSS; half of the first is B.
@@ -215,19 +241,52 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (best.bonus > third.bonus) return _t`打得很稳！第三环改选「${best.name}」，伤害还能 +${Math.round(best.bonus * 100)}%。`;
     return _t('打得很稳！想再高，试试威力更大的触发条件。');
   }
-  const waiting = st => { const e = record(st); return eventOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
+  const waiting = st => { const e = record(st); return viewOf(e.week).goals.filter(g => reached(e, g) && !e.got.includes(g.id)).map(g => g.id); };
   function claim(st, id) {
     if (!waiting(st).includes(id)) return false;
     const h = H.of(st); h.event.got.push(id); grant(h, id, h.event.week <= FIRST); return true;
+  }
+
+  // ---- A finished run of the fun week. r: { end: 'won' | 'full', hits, last (ms of the last hit), presses }. A run that was quit never gets here.
+  // It counts when it was won or ran the full time, with at least F.PRESSES presses. boss.plays counted runs give the top prize once: `paid` is the week it was given,
+  // so it is never given twice, not after claiming, a reload or a clock set back. pay: the gold of the diner's best hour (G.hourGold), as the ordinary event keeps it.
+  // Returns what happened: { counted, paid, best, first, plays }.
+  function funDone(st, r, now = Date.now(), pay = 0) {
+    const h = H.of(st), week = weekOf(now), out = { counted: false, paid: false, best: false, first: false, plays: 0 };
+    record(st, now);
+    const f = funRec(h), boss = F.bossOf(week);
+    out.plays = f.plays;
+    if (!boss || f.week !== week || (r.end !== 'won' && r.end !== 'full')) return out;       // another week, a clock set back, a run that was quit
+    const hits = Math.max(0, Math.min(boss.need, Math.floor(r.hits) || 0)), score = hits ? F.score(hits, Math.min(boss.limit * 1000, Math.max(0, r.last || 0))) : 0;
+    if (score > f.best) { f.best = score; out.best = true; }
+    if (r.end === 'won' && hits >= boss.need && !f.won[boss.id]) {
+      f.won[boss.id] = now; out.first = true; if (!f.say) f.say = boss.id;      // the first excuse is put on by itself
+      // The decoration of the boss, once: it is tied to this first win, so a second win, a reload or a copy from the cloud gives no second one.
+      if (boss.gift) { out.gift = boss.gift; if (st.walls) { st.walls.inv = st.walls.inv || {}; st.walls.inv[boss.gift] = (st.walls.inv[boss.gift] || 0) + 1; } }
+    }
+    if ((r.presses || 0) >= F.PRESSES) {
+      f.plays = Math.min(9999, f.plays + 1); out.counted = true;
+      if (f.plays >= boss.plays && f.paid < week) { (h.prizes ||= []).push({ week, mark: 3, pay: Math.max(0, Math.round(pay) || 0) }); f.paid = week; out.paid = true; }
+    }
+    out.plays = f.plays;
+    return out;
+  }
+  // The counted runs of this week, for the card on the exploring page. It only looks: a new week is settled by record().
+  const funPlays = st => { const f = H.of(st).fun; return f && f.week === weekOf(Date.now()) ? f.plays : 0; };
+  // The fight of the fun week: the boss with its own pointer, and a battle that nothing is read from but its clock and the counts of its hits.
+  function setUpFun(fun, rnd = Math.random) {
+    const boss = F.foe(fun, rnd), b = A.battle(1e9, [], {}, {});
+    b.total = 0; b.phase = 1; b.guard = 0; b.funHits = b.funLast = b.funPresses = 0;
+    return { boss, battle: b };
   }
 
   // ---- The page. ctx comes from social.js; list draws the lines (boards.js).
   function create({ G, user, friends, api, boards, mail, open, close, signIn }) {
     const FRESH = 300000, el = id => document.getElementById(id), num = n => Math.floor(n).toLocaleString('en-US');
     let all = false, lists = {}, failed = false, turn = 0, last = null, playing = false, sending = null, prize = null, picks = {}, choice = 0, slot = -1, part = 'id', popped = false, back = 0, handed = [];
-    const now = () => eventOf(record(G.state).week);
+    const now = () => viewOf(record(G.state).week);
     async function send() {
-      const st = G.state, e = record(st);
+      const st = G.state, e = mineOf(st);
       if (boards.hidden()) { e.sent = 0; return; }
       if (sending || !user() || !api() || !G.synced || !e.best || e.sent === e.best) return sending;
       const { week, best } = e;
@@ -239,22 +298,39 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const h = H.of(G.state), p = h.past;
       if (!p || p.asked || !user() || !api() || !G.synced || boards.hidden()) return;
       p.asked = true;
+      if (F.isFun(p.week)) return champion(p);
       try {
         const out = await boards.banned(), uid = user().uid, top = B().order((await api().eventTop(p.week, B().TOP)).map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)), 'score').slice(0, PLACES), place = top.findIndex(r => r.uid === uid) + 1;
         // A place counts from the bronze mark on, so a week with few players gives nothing away.
         const pays = place && p.week > FIRST && !p.low, cut = place > 0 && place <= 3;
         if (cut) h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
         if (pays) { (h.prizes ||= []).push({ week: p.week, place }); if (prizeOf({ place }).crown) H.crown(G.state); }
-        if (cut || pays) mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + (pays ? _t('奖励在「本周活动」里领取。') : ''));
+        if (cut || pays) mail(_t`第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + (pays ? _t('奖励在「本周活动」里领取。') : ''));
         G.save();
       } catch { p.asked = false; }
     }
     const B = () => global.RIFT_BOARDS;
+    // The board of a fun week (a hit at least, the first B().TOP lines). The fun week gives no marks. Everybody on the board gets the one prize BOARD, once for the week;
+    // places 1 to 3 are engraved like ordinary ones (F.isFun tells them apart); only the first place with a win (all hits) gets the frame of the champion. One mail for all of it.
+    async function champion(p) {
+      try {
+        const h = H.of(G.state), out = await boards.banned(), boss = F.bossOf(p.week), uid = user().uid;
+        const top = B().order((await api().eventTop(p.week, B().TOP)).map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid) && F.readScore(r.score, boss)), 'score').slice(0, B().TOP), place = top.findIndex(r => r.uid === uid) + 1;
+        if (place) {
+          const crown = place === 1 && F.readScore(top[0].score, boss).hits >= boss.need, cut = place <= 3;
+          if (cut) h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
+          if (!(h.prizes || []).some(x => x.board && x.week === p.week)) (h.prizes ||= []).push({ week: p.week, board: true });
+          if (crown) H.crown(G.state);
+          mail(_t`第 ${p.week - FIRST + 1} 周娱乐周第 ${place} 名`, (crown ? _t('你是本周最慢打中最后一下的人，冠军头像框已经戴上，可以戴一周。') : '') + (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + _t('奖励在「本周活动」里领取。'));
+        }
+        G.save();
+      } catch { p.asked = false; }
+    }
     function tell() {
       const h = H.of(G.state), e = h.event, pay = Math.round(G.hourGold?.() || 0); if (e.week && pay > (e.pay || 0)) e.pay = pay;
       if (!h.given?.length) return;
       const got = hand();
-      mail(_t('🏅 活动勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、')) + (got ? _t`。素材已放进仓库：${got}` : '')); h.given = []; G.save();
+      mail(_t('活动勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、')) + (got ? _t`。素材已放进仓库：${got}` : '')); h.given = []; G.save();
     }
     // Hands over the materials that are owed and says what they were.
     function hand() {
@@ -265,7 +341,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     async function fetchList(name, ev) {
       if (lists[name] && lists[name].week === ev.week && Date.now() - lists[name].when <= FRESH) return;
       const out = await boards.banned(), docs = name === 'all' ? await api().eventTop(ev.week, B().TOP) : await api().eventOf(ev.week, [user().uid, ...friends().map(f => f.uid)].slice(0, 90));
-      lists[name] = { week: ev.week, when: Date.now(), rows: docs.map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid)) };
+      lists[name] = { week: ev.week, when: Date.now(), rows: docs.map(d => B().read(d, 0)).filter(r => r && !out.has(r.uid) && (!ev.fun || F.readScore(r.score, ev.fun))) };      // in a fun week, lines of damage from an older version are dropped
     }
     async function load() {
       const my = ++turn, ev = now(), name = all ? 'all' : 'friends';
@@ -276,7 +352,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (my === turn) draw();
     }
     function rows(name = all ? 'all' : 'friends') {
-      const st = G.state, e = record(st), uid = user().uid, list = lists[name].rows, old = list.find(r => r.uid === uid), rest = list.filter(r => r.uid !== uid);
+      const st = G.state, e = mineOf(st), uid = user().uid, list = lists[name].rows, old = list.find(r => r.uid === uid), rest = list.filter(r => r.uid !== uid);
       if (boards.hidden() || !e.best) return B().order(rest, 'score');
       return B().order([...rest, { ...boards.me(), score: e.best, at: { score: old?.score === e.best ? old.at.score : 0 } }], 'score');
     }
@@ -307,13 +383,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       all('[data-eon]', d => pick('on', d.eon)); all('[data-eskill]', d => pick('id', d.eskill));
     }
     // ---- The prizes of finished weeks
-    const prizeName = p => _t`第 ${p.week - FIRST + 1} 周` + ' · ' + (p.place ? _t`第 ${p.place} 名` : eventOf(p.week).goals[p.mark].short);
+    const prizeName = p => _t`第 ${p.week - FIRST + 1} 周` + ' · ' + (p.board ? _t('娱乐周上榜') : p.place ? _t`第 ${p.place} 名` : F.isFun(p.week) ? _t('娱乐周') : eventOf(p.week).goals[p.mark].short);
     const tierWord = t => D.rarity(t), chip = (pic, text) => `<span class="prize-chip"><i>${pic}</i><span>${text}</span></span>`;
     // What a prize holds, as chips. hours: in words where the sum is not known yet.
     function chipsOf(x, gold = '') {
       const vi = tierWord(TOP_TIER);
       return [x.hours && chip('<span class="coin"></span>', gold || _t`${x.hours} 小时收入`), x.pieces && chip('🥬', _t`食材 ×${num(x.pieces)}`), x.pick && chip('🎯', _t`自选 ${tierWord(PICKED)} ×${x.pick}`),
-        x.best && chip('🎯', _t`自选 ${vi} ×${x.best}`), x.either && chip('🎯', _t`自选 ${vi} ×${x.either}，或 ${vi} 装备 ×1`), x.gear && chip('🛡️', _t`${vi} 装备 ×1`), x.crown && chip('👑', _t('冠军头像框一周'))].filter(Boolean).join('');
+        x.best && chip('🎯', _t`自选 ${vi} ×${x.best}`), x.either && chip('🎯', _t`自选 ${vi} ×${x.either}，或 ${vi} 装备 ×1`), x.gear && chip('🛡️', _t`${vi} 装备 ×1`), x.crown && chip(H.frameIcon('champ', 22), _t('冠军头像框一周'))].filter(Boolean).join('');
     }
     const goldOf = p => p.mark >= 0 ? D.money(Math.round(prizeOf(p).hours * Math.max(PAY, p.pay || 0))) : '';
     const prizeBox = () => (H.of(G.state).prizes || []).map((p, i) => `<div class="event-prize"><div><b>🎁 ${prizeName(p)}</b><div class="prize-chips">${chipsOf(prizeOf(p), goldOf(p))}</div></div><button class="pill-btn ok" data-eprize="${i}">${choicesOf(prizeOf(p)).length ? _t('去挑选') : _t('领取')}</button></div>`).join('');
@@ -353,6 +429,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (prize && !H.of(G.state).prizes?.includes(prize)) prize = null;
       if (prize) return drawPrize();
       const st = G.state, ev = now(), SK = A.SKILLS, { TRIGGERS } = A;
+      if (ev.fun) { slot = -1; return drawFun(ev); }
       if (slot >= 0) return drawPick(ev);
       el('socialTitle').textContent = _t('🌀 本周活动'); el('socialTabs').innerHTML = '';
       const e = record(st), n = left(st), wait = waiting(st), third = thirdOf(st, ev), kit = kitOf(st, ev);
@@ -398,10 +475,73 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('eventAdvice').onclick = () => { H.of(st).kit = advise(ev); G.cue('tap'); keep(); };
       document.querySelectorAll('[data-ering]').forEach(b => { b.onclick = () => { H.of(st).ring = b.dataset.ering; G.cue('tap'); keep(); }; });
       document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => openKit(+b.dataset.eslot); });
-      document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : '')); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
+      document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(H.prize(b.dataset.eclaim, 26) + ' ' + _t`获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : ''), true); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
       document.querySelectorAll('[data-eprize]').forEach(b => { b.onclick = () => openPrize(H.of(st).prizes[+b.dataset.eprize]); });
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();
+    }
+    // ---- The fun week. The page: the boss and his rule, the excuse he is owed, how many runs count towards the top prize, and the board with its absurd rule.
+    function drawFun(ev) {
+      const st = G.state, boss = ev.fun, e = mineOf(st), own = F.linesOf(st).find(x => x.id === boss.id), plays = Math.min(e.plays || 0, boss.plays);
+      el('socialTitle').textContent = _t('🌀 本周活动'); el('socialTabs').innerHTML = '';
+      el('socialFoot').innerHTML = `<div class="event-keys fun"><div><button id="eventGo"><b>${_t('挑战 · 不限次数')}</b></button></div></div>`;
+      const poster = `<div class="event-card" data-boss="${ev.boss.key}"><i class="event-art" aria-hidden="true">${G.icon(ev.icon)}</i>
+        <div class="event-top"><span>${_t('娱乐周')}</span></div>
+        <div class="event-name"><b>${boss.name}</b><span>${_t('不限次数，随便玩')}</span><span class="event-time">⏳ ${leftText(ev)}</span></div><p>${boss.rule}</p></div>`;
+      // Under the top prize: what the first win gives. The decoration, and the back of a bookmark that turns into his own once it is won.
+      const first = boss.gift ? `<div class="fun-first${own ? ' got' : ''}"><span>${own ? _t('已拿到') : _t('第一次打赢：')}</span><span class="fun-first-pics"><span class="fun-deco" aria-hidden="true">${G.wallPic?.(boss.gift) || ''}</span>${own ? F.excuseCard(own, { small: true, attr: F.tagKey(own) }) : F.excuseCard(null, { back: true })}</span></div>` : '';
+      const excuse = own ? `<div class="fun-line"><small>${_t('借口录')}</small><b>“${own.line}”</b></div>` : '';
+      const progress = `<div class="social-sub event-sub"><span>${_t`玩满 ${boss.plays} 场，直接拿最高奖励`}</span><span>${plays} / ${boss.plays}</span></div><div class="fun-bar" style="--w:${plays / boss.plays}"><i></i></div>
+        <div class="prize-chips fun-prize">${chipsOf(BY_MARK[3])}</div>${e.paid >= ev.week ? `<small class="fun-note">${_t('✓ 本周的奖励已经发放')}</small>` : ''}${first}
+        <div class="social-sub event-sub"><span>${_t('上榜就有，名次不影响')}</span></div><div class="prize-chips fun-prize">${chipsOf(BOARD)}</div>`;
+      let list = '';
+      if (!user()) list = `<div class="social-note">${_t('登录 Google 游戏账户后，可以看本周成绩。')}</div><button class="pill-btn ok" id="eventSign">${_t('使用 Google 登录')}</button>`;
+      else {
+        const have = lists[all ? 'all' : 'friends'], chip = (v, name) => `<button class="subtab-btn ${all === !!v ? 'active' : ''}" data-eall="${v}" aria-pressed="${all === !!v}">${name}</button>`;
+        const lines = have?.week === ev.week ? rows() : null;
+        list = `<div class="subtabs">${chip('', _t('好友'))}${chip('1', _t('全部'))}</div>` + (lines ? lines.map((x, i) => boards.line(x, i, lines, 'score', i + 1)).join('') || `<div class="social-empty">${_t('本周还没有成绩。')}</div>` : `<div class="social-empty">${failed ? _t('排行榜暂时打不开，请稍后再试。') : _t('正在读取排行榜…')}</div>`);
+      }
+      const page = el('socialBody'), cut = () => page.style.setProperty('--cut', Math.min(40, Math.max(0, page.scrollTop)) + 'px'); page.onscroll = cut;
+      page.innerHTML = prizeBox() + poster + (last?.startsWith('<b>') ? `<div class="event-last">${last}</div>` : '') + excuse + progress + `<div class="social-sub fun-board">${boss.board}</div>${list}${user() ? boards.toggle() : ''}`;
+      cut();
+      boards.bindToggle(draw);
+      if (el('eventSign')) el('eventSign').onclick = signIn;
+      el('eventGo').onclick = playFun;
+      document.querySelectorAll('[data-eprize]').forEach(b => { b.onclick = () => openPrize(H.of(st).prizes[+b.dataset.eprize]); });
+      document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
+      boards.bind();
+    }
+    // The card at the end of a run of the fun week: hits, the last hit, the count towards the prize, and a silly line by the number of hits.
+    function funCard({ st, ev, out, run }) {
+      const boss = ev.fun, hits = run.hits, sec = ms => (ms / 1000).toFixed(2), e = mineOf(st);
+      const leave = () => { G.settle(null); open(); }, again = () => { G.settle(null); if (G.state === st) playFun(); };
+      // Everything stands in the middle, in this order: the three ducks, the time of the last hit as the one big number (with no hit the joke alone, in large letters),
+      // the joke or the boss's line in his speech bubble with his face, on the first win the two gifts side by side, and the count towards the prize with a thin bar.
+      const joke = F.joke(hits, boss), name = D.WALL_ITEMS.find(x => x.id === out.gift)?.name || '', mine = F.linesOf(st).find(x => x.id === boss.id);
+      const ducks = `<div class="fun-end-ducks" role="img" aria-label="${_t`命中 ${hits} / ${boss.need}`}">${Array.from({ length: boss.need }, (_, i) => `<i class="fun-duck${i < hits ? ' lit' : ''}"></i>`).join('')}</div>`;
+      const big = hits ? `<div class="fun-end-time${out.best ? ' best' : ''}"><small>${_t('最后一下')}</small><strong>${_t`${sec(run.last)} 秒`}</strong></div>` : `<div class="fun-end-joke">${joke}</div>`;
+      const rest = `<div class="fun-end-left">${_t`还剩 ${sec(run.won ? Math.max(0, boss.limit * 1000 - run.last) : 0)} 秒`}</div>`;
+      const said = hits ? `<div class="excuse-say end-say"><span class="excuse-face">${G.icon?.(ev.icon) || ''}</span><span class="excuse-bubble">“${joke}”</span></div>` : '';
+      const gifts = out.first && mine ? `<div class="fun-gifts"><div class="fun-gift"><small>${_t('新借口')}</small>${F.excuseCard(mine, { small: true, attr: F.tagKey(mine) })}</div>${out.gift ? `<div class="fun-gift"><small>${_t('新挂饰')}</small><span class="fun-deco">${G.wallPic?.(out.gift) || ''}</span><b>${name}</b></div>` : ''}</div>` : '';
+      const count = out.counted ? `<div class="fun-end-count"><span>${_t`第 ${e.plays} / ${boss.plays} 场`}</span><div class="end-bar" style="--w:${Math.min(1, e.plays / boss.plays)}"><i></i></div></div>` : `<div class="fun-end-count"><span>${_t`这一场不算数：至少要按 ${F.PRESSES} 下`}</span></div>`;
+      const text = `<div class="fun-end">${ducks}${big}${rest}${said}${gifts}${count}${out.paid ? `<div class="end-note best">${_t('🎁 玩满了！最高奖励已经发到「本周活动」里')}</div>` : ''}</div>`;
+      G.settle({ event: true, excuse: !run.won, banner: `<div class="outcome-banner ${run.won ? 'win' : 'try'}">${_t`🌀 娱乐周 · ${boss.name}`}</div>`, title: run.won ? _t('赢了！') : _t('时间到'), text, keys: [[_t('再来一场'), again], [_t('回到活动'), leave]] });
+    }
+    // Unlimited tries. Quitting in the pause goes back to the page with no result and counts for nothing; restarting begins a new run.
+    function playFun() {
+      if (playing) return;
+      const st = G.state, ev = now();
+      if (!ev.fun) return draw();
+      const run = setUpFun(ev.fun);
+      if (!G.frenzy({ ...run, title: ev.fun.name, again: () => { playing = false; playFun(); } }, r => {
+        playing = false;
+        if (G.state !== st) return;                          // another save was loaded meanwhile
+        if (r.quit) return open();
+        const f = r.fun || { hits: 0, last: 0, presses: 0, won: false }, out = funDone(st, { end: f.won ? 'won' : 'full', hits: f.hits, last: f.last, presses: f.presses }, Date.now(), Math.round(G.hourGold?.() || 0));
+        G.note?.('event'); G.touch(); G.save();
+        funCard({ st, ev, out, run: f });
+      })) return;
+      playing = true; close();
     }
     // The result of a run, on the card every fight ends with. Practice gets it too, but nothing of it is kept.
     function settle(r, calm = false) {
@@ -412,7 +552,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         : !damage ? _t('本场没有造成伤害。')
         : damage === e.best ? _t('追平了本周最高成绩！')
         : _t`离你的本周最高 ${num(e.best)} 还差 ${num(e.best - damage)}`;
-      const clock = `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
+      const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, clock = mmss(r.seconds), rest = ` · ${_t('剩余')} ${mmss(end === 'full' ? 0 : A.BOSS_LIMIT - r.seconds)}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
       const ring = (x, i) => { const on = i < b.phase; return `<div class="end-ring ${on ? '' : 'off'}" style="--rc:${x.color};--w:${on ? b.split[i] / top : 0}"><span>${x.name}</span><i></i><em>${on ? num(b.split[i]) : '—'}</em></div>`; };
       const goals = `<div class="end-goals">${ev.goals.map((g, i) => `<span class="${high >= g.need ? 'met' : ''} ${counts && r.best && r.had < g.need && damage >= g.need ? 'new' : ''}">${H.medal(g.id, 30)}</span>`).join('')}</div><div class="end-bar" style="--w:${next < 0 ? 1 : (high - low) / (ev.goals[next].need - low)}"><i></i></div>
         <div class="end-next">${next < 0 ? _t('四枚勋章全部达标！') : real ? _t`离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}` : _t`正式挑战的话，离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}`}</div>`;
@@ -425,7 +565,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const leave = () => { G.settle(null); open(); }, again = () => { G.settle(null); if (G.state === st) play(real); };
       const take = () => { for (const id of waiting(st)) claim(st, id); hand(); r.got = handed.map(([id, n]) => `<span title="${D.ITEMS[id].name}">${G.itemIco(D.ITEMS[id])}<em>×${n}</em></span>`).join(''); G.touch(); G.save(); G.cue('loot'); G.hud?.(); settle(r, true); };
       const first = fits.length ? [_t`领取奖励 ×${fits.length}`, take] : !real ? [_t('再练一次'), again] : left(st) ? [_t`再来一场（剩 ${left(st)} 次）`, again] : null;
-      G.settle({ event: true, calm, banner: `<div class="outcome-banner ${real ? 'win' : 'try'}">${real ? _t`🌀 首领狂想 · 第 ${ev.no} 周` : _t('🎯 练习')}</div>`, title: end === 'full' ? _t('撑满全场！') : end === 'down' ? _t('心掉光了') : _t('提前收手'), text, keys: [...(first ? [first] : []), [_t('回到活动'), leave]] });
+      G.settle({ event: true, calm, banner: `<div class="outcome-banner ${real ? 'win' : 'try'}">${real ? _t`🌀 首领狂想 · 第 ${ev.no} 周` : _t('🎯 练习')}</div>`, title: (end === 'full' ? _t('撑满全场！') : end === 'down' ? _t('心掉光了') : _t('提前收手')) + rest, text, keys: [...(first ? [first] : []), [_t('回到活动'), leave]] });
       if (!calm) roll(damage);
       if (counts && e.best > 0 && !r.asked) { r.asked = true; standing(r); }
     }
@@ -471,9 +611,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       leave() { slot = -1; prize = null; },
       // The close key in the kit goes back to the page of the event, not out of it.
       back() { if (slot < 0 && !prize) return false; slot = -1; prize = null; G.cue('tap'); draw(); el('socialBody').scrollTop = back; return true; }, open() { tell(); draw(); if (user()) load(); }, forget() { lists = {}; },
-      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, draw, set all(v) { all = v; }, get slot() { return slot; }, set slot(v) { slot = v; }, open: openPrize, set picks(v) { picks = v; } }
+      rest() { record(G.state); tell(); send(); engrave(); }, _test: { send, engrave, load, play, playFun, draw, set all(v) { all = v; }, get slot() { return slot; }, set slot(v) { slot = v; }, open: openPrize, set picks(v) { picks = v; } }
     };
   }
 
-  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, savesOf, capped, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, BY_MARK, BY_PLACE, PICKED, paid, prizeOf, choicesOf, offers, fetchPrize, create };
+  global.RIFT_EVENTS = { RINGS, IMMUNE, DAMP, RUN, MARKS, REACH, TRIES, FIRST, SCALE, savesOf, capped, weekOf, dayOf, endOf, eventOf, leftText, ringOf, advise, kitOf, thirdOf, put, useless, setUp, gradeOf, tipOf, record, left, begin, finish, met, waiting, claim, giftsOf, BY_MARK, BY_PLACE, BOARD, PICKED, paid, prizeOf, choicesOf, offers, fetchPrize, viewOf, funDone, funPlays, setUpFun, mineOf, create };
 })(typeof window !== 'undefined' ? window : globalThis);
