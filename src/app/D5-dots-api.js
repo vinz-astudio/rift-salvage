@@ -141,6 +141,7 @@
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {
+      logVisit(scene);
       if (scene && !visitScene) lineAtHome = $('liveTicker').textContent;
       if (visitScene && !scene) $('liveTicker').textContent = state.events[0] || lineAtHome;
       visitScene = scene || null;

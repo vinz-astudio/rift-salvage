@@ -441,10 +441,12 @@
     window.RIFT_STORY?.holdDish(r.id);   // the story of a rare dish follows the news of it
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: r.tab === 'recipe' ? recipePage(D.UR_RECIPES.find(x => x.id === r.id), 104) : D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }).then(() => window.RIFT_STORY?.foundDish(r.id)); paintPages(); }, 700);
   }
-  function pushEvent(txt) {
+  const LOG_MAX = 12;       // the notes under the live view (events, eventLog)
+  function pushEvent(txt, note) {
     if (away) return;
     state.events.unshift(txt);
-    if (state.events.length > 4) state.events.length = 4;
+    if (state.events.length > LOG_MAX) state.events.length = LOG_MAX;
+    logWrite(txt, note);
     if ($('liveTicker') && !window.RIFT_GAME?.visiting) $('liveTicker').textContent = txt;      // on a visit the line belongs to the other diner
   }
   function markDiscoveredItem(id) {

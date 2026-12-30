@@ -88,6 +88,7 @@
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
     events: [],
+    eventLog: [],           // [minute, hash of the line, note] for each of the events (D3-live-log.js)
     front: { door: 0.5, doorSide: 'R', style: 0, styleId: 'wood', color: '#c9604a', ownedStyles: ['wood'], inv: {}, items: [] },
     autoGatherSec: 0,
     market: {

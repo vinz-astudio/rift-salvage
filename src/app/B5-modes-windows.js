@@ -1,4 +1,5 @@
   function setMainMode(m) {
+    logClose();
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m; lockDock();
     if (activeTarget?.paused) paintPause();
@@ -53,7 +54,7 @@
     daily: { key: 'btnDaily', title: _t('每日'), box: 'tabDaily', draw: () => renderDaily() }
   };
   function markWindow(win) {
-    openWindow = win;
+    openWindow = win; if (win) logClose();
     $('app').classList.toggle('has-window', !!win);
     for (const [id, { key }] of Object.entries(WINDOWS)) { $(key).classList.toggle('open', id === win); $(key).setAttribute('aria-expanded', String(id === win)); }
   }
