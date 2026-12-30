@@ -5,9 +5,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 (function (global) {
   'use strict';
   const WEEK = 604800000, DAY = 86400000, EAST = 8 * 3600000;
-  const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK);               // Monday 00:00 UTC+8, the same count as events.js and firestore.rules
-  const startOf = week => week * WEEK + 4 * DAY - EAST;
-  const SINCE = weekOf(Date.UTC(2027, 0, 4) - EAST);                            // the first fun week: Monday 2027-01-04. Earlier weeks never.
+  // The week turns on Saturday 12:00 UTC+8 (Vinz; until v14.15 it was Monday 00:00). TURN is the first such noon of 1970. The numbers did not move: week n only starts
+  // 36 hours earlier than it did, so both counts agree from Monday 00:00 to Saturday 12:00. events.js reads this one; firestore.rules counts the same.
+  const TURN = 2.5 * DAY - EAST, weekOf = ms => Math.floor((ms - TURN) / WEEK), startOf = week => week * WEEK + TURN;
+  const SINCE = weekOf(Date.UTC(2027, 0, 2, 12) - EAST);                        // the first fun week: from Saturday 2027-01-02 12:00 UTC+8. Earlier weeks never.
   // A speed is in degrees a second, a time in seconds, span in degrees. Bosses take turns, one for each fun week since the first.
   // plays: counted runs for the top prize: as many as a skilled player needs for one win (Vinz). tools/fun-sim.cjs: the puffer is beaten in 15.5 % of the runs, so 6.5, rounded up.
   // rush: how long he holds his breath; slow: how slowly the pointer goes while he breathes, breath: for how long; ramp: seconds to speed up or slow down.
@@ -22,7 +23,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const PRESSES = 3, AHEAD = [60, 300], FOE_COLOR = '#59c7ff';        // PRESSES: at least so many in a run that counts.
   const BASE = 200000, STEP = 20000, MOST = 300000;                             // MOST: what firestore.rules takes
 
-  // Only weeks whose Monday is the first Monday of a month (UTC+8). Every month has one, so the turn is the count of months since January 2027.
+  // Only weeks that start on the first Saturday of a month (UTC+8). Every month has one, so the turn is the count of months since January 2027.
   const isFun = week => Number.isInteger(week) && week >= SINCE && new Date(startOf(week) + EAST).getUTCDate() <= 7;
   const turnOf = week => { const d = new Date(startOf(week) + EAST); return (d.getUTCFullYear() - 2027) * 12 + d.getUTCMonth(); };
   const bossOf = week => isFun(week) ? BOSSES[turnOf(week) % BOSSES.length] : null;
@@ -118,5 +119,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.say = id; return true;
   }
 
-  global.RIFT_FUN = { BOSSES, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard, lips, lineOf, came, tagKey };
+  // A version before v14.16 that opens this save (a second device, not updated yet) drops what it does not know: honors.fun, the board prize of a fun week and a decoration of the
+  // fun week on the wall. keep() lays a copy beside them, outside honors, where such a version leaves it alone; back() takes it when the record is gone, never otherwise.
+  const keep = st => { const h = st.honors; if (h?.fun) st.funKept = { fun: h.fun, board: (h.prizes || []).filter(p => p.board) }; };
+  function back(st) {
+    const h = st.honors, kept = st.funKept;
+    if (!h || typeof h !== 'object' || h.fun || !kept?.fun) return false;
+    h.fun = kept.fun;
+    if (Array.isArray(kept.board)) h.prizes = [...(Array.isArray(h.prizes) ? h.prizes : []), ...kept.board];
+    const w = st.walls;
+    if (w && typeof w === 'object') for (const b of BOSSES) if (b.gift && h.fun.won?.[b.id] && !(w.inv?.[b.gift] > 0) && !(Array.isArray(w.items) && w.items.some(n => n?.id === b.gift))) (w.inv ||= {})[b.gift] = 1;
+    return true;
+  }
+  global.RIFT_FUN = { keep, back, BOSSES, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard, lips, lineOf, came, tagKey };
 })(typeof window !== 'undefined' ? window : globalThis);

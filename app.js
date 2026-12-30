@@ -215,7 +215,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
-    news: '14.16',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
+    news: '14.17',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
@@ -370,13 +370,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
-    if (had === '14.16') return;
-    save.news = '14.16';
+    if (had === '14.17') return;
+    save.news = '14.17';
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     social.mail = Array.isArray(social.mail) ? social.mail : [];
     // Oldest first: each goes on top of the one before. A save that was told about a release gets only the later ones.
     [['14.15', _t('🎉 v14.15 更新啦'), _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。')],
-      ['14.16', _t('🎉 v14.16 更新啦'), _t('🐡 疯狂娱乐周来了！每个月会有一周，活动首领换成一只怪家伙。1 月 2 日中午 12 点先登场的是「憋气河豚」，挑战不限次数，打赢能拿到纪念挂饰，还有它的一句借口。\n🍜 口感分里外了：每种手法只影响外层或里层，可以做出「外脆里糯」。同一层里相反的口感会互相抵消。\n✨ 奇珍可以下厨了：巡航找到过的奇珍，5 级工厂能复制，拿来做菜。\n🏭 高阶加工配方提早一级开放。')]
+      ['14.16', _t('🎉 v14.16 更新啦'), _t('🐡 疯狂娱乐周来了！每个月会有一周，活动首领换成一只怪家伙。1 月 2 日中午 12 点先登场的是「憋气河豚」，挑战不限次数，打赢能拿到纪念挂饰，还有它的一句借口。\n🍜 口感分里外了：每种手法只影响外层或里层，可以做出「外脆里糯」。同一层里相反的口感会互相抵消。\n✨ 奇珍可以下厨了：巡航找到过的奇珍，5 级工厂能复制，拿来做菜。\n🏭 高阶加工配方提早一级开放。')],
+      ['14.17', _t('🎉 v14.17 更新啦'), _t('📅 每周活动改成每周六中午 12:00（UTC+8）换新，首领、排行和奖励结算一起换。\n⏰ 这一周提早到 1 月 2 日中午结算，已有的成绩和奖励照算。')]
     ].forEach(([v, title, text]) => {
       if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
       social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
@@ -484,6 +485,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const keep = [...new Set([...(Array.isArray(op.keep) ? op.keep : []).filter(k => Object.hasOwn(OPEN_BEFORE, k)), ...Object.keys(OPEN_BEFORE).filter(k => OPEN_BEFORE[k] <= save.keptAt)])];
     if (keep.length) save.open.keep = keep;
     save.levelThings = [...new Set((Array.isArray(save.levelThings) ? save.levelThings : []).filter(n => Number.isInteger(n) && D.LEVEL_THINGS[n]))].sort((a, b) => a - b);
+    window.RIFT_FUN?.back(save);                       // before the record of the fun week is read: an older version may have dropped it
     save.honors = window.RIFT_HONORS.normalize(save.honors);
     save.duel = window.RIFT_DUEL.normalize(save.duel);
     // Up to v13.40 there were two energies and a can that filled one of them. They are one now, and such a save starts like a new one.
@@ -1003,6 +1005,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const tab = localStorage.getItem(TAB_KEY);
       if (tab && tab !== TAB) { giveWay(); return; }
       state.accountUid = localAccount.uid;
+      window.RIFT_FUN?.keep(state);
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
       queueSync();
     } catch {}

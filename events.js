@@ -7,9 +7,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 (function (global) {
   'use strict';
   const A = global.RIFT_ADVENTURE, H = global.RIFT_HONORS, D = global.RIFT_DATA, F = global.RIFT_FUN;
-  const WEEK = 604800000, DAY = 86400000, EAST = 8 * 3600000, TRIES = 3;
-  const weekOf = ms => Math.floor((ms + EAST - 4 * DAY) / WEEK), dayOf = ms => Math.floor((ms + EAST) / DAY);   // Monday 00:00 UTC+8; firestore.rules counts the same
-  const endOf = week => (week + 1) * WEEK + 4 * DAY - EAST, FIRST = weekOf(Date.UTC(2026, 11, 22));              // the first week is number 1
+  const DAY = 86400000, EAST = 8 * 3600000, TRIES = 3;
+  const { weekOf, startOf } = F, dayOf = ms => Math.floor((ms + EAST) / DAY);   // the week turns on Saturday 12:00 UTC+8 (fun.js), the tries of a day at 00:00
+  const endOf = week => startOf(week + 1), FIRST = weekOf(Date.UTC(2026, 11, 22));              // the first week is number 1
   // The ring games, each brought by the boss that plays it. foe: what the game needs (adventure.js).
   // bonus: damage on top for choosing it as the third ring, so that no choice is the only good one.
   const RINGS = [
@@ -394,7 +394,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const goldOf = p => p.mark >= 0 ? D.money(Math.round(prizeOf(p).hours * Math.max(PAY, p.pay || 0))) : '';
     const prizeBox = () => (H.of(G.state).prizes || []).map((p, i) => `<div class="event-prize"><div><b>🎁 ${prizeName(p)}</b><div class="prize-chips">${chipsOf(prizeOf(p), goldOf(p))}</div></div><button class="pill-btn ok" data-eprize="${i}">${choicesOf(prizeOf(p)).length ? _t('去挑选') : _t('领取')}</button></div>`).join('');
     const prizeTable = ev => `<div class="social-sub event-sub"><span>${_t('每周结算奖励')}</span></div><div class="prize-table">${ev.goals.map((g, i) => `<div><b>${H.medal(g.id, 24)}${g.short}</b><div class="prize-chips">${chipsOf(BY_MARK[i])}</div></div>`).join('')}${
-      BY_PLACE.map((x, i) => { const from = i ? BY_PLACE[i - 1].to + 1 : 1; return `<div><b>${from === x.to ? _t`第 ${from} 名` : _t`第 ${from}–${x.to} 名`}</b><div class="prize-chips">${chipsOf(x)}</div></div>`; }).join('')}<small>${_t('周一发放。档位只发最高的一档，名次另外发，要达到铜档。')}</small></div>`;
+      BY_PLACE.map((x, i) => { const from = i ? BY_PLACE[i - 1].to + 1 : 1; return `<div><b>${from === x.to ? _t`第 ${from} 名` : _t`第 ${from}–${x.to} 名`}</b><div class="prize-chips">${chipsOf(x)}</div></div>`; }).join('')}<small>${_t('周六中午发放。档位只发最高的一档，名次另外发，要达到铜档。')}</small></div>`;
     function openPrize(p) {
       const list = choicesOf(prizeOf(p));
       if (!list.length) return takePrize(p);

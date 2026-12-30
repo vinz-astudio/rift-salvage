@@ -16,9 +16,12 @@ const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.win
 const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () => { RIFT_SOCIAL._test.events.rest(); for (let i = 0; i < 8; i++) await null; await new Promise(setImmediate); };
 
 (async () => {
-  // Weeks turn on Monday 00:00 UTC+8. The rules count the same way.
-  const monday = Date.UTC(2026, 11, 27, 16); assert.equal(E.weekOf(monday - 1), E.FIRST); assert.equal(E.weekOf(monday), E.FIRST + 1); assert.equal(E.endOf(E.FIRST), monday);
-  const rules = fs.readFileSync('firestore.rules', 'utf8'); assert(rules.includes('(ms - 316800000) / 604800000.0')); assert.equal(4 * 86400000 - 8 * 3600000, 316800000); 
+  // Weeks turn on Saturday 12:00 UTC+8, first after the one that is under way since 2026-12-28. The rules count the same way.
+  const noon = Date.UTC(2026, 11, 26, 4); assert.equal(E.weekOf(noon - 1), E.FIRST); assert.equal(E.weekOf(noon), E.FIRST + 1); assert.equal(E.endOf(E.FIRST), noon);
+  const rules = fs.readFileSync('firestore.rules', 'utf8'); assert(rules.includes('(ms - 187200000) / 604800000.0')); assert.equal(E.endOf(-1), 187200000);
+  // Up to v14.15 the week turned on Monday 00:00. From that Monday to Saturday noon both counts give the same number: a week under way goes on, only its end is nearer.
+  { const before = ms => Math.floor((ms - 316800000) / 604800000), mon = Date.UTC(2026, 11, 27, 16), sat = Date.UTC(2027, 0, 2, 4);
+    for (let t = mon; t < sat; t += 1800000) assert.equal(E.weekOf(t), before(t)); assert.equal(E.weekOf(sat - 1), before(sat - 1)); assert.equal(E.weekOf(sat), before(sat) + 1); assert.equal(E.weekOf(mon + 604800000), before(mon + 604800000)); }
 
   assert(rules.includes('/weeks/{week}/damage/{uid}') && rules.includes('request.resource.data.score > resource.data.score') && fs.readFileSync('cloud-sync.js', 'utf8').includes("orderBy('score', 'desc')"));
 
@@ -134,7 +137,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   assert(E.claim(s, 'rave1')); assert(!E.claim(s, 'rave1')); assert.equal(s.honors.times.rave1, 1); assert(s.honors.got.rave1);
   { const gifts = E.giftsOf(s.honors, 'junk'); assert.equal(Object.values(gifts).reduce((n, x) => n + x, 0), 10); assert(Object.keys(gifts).every(id => [1, 2].includes(G.D.ITEMS[id].tier) && G.D.ITEMS[id].cat === 'junk')); assert.equal(s.honors.owed.length, 0); }
   await rest(); await T.send(); assert.equal(weeks[E.FIRST][uid].score, need[1] + 7); weeks[E.FIRST].x = { uid: 'x', code: 'ABCD2345', name: 'x', look: 1, frame: '', medals: [], score: need[1] + 90, scoreAt: 1 };
-  now = monday + 5; await rest(); assert.equal(E.record(s).week, E.FIRST + 1); assert.equal(E.record(s).best, 0); assert.equal(s.honors.times.rave2, 1, 'given without a claim'); assert(!s.honors.times.rave3); assert(mails().some(t => t.includes('活动勋章')));
+  now = noon + 5; await rest(); assert.equal(E.record(s).week, E.FIRST + 1); assert.equal(E.record(s).best, 0); assert.equal(s.honors.times.rave2, 1, 'given without a claim'); assert(!s.honors.times.rave3); assert(mails().some(t => t.includes('活动勋章')));
   assert.equal(stock(), had + 10, 'the materials come with the medal');
   assert.equal(JSON.stringify(s.honors.engraved), JSON.stringify([{ week: E.FIRST, place: 2 }])); await rest(); assert.equal(s.honors.engraved.length, 1);
   T.play(true); run(80000.7); for (const id of ['rave1', 'rave2', 'rave3', 'rave4']) assert(E.claim(s, id)); assert.equal(s.honors.times.rave1, 2); assert.equal(s.honors.times.rave4, 1);

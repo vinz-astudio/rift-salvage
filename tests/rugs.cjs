@@ -11,7 +11,7 @@ function boot(db = {}) {
   const get = id => els[id] ??= make();
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: make, querySelector: () => null, querySelectorAll: list, addEventListener: noop, activeElement: null, body: make(), documentElement: make() },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app', 'guide', 'lessons']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app', 'guide', 'lessons']) {
     let src = read(f + '.js');
     if (f === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, getLayoutBonuses, decorSum, pieceAt, postFree, doorFree, cashierOk, furnOpen, furnitureIcon, furnPicHtml, codexFurniture };\n})();');
     vm.runInContext(src, c, { filename: f + '.js' });

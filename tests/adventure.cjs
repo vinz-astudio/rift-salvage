@@ -967,8 +967,8 @@ console.log('Boss records passed: the time goes with the best rating');
   // The weekly rule: per boss and difficulty, a win by hand in the current week (the weekly event's week) is also needed. Practice and quick wins do not count.
   { const WEEK = 7 * 864e5, rated = (i, g, r = 'A') => { s.bestTimes = { [key(i, g)]: 50 }; s.bestGrades = { [key(i, g)]: r }; };
     const was0 = now;
-    // The same week as the event's, whatever the device's time zone: Monday 00:00 UTC+8 is Sunday 16:00 UTC.
-    assert.equal(A.weekNow(Date.UTC(2026, 11, 27, 15, 59, 59)) + 1, A.weekNow(Date.UTC(2026, 11, 27, 16, 0, 0))); assert.equal(A.weekNow(Date.UTC(2026, 11, 27, 16, 0, 0)), A.weekNow(Date.UTC(2026, 11, 28, 15, 59, 59)));
+    // The same week as the event's, whatever the device's time zone: Saturday 12:00 UTC+8 is 04:00 UTC.
+    assert.equal(A.weekNow(Date.UTC(2027, 0, 2, 3, 59, 59)) + 1, A.weekNow(Date.UTC(2027, 0, 2, 4, 0, 0))); assert.equal(A.weekNow(Date.UTC(2027, 0, 2, 4, 0, 0)), A.weekNow(Date.UTC(2027, 0, 9, 3, 59, 59)));
     assert.equal(A.sweepHanded({ [key(0, 0)]: 5 }, at(0, 0), 5), true); for (const bad of [4, 6, null, undefined, NaN, '5']) assert.equal(A.sweepHanded({ [key(0, 0)]: 5 }, at(0, 0), bad), false); for (const bad of [undefined, null, [], { [key(0, 0)]: '5' }, { [key(0, 0)]: 4 }, { [key(0, 1)]: 5 }, { [key(1, 0)]: 5 }]) assert.equal(A.sweepHanded(bad, at(0, 0), 5), false);
     // Rated well, but no record of the week (an old save has none): closed, and the card says what is missing. Nothing is made up from old wins.
     rated(0, 0); delete s.handWeek; pick(0, 0, false);

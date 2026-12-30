@@ -14,16 +14,18 @@ const { RIFT_FUN: F, RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A } = ctx.w
 const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
 
 (async () => {
-  // ---- Which weeks: the Monday (UTC+8) is the first Monday of a month, from 2027-01-04. Never in 2026.
-  const mondays = [[0, 4], [1, 1], [2, 1], [3, 5], [4, 3], [5, 7], [6, 5], [7, 2], [8, 6], [9, 4], [10, 1], [11, 6]];
-  const fun = mondays.map(([m, d]) => F.weekOf(Date.UTC(2027, m, d) - EAST));
+  // ---- Which weeks: they start on the first Saturday (12:00 UTC+8) of a month, from 2027-01-02. Never in 2026.
+  const starts = [[0, 2], [1, 6], [2, 6], [3, 3], [4, 1], [5, 5], [6, 3], [7, 7], [8, 4], [9, 2], [10, 6], [11, 4]];
+  const fun = starts.map(([m, d]) => F.weekOf(Date.UTC(2027, m, d, 12) - EAST));
+  assert(!F.isFun(F.weekOf(Date.UTC(2027, 0, 2, 12) - EAST - 1)) && F.isFun(F.weekOf(Date.UTC(2027, 0, 9, 12) - EAST - 1)) && !F.isFun(F.weekOf(Date.UTC(2027, 0, 9, 12) - EAST)), 'the first fun week: Saturday noon to Saturday noon');
+  assert.equal(ctx.window.RIFT_DATA.SOCIAL.learnSlowFrom, F.startOf(F.SINCE), 'learning by stars starts at the same moment');
   assert.equal(F.SINCE, fun[0]); assert.equal(F.SINCE, E.FIRST + 2);
   for (const w of fun) assert(F.isFun(w), 'fun week ' + w);
   {
     const want = new Set(fun);
     for (let w = E.FIRST - 70; w < E.FIRST + 200; w++) {
-      const d = new Date(F.startOf(w) + EAST), mon = d.getUTCDay() === 1 && d.getUTCHours() === 0;
-      assert(mon, 'a week starts on Monday 00:00 UTC+8');
+      const d = new Date(F.startOf(w) + EAST), sat = d.getUTCDay() === 6 && d.getUTCHours() === 12;
+      assert(sat, 'a week starts on Saturday 12:00 UTC+8');
       if (w < F.SINCE) assert(!F.isFun(w) && !F.bossOf(w), 'none before 2027: ' + w);
       else if (d.getUTCFullYear() === 2027) assert.equal(F.isFun(w), want.has(w), d.toISOString());
       else assert.equal(F.isFun(w), d.getUTCDate() <= 7, d.toISOString());
@@ -140,6 +142,10 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     assert.equal(h.event.week, W + 1); assert.equal(h.fun.week, W + 1); assert.equal(h.fun.best, 0); assert.equal(h.fun.plays, 0);
     // The week after settles as today: a mark gives a prize.
     h.event.best = after.goals[0].need + 1; E.record(st, t(W + 2)); same(h.prizes.slice(1), [{ week: W + 1, mark: 0, pay: 0 }]); assert.equal(h.past.week, W + 1);
+    // The first turn at Saturday noon: the week under way since Monday 2026-12-28 ends 36 hours sooner. Its marks are paid once, and a claimed one is not given again.
+    { const st = mk(), h = st.honors, noon = Date.UTC(2027, 0, 2, 4), goals = E.eventOf(W - 1).goals; Object.assign(h.event, { week: W - 1, scale: E.SCALE, best: goals[2].need, sent: goals[2].need, got: ['rave1'], pay: 7, day: E.dayOf(noon - 1), used: 3 }); h.times.rave1 = 1;
+      E.record(st, noon - 1); assert.equal(h.event.week, W - 1); assert.equal(h.event.used, 3); assert(!h.prizes?.length);
+      for (const now of [noon, noon + 1000, Date.UTC(2027, 0, 3, 16), F.startOf(W + 1) - 1]) { E.record(st, now); assert.equal(h.event.week, W); same(h.prizes, [{ week: W - 1, mark: 2, pay: 7 }]); same([h.times.rave1, h.times.rave2, h.times.rave3], [1, 1, 1]); } }
     // A fun week without a play leaves no ask for the board.
     const st3 = mk(); E.record(st3, t(W)); E.record(st3, t(W + 1)); assert(!st3.honors.past || st3.honors.past.week !== W);
     // Damage written in a fun week by an older version is dropped without marks or prizes.
@@ -208,6 +214,14 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     assert.equal(H.normalize(JSON.parse(JSON.stringify(st.honors))).fun.say, '', 'an excuse of a boss that is no more is not on the lips');
     // The second win changes nothing on the lips.
     run({ end: 'won', hits: 3, last: 9000 }); st.honors.fun.say = 'puffer'; run({ end: 'won', hits: 3, last: 9500 }); assert.equal(st.honors.fun.say, 'puffer');
+  }
+  // ---- A version before v14.16 opens the save and drops the record: the copy beside it brings everything back, once, and only then.
+  {
+    const st = { ...mk(), walls: { inv: {}, items: [{ id: 'w_puffer', side: 'L', slot: 1 }] } }, W = F.SINCE; st.honors.fun = { week: W, plays: 7, best: 274980, sent: 0, paid: W, won: { puffer: 5 }, say: 'puffer' };
+    st.honors.prizes = [{ week: W - 1, mark: 2, pay: 9 }, { week: W, board: true }]; const want = JSON.stringify(st.honors); F.keep(st); assert(!F.back(st)); assert.equal(JSON.stringify(st.honors), want, 'nothing is taken while the record is there');
+    const old = JSON.parse(JSON.stringify(st)); delete old.honors.fun; old.honors.prizes.length = 1; old.walls.items = [];
+    assert(F.back(old)); same(old.honors.fun, st.honors.fun); same(old.honors.prizes, st.honors.prizes); assert.equal(old.walls.inv.w_puffer, 1); assert(!F.back(old)); assert.equal(old.honors.prizes.length, 2); assert.equal(old.walls.inv.w_puffer, 1);
+    for (const bad of [{}, { honors: null }, { honors: {} }, { honors: {}, funKept: 5 }, { honors: {}, funKept: { fun: null } }]) assert(!F.back(bad)); assert(fs.readFileSync('src/app/05-defaults-migration.js', 'utf8').includes('RIFT_FUN?.back(save)') && fs.readFileSync('src/app/15-save-sync-marks.js', 'utf8').includes('RIFT_FUN?.keep(state)'));
   }
   // ---- The decoration of the puffer: a prize piece in WALL_ITEMS, given once by the first win, never bought, found or opened by a level.
   {

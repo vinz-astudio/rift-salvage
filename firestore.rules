@@ -76,9 +76,9 @@ service cloud.firestore {
         && scoreOk('bossh', 5, 3600) && scoreOk('boss2h', 5, 3600) && scoreOk('boss3h', 5, 3600) && scoreOk('boss4h', 5, 3600) && scoreOk('boss5h', 5, 3600)
         && scoreOk('boss', 5, 3600) && scoreOk('boss2', 5, 3600) && scoreOk('boss3', 5, 3600);
     }
-    // Weekly events (events.js). A line can only be written during its week, Monday 00:00 UTC+8, with ten minutes for a fight that ends late,
-    // and only to better it. The week number counts from Monday 5 January 1970.
-    function weekAt(ms) { return int(math.floor((ms - 316800000) / 604800000.0)); }
+    // Weekly events (events.js). A line can only be written during its week, from Saturday 12:00 UTC+8, with ten minutes for a fight that ends late,
+    // and only to better it. The week number counts from Saturday 3 January 1970, 12:00 UTC+8 (fun.js, TURN). Up to v14.15 the week turned on Monday 00:00: the same numbers, 36 hours later.
+    function weekAt(ms) { return int(math.floor((ms - 187200000) / 604800000.0)); }
     // damage: the score since v13.46, more is better. scores: seconds, from pages still open on v13.45 and older.
     match /weeks/{week}/damage/{uid} {
       allow read: if signedIn();

@@ -133,6 +133,7 @@
       const tab = localStorage.getItem(TAB_KEY);
       if (tab && tab !== TAB) { giveWay(); return; }
       state.accountUid = localAccount.uid;
+      window.RIFT_FUN?.keep(state);
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
       queueSync();
     } catch {}
