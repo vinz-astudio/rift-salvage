@@ -522,16 +522,17 @@
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
     const portions = vesselCount ? affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0) : 0;
-    // 'shop': the boss, with no chef at work, closes the diner to go and buy food.
-    const shut = onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
+    // 'manual': closed by the player; 'shop': the boss, with no chef at work, closes the diner to go and buy food.
+    const shut = state.closed ? 'manual' : onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
     if (shut !== (state.shut || false)) {
       const shopped = shut === 'shop' || state.shut === 'shop' && !shut;
+      const manual = shut === 'manual' || state.shut === 'manual' && !shut;
       state.shut = shut;
-      if (onMenu && state.autoClose && !shopped) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
+      if (onMenu && state.autoClose && !shopped && !manual) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
       changed = true;
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
-    if (shut && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
+    if (shut && shut !== 'manual' && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
     doorOpen = onMenu && !shut;
     if (doorOpen) {
       stepGuests(live);

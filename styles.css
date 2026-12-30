@@ -2901,7 +2901,8 @@ html[lang="en"] .story-line { font-size:18px; }
 .diner-card h3, .diner-card h4, .diner-card p { margin:0; }
 .diner-face { display:flex; align-items:center; gap:10px; min-height:92px; padding:10px; color:#fff2d9; border-bottom:2px solid #5e3929;
   background:linear-gradient(90deg,#342026 0%,#392126f2 45%,#45221a00 78%),url('./art/cover.jpg') right -72px/225px auto no-repeat #342026; }
-.diner-face > div { min-width:0; }
+.diner-face > div { flex:1; min-width:0; }
+.diner-face #btnToggleOpen { flex:none; min-height:44px; padding-inline:12px; white-space:nowrap; font-weight:900; }
 .diner-face h3 { margin-bottom:3px; font-size:19px; font-weight:900; line-height:1.2; text-shadow:0 2px #392925; }
 .diner-face p { font-size:13px; text-shadow:0 1px 2px #1d1113, 0 0 5px #1d1113; line-height:1.55; white-space:nowrap; color:#ffe1a0; } .diner-face p b { color:#fff2d9; font-size:14px; }
 .diner-books { padding:9px 12px 8px; box-shadow:inset 3px 0 #ffd88e, inset -3px 0 #ffd88e; }

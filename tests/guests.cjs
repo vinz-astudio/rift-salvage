@@ -286,4 +286,27 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   state.seats[0] = { uid: 99, spriteId: 1, phase: 'thinking', arrived: true, elapsed: 5, thinkDuration: 0, custName: 'z', slips: [] };
   tick(); assert.equal(state.seats[0].dishId, 9);
 }
+{ // Manual open/close toggle (state.closed): sets state.shut = 'manual', blocks new arrivals, clears queue/unordered guests without rep loss or lost orders, keeps eating guests, and reopens cleanly.
+  setup({ tables: 2 });
+  state.wasted = 0;
+  state.closed = true;
+  state.queue = [fresh()];
+  add({ uid: 801 });
+  state.seats[0] = { uid: 802, spriteId: 1, phase: 'thinking', arrived: true, elapsed: 0, thinkDuration: 30, custName: 'u', slips: [] };
+  state.seats[1] = eating(803);
+  const repBefore = state.rep;
+  D.FOOTFALL.perHour = () => 36000;
+  tick();
+  assert.equal(state.shut, 'manual', 'manual close sets state.shut to manual');
+  assert.equal(state.queue.length, 0, 'queue cleared on manual close');
+  assert.equal(state.guests.length, 0, 'walking guests cleared on manual close');
+  assert.equal(state.seats[0], null, 'unordered seated guest leaves without harm');
+  assert.equal(state.seats[1]?.uid, 803, 'eating guest stays to finish meal');
+  assert.equal(state.rep, repBefore, 'no reputation lost when closing manually');
+  assert.equal(state.wasted || 0, 0, 'manual close does not count lost orders');
+  state.closed = false;
+  tick();
+  assert.equal(state.shut, false, 'reopening clears manual shut state');
+  D.FOOTFALL.perHour = flow.perHour;
+}
 console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals, new dishes');

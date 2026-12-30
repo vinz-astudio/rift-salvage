@@ -5276,5 +5276,10 @@ window.RIFT_EN = {
   "跨阶破防 · {0}": "Phase Break · {0}",
   "跨阶连打": "Phase Rush",
   "提速 · 目标变窄": "Faster · Narrower arc",
-  "高速 · 目标更窄": "High speed · Tightest arc"
+  "高速 · 目标更窄": "High speed · Tightest arc",
+  "营业中": "Open",
+  "已打烊": "Closed",
+  "已手动打烊，不接待新客人": "Closed manually — no new guests",
+  "🔒 餐厅已打烊，暂停接待新客人": "🔒 Diner closed — pausing new guests",
+  "🔓 餐厅恢复营业": "🔓 Diner reopened"
 };
