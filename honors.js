@@ -45,8 +45,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The week under way: best and sent in damage (scale 2, before that in seconds), tries used on that day, marks claimed.
   const week = e => { e = plain(e); const n = k => Number.isFinite(e[k]) && e[k] > 0 ? e[k] : 0; return { week: n('week'), scale: n('scale'), best: n('best'), sent: n('sent'), day: n('day'), used: n('used'), pay: n('pay'), got: ids(e.got) }; };
   // What the finished weeks paid and has not been fetched: { week, mark } for the best mark reached (0 to 3), { week, place } for a place (1 to 10). pay: gold for one hour.
-  const prizeIn = l => (Array.isArray(l) ? l : []).filter(p => p && Number.isInteger(p.week) && p.week > 0 && (Number.isInteger(p.mark) ? p.mark >= 0 && p.mark < 4 : Number.isInteger(p.place) && p.place >= 1 && p.place <= 10))
-    .map(p => Number.isInteger(p.mark) ? { week: p.week, mark: p.mark, pay: Number.isFinite(p.pay) && p.pay > 0 ? p.pay : 0 } : { week: p.week, place: p.place }).slice(-20);
+  // { week, board: true }: the prize for being on the board of a fun week, the same for every place.
+  const prizeIn = l => (Array.isArray(l) ? l : []).filter(p => p && Number.isInteger(p.week) && p.week > 0 && (Number.isInteger(p.mark) ? p.mark >= 0 && p.mark < 4 : p.board === true || Number.isInteger(p.place) && p.place >= 1 && p.place <= 10))
+    .map(p => Number.isInteger(p.mark) ? { week: p.week, mark: p.mark, pay: Number.isFinite(p.pay) && p.pay > 0 ? p.pay : 0 } : p.board === true ? { week: p.week, board: true } : { week: p.week, place: p.place }).slice(-20);
+  // The record of the fun week (fun.js): week, counted plays, best score and what was sent, the week paid, first wins. fun.js loads after this file; the save is read when the game runs.
+  const funIn = f => global.RIFT_FUN ? global.RIFT_FUN.normalize(f) : { week: 0, plays: 0, best: 0, sent: 0, paid: 0, won: {}, say: '' };
   // What the player takes to the event: four slots with a trigger and a skill each, none twice, and the third ring.
   const kitIn = l => { l = (Array.isArray(l) ? l : []).filter(k => k && Object.hasOwn(A.TRIGGERS, k.on) && Object.hasOwn(A.SKILLS, k.id)).map(k => ({ on: k.on, id: k.id })); return l.length === 4 && new Set(l.map(k => k.on)).size === 4 && new Set(l.map(k => k.id)).size === 4 ? l : null; };
   // Boss times are those at hard since v13.41, on new rings, so older times start again. A medal reached under the rules of its day
@@ -63,7 +66,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const got = nums(h.got, k => Object.hasOwn(byId, k)), best = nums(h.best, k => A.BOSSES.some(b => b.key === k));
     if (h.fixed !== 2) settle(best, got, h.fixed ? ONE_GRADE : OLD_TIMES);
     return { open: !!h.open, told: !!h.told, gm: !!h.gm, off: !!h.off, rep: Number.isFinite(h.rep) ? Math.max(0, h.rep) : 0, got, fixed: 2, best, times: nums(h.times, k => byId[k]?.event), event: week(h.event), past: plain(h.past).week > 0 ? { week: +h.past.week, asked: !!h.past.asked, low: !!h.past.low } : null,
-      prizes: prizeIn(h.prizes), before: Object.hasOwn(byId, h.before) ? h.before : '',
+      prizes: prizeIn(h.prizes), before: Object.hasOwn(byId, h.before) ? h.before : '', fun: funIn(h.fun),
       kit: kitIn(h.kit), ring: A.BOSSES.some(b => b.play === h.ring) ? h.ring : '', owed: (Array.isArray(h.owed) ? h.owed : []).filter(id => byId[id]?.event).slice(0, 12), given: ids(h.given), engraved: (Array.isArray(h.engraved) ? h.engraved : []).filter(x => x && Number.isInteger(x.week) && [1, 2, 3].includes(x.place)).slice(-30),
       frame: got[h.frame] && byId[h.frame].frame ? h.frame : '', show: (Array.isArray(h.show) ? h.show : []).filter((id, i, l) => got[id] && byId[id].tier && l.indexOf(id) === i).slice(0, SHOWN) };
   }

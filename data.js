@@ -135,8 +135,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const WALL_ITEMS = [
     ['w_window', _t('木框亮窗'), 600, 2], ['w_porthole', _t('黄铜舷窗'), 500, 1], ['w_buswindow', _t('巴士车窗'), 800, 2], ['w_lamp', _t('铜管壁灯'), 400, 1],
     ['w_lantern', _t('琥珀挂灯'), 450, 1], ['w_sunset', _t('断桥落日画'), 900, 1], ['w_portrait', _t('机器人肖像'), 900, 1], ['w_neon', _t('面碗霓虹'), 1500, 2],
-    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
-  ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
+    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1],
+    ['w_puffer', _t('不需要换气的河豚'), 0, 1, true]
+  ].map(([id, name, cost, wide, prize]) => ({ id, name, cost, wide, ...(prize ? { prize: true } : {}) }));
+  // prize: given once by the first win over the puffer of the fun week (fun.js, gift), never bought, found, sold or opened by a level. It has no bonus.
 
   // Every piece that is bought also takes a few of the plainest materials (grey ones, found from the first area on).
   const DECOR_MATS = {
@@ -146,7 +148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     o_postbox: { rust_plate: 2, rust_nail: 1 }, o_clock: { rust_plate: 1, broken_glass: 1 }, o_menu: { char_wood: 2, cardboard_box: 1 }, o_sign: { char_wood: 2, rust_nail: 2 },
     o_lantern: { old_cloth: 1, char_wood: 1 }, o_planter: { rubber_tire: 1, wet_mud: 2 }, o_arrow: { rust_plate: 2, rust_nail: 1 }, o_holo: { broken_glass: 2, rust_plate: 2 }
   };
-  for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id];
+  for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id] || {};   // a prize piece costs nothing
 
   // Two fronts for each level of `lure`; the one brings decor (the rating, FAME), the other patience.
   const FRONT_STYLES = [

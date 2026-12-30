@@ -13,12 +13,13 @@
   const ringCombo = () => activeTarget?.battle ? activeTarget.battle.combo : capCombo;
   function captureSpan() {
     const b = activeTarget.battle;
+    if (activeTarget.boss?.fun) return activeTarget.boss.span;                // the fun week: nothing widens it, no combo, weapon or skill
     if (activeTarget.boss) return Math.min(98, (activeTarget.boss.arc - (bossPhase(b) - 1) * activeTarget.boss.step - (activeTarget.boss.shrink || 0) + Math.min(ringCombo(), 4) * 2) * b.arc() * weaponArc());
     if (b) return Math.min(92, (activeTarget.tInfo.arcDeg + Math.min(4, ringCombo()) * activeTarget.tInfo.widen) * b.arc() * weaponArc());
     return Math.min(92, activeTarget.tInfo.arcDeg + capCombo * (activeTarget.tInfo.widen || 0));
   }
   // The share of the arc, around its middle, that counts as precise.
-  const coreShare = () => activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
+  const coreShare = () => activeTarget.boss?.fun ? 1 : activeTarget.battle?.core() || (activeTarget.tInfo.coreDeg ? activeTarget.tInfo.coreDeg / captureSpan() : .4);
   // The pointer always meets the arc within its first lap. Every further lap without a hit counts as slow.
   function capturePace() {
     const laps = capLaps + Math.floor(Math.max(0, capTravel - captureSpan()) / 360);
@@ -27,6 +28,7 @@
   const PACE = { fast: [_t('⚡ 极速 · 额外数量'), '#98ffae'], normal: [_t('普通数量'), '#ffe7b8'], slow: [_t('迟缓 · 最低数量'), '#ff9d8a'] };
   function paintPace() {
     const el = $('capPaceTxt');
+    if (activeTarget.boss?.fun) return;                                     // the fun week: the line under the ring is the word of the lock (funKeys)
     if (activeTarget.battle) {                                              // fights are rated at the end, only finds go by laps
       const alert = activeTarget.boss && capTravel >= 360;
       el.textContent = alert ? _t('当心！下圈受击') : _t('破防蓄力 ') + Math.floor(activeTarget.battle.charge || 0) + '%';
@@ -45,6 +47,40 @@
   const between = (near, far) => near + Math.random() * (far - near);
   const FAKE = '#57d957';                    // the one thing that tells a fake arc from a real one
   const hasGame = (boss, game) => window.RIFT_ADVENTURE.plays(boss, game);      // a boss in hell plays two games at once
+  // ---- The fun week (fun.js): a boss who holds his breath. The arc is as wide as he says and is put 60 to 300 degrees ahead; the pointer keeps its way.
+  function placeFun() {
+    const span = captureSpan(), [near, far] = window.RIFT_FUN.AHEAD, gap = between(near, far);
+    capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
+  }
+  // His speech bubble (under his name tag) changes on events only, never on a timer: the start, a breath, a miss, a hit (fun.js say).
+  const funSay = (t, kind) => changeText($('foeSay'), window.RIFT_FUN.say(t.boss, kind));
+  // Both keys grey out while he chokes on the water, and a word says so. The goldfish in the porthole is dizzy (cell 2 of art/fun-dial.webp: a class, no layout).
+  function funKeys(t) {
+    const shut = t.lock > 0;
+    if (t.keysShut === shut) return;
+    t.keysShut = shut;
+    for (const id of ['triggerPad', 'rightPad']) { const key = $(id); key.classList.toggle('choked', shut); key.setAttribute('aria-disabled', String(shut)); }
+    $('funDial')?.classList.toggle('choke', shut);
+    $('funPress')?.classList.toggle('choke', shut);       // the head in the pressure tube wobbles while the keys are shut
+    changeText($('capPaceTxt'), shut ? _t('呛到水') : '');
+  }
+  // He swells while he rushes and sinks while he breathes: the CSS `scale` of the foe, which no press and no frame has to lay out. The track takes the shade of `slack`.
+  // The goldfish in the porthole is relieved while he breathes (cell 1) and panics while he rushes (cell 0); his bubble speaks at every second breath. This is what is
+  // happening now, never what comes next. Nothing else moves for a player who asked for stillness.
+  function funLook(t, breath) {
+    if (t.breath === breath) return;
+    const first = t.breath === undefined;
+    t.breath = breath;
+    $('funDial')?.classList.toggle('breath', breath);
+    // The pressure tube (art/fun-tubes.webp, right): `rush` is the whole story. The column and the head are two CSS transitions of transform that this class starts (up over 1.6 s,
+    // down over .3 s). Nothing here knows when the next breath comes. The very first time the tube has to be styled once, or it would start at the top.
+    const press = $('funPress');
+    if (press) { if (first) getComputedStyle(press.querySelector('.ft-column')).transform; press.classList.toggle('rush', !breath); }
+    if (breath && (t.breaths = (t.breaths || 0) + 1) % 2) funSay(t, 'breath');
+    $('captureRing').classList.toggle('slack', breath);
+    if (stillness()) return;
+    const scene = $('arenaScene').classList; scene.toggle('fun-breath', breath); scene.toggle('fun-rush', !breath);
+  }
   function placeArc() {
     const { boss } = activeTarget, own = captureSpan(), at = (gap, span) => (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
     const [near, far] = boss ? boss.gap(capHits) : [74, 142];

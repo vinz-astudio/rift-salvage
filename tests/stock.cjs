@@ -5,7 +5,7 @@ const noop = () => {}, els = {};
 const get = id => els[id] ??= { hidden: false, innerHTML: '', value: '', classList: { contains: () => false, toggle: noop, add: noop, remove: noop }, style: { setProperty: noop }, dataset: {}, querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop };
 const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
   localStorage: { getItem: () => null, setItem: noop }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
   let s = fs.readFileSync(f + '.js', 'utf8');
   if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.g = { state, D, menuUse, stockRows, stockView, freshStock, renderStock, stockFind, lasts, guessPace };})();');
   vm.runInContext(s, c, { filename: f + '.js' });

@@ -10,7 +10,7 @@ function boot(db = {}) {
   const get = id => els[id] ??= make();
   const c = vm.createContext({ window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console, Image: function () {}, document: { getElementById: get, createElement: make, querySelector: () => null, querySelectorAll: list, addEventListener: noop, activeElement: null, body: make(), documentElement: make() },
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop });
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app', 'guide', 'story']) vm.runInContext(read(f + '.js'), c, { filename: f + '.js' });
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app', 'guide', 'story']) vm.runInContext(read(f + '.js'), c, { filename: f + '.js' });
   // The diner is calm: nothing open that the player has to answer first.
   for (const id of ['awayCard', 'advCard', 'farmSheet', 'duelStage', 'traderCall', 'guideTalk']) get(id).hidden = true;
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME, T: c.window.RIFT_STORY, els, db };
