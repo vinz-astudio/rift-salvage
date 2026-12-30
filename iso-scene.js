@@ -1094,6 +1094,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.restore();
     }
     // Over a waiter who calls guests in: how many more come.
+    // Keep the world anchor, cancel only the camera magnification of the overlay.
+    const labelScale = () => fit / zoom;
+    function atLabel(x, y, draw) {
+      const k = labelScale();
+      if (k === 1) return draw();
+      c.save();
+      c.translate(x, y); c.scale(k, k); c.translate(-x, -y);
+      try { draw(); } finally { c.restore(); }
+    }
     function drawLure(x, y, share) {
       const text = _t`招客 +${Math.round(share * 100)}%`;
       c.font = 'bold 17px sans-serif'; c.textAlign = 'center';
@@ -1107,13 +1116,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!rec?.special || rec.mate) return;
       c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round'; c.lineWidth = 3;
       const name = String(rec.custName || ''), w = Math.ceil(c.measureText(name).width) + 22, top = y + 6;
-      c.fillStyle = '#ffe2a8'; c.strokeStyle = '#4a2c22';
-      c.beginPath(); c.roundRect(x - w / 2, top, w, 30, 10); c.fill(); c.stroke();
-      c.fillStyle = '#4a2c22'; c.fillText(name, x, top + 22);
-      c.fillStyle = '#fff6e4';
-      c.beginPath(); c.arc(x + 38, y - 104, 17, 0, Math.PI * 2); c.fill(); c.stroke();
-      c.font = '20px sans-serif'; c.fillStyle = '#4a2c22'; c.fillText(rec.sign || '❔', x + 38, y - 97);
-      tags.push([x - w / 2, top, x + w / 2, top + 30, rec.uid], [x + 20, y - 122, x + 56, y - 86, rec.uid]);
+      const k = labelScale();
+      atLabel(x, top, () => {
+        c.fillStyle = '#ffe2a8'; c.strokeStyle = '#4a2c22';
+        c.beginPath(); c.roundRect(x - w / 2, top, w, 30, 10); c.fill(); c.stroke();
+        c.fillStyle = '#4a2c22'; c.fillText(name, x, top + 22);
+      });
+      atLabel(x + 38, y - 104, () => {
+        c.strokeStyle = '#4a2c22';
+        c.fillStyle = '#fff6e4';
+        c.beginPath(); c.arc(x + 38, y - 104, 17, 0, Math.PI * 2); c.fill(); c.stroke();
+        c.font = '20px sans-serif'; c.fillStyle = '#4a2c22'; c.fillText(rec.sign || '❔', x + 38, y - 97);
+      });
+      tags.push([x - w*k/2, top, x + w*k/2, top + 30*k, rec.uid],
+        [x + 38 - 18*k, y - 104 - 18*k, x + 38 + 18*k, y - 104 + 18*k, rec.uid]);
     }
     function drawMiniPatience(x, y, left, max, rising = false) {
       const pct = Math.max(0, Math.min(1, left / Math.max(1, max)));
@@ -1620,7 +1636,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function shoutOut(x, y, text) {
       c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
       const CLOSE = String.fromCharCode(0x300d), lines = text.split('\n').map(q => { let t = Array.from(q); while (t.length > 3 && c.measureText(t.join('')).width > 340) t = t.slice(0, t.at(-2) === '…' ? -3 : -2).concat('…', q.endsWith(CLOSE) ? CLOSE : ''); return t.join(''); });
-      const half = Math.max(...lines.map(q => c.measureText(q).width)) / 2 + 16, h = lines.length * 30 + 14, cx = clamp(x, view[0] + half + 6, view[1] - half - 6);
+      const half = Math.max(...lines.map(q => c.measureText(q).width)) / 2 + 16, h = lines.length * 30 + 14, cx = clamp(x, view[0] + (half + 6)*labelScale(), view[1] - (half + 6)*labelScale());
       c.fillStyle = '#ffe2a8'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
       c.beginPath(); c.roundRect(cx - half, y - h - 2, half * 2, h, 14); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x - 9, y - 4); c.lineTo(x, y + 9); c.lineTo(x + 9, y - 4); c.fill(); c.stroke();
@@ -1634,7 +1650,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (c.measureText(say()).width > 300) {
         while (dish.length > 1 && c.measureText(say()).width > 300) dish = dish.slice(0, dish.at(-1) === '…' ? -2 : -1).concat('…');
       }
-      const text = say(), half = c.measureText(text).width / 2 + 14, cx = clamp(x, view[0] + half + 6, view[1] - half - 6);
+      const text = say(), half = c.measureText(text).width / 2 + 14, cx = clamp(x, view[0] + (half + 6)*labelScale(), view[1] - (half + 6)*labelScale());
       c.fillStyle = '#fff6e4'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
       c.beginPath(); c.roundRect(cx - half, y - 44, half * 2, 42, 14); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x - 8, y - 3.5); c.lineTo(x, y + 9); c.lineTo(x + 8, y - 3.5); c.fill(); c.stroke();
@@ -1972,7 +1988,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         chef.plate = plateOf(st.job);
         const bag = (a, out, there) => {       // whoever comes back from the market carries it until inside
           if (out) a.bag = true; else if (there) a.bag = false;
-          if (a.bag && !out) { const p = px(a.x, a.y); labels.push(() => { c.font = 'bold 24px sans-serif'; c.textAlign = 'center'; c.fillText('🧺', p.x, p.y - 122); }); }
+          if (a.bag && !out) { const p = px(a.x, a.y); labels.push(() => { c.font = 'bold 24px sans-serif'; c.textAlign = 'center'; atLabel(p.x, p.y - 122, () => c.fillText('🧺', p.x, p.y - 122)); }); }
         };
         bag(chef, bossOut, still);
         if (!bossOut || !still) {
@@ -2094,20 +2110,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
-              labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; c.fillText('🙋', wp.x, wp.y - 122); });
+              labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; atLabel(wp.x, wp.y - 122, () => c.fillText('🙋', wp.x, wp.y - 122)); });
             }
             if (reached && kind === 'greet') {
               const wp = px(a.x, a.y);
               labels.push(() => {
                 c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-                c.fillText('👋', wp.x, wp.y - 122);
+                atLabel(wp.x, wp.y - 122, () => c.fillText('👋', wp.x, wp.y - 122));
               });
             }
           }
         }
         if (doorAt.size) {      // one sign for all who call guests in, over the first
           const out = [...doorAt].sort((a, b) => tasks[a].place - tasks[b].place), a = staffActors.get(out[0]), p = px(a.x, a.y);
-          labels.push(() => drawLure(p.x, p.y - 150, global.RIFT_DATA.DOOR.work(out.map(u => tasks[u].skill)).lure));
+          labels.push(() => atLabel(p.x, p.y - 150, () => drawLure(p.x, p.y - 150, global.RIFT_DATA.DOOR.work(out.map(u => tasks[u].skill)).lure)));
         }
         if (st.shout) {
           const a = st.shout.who === 'boss' ? chef : staffActors.get(st.shout.who);
@@ -2145,7 +2161,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const tp = px(ta.x, ta.y);
           labels.push(() => {
             c.font = 'bold 30px sans-serif'; c.textAlign = 'center';
-            c.fillText(ta.ico + (here ? '💬' : ''), tp.x, tp.y - 128 - Math.abs(Math.sin(t * 3)) * 6);
+            atLabel(tp.x, tp.y - 128 - Math.abs(Math.sin(t * 3)) * 6, () => c.fillText(ta.ico + (here ? '💬' : ''), tp.x, tp.y - 128 - Math.abs(Math.sin(t * 3)) * 6));
           });
         }
         // Somebody with a quest (st.visitor): comes along the pavement, stops at the door and looks in. Whoever only passes (due.passing) walks
@@ -2369,7 +2385,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               if (seat.tasteResult && seat.elapsed < 3) {
                 labels.push(() => {
                   c.font = 'bold 26px sans-serif'; c.textAlign = 'center';
-                  c.fillText({ love: '❤️', meh: '😐' }[seat.tasteResult] || '🤮', head.x, head.y - 126);
+                  atLabel(head.x, head.y - 126, () => c.fillText({ love: '❤️', meh: '😐' }[seat.tasteResult] || '🤮', head.x, head.y - 126));
                 });
               }
             }
@@ -2435,13 +2451,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             drawMiniPatience(cp.x, cp.y - 122, co.patienceLeft, co.patienceMax);
             c.textAlign = 'center';
             c.drawImage(images.icons, 0, 192, 96, 96, cp.x - 14, cp.y - 152, 28, 28);
-            if (co.payText) {
+            if (co.payText) atLabel(cp.x, cp.y - 154, () => {
               c.font = 'bold 22px sans-serif';
               c.lineWidth = 4; c.strokeStyle = '#1a1216';
               c.strokeText(co.payText, cp.x, cp.y - 154);
               c.fillStyle = co.payColor || '#ffe066';
               c.fillText(co.payText, cp.x, cp.y - 154);
-            }
+            });
           });
         });
 
@@ -2481,7 +2497,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             person({ x: p.x + .5, y: p.y + .5, id: sid, back: bk, flip: fl, walk: 0 }, false, false, false, false, false);
             c.restore();
             c.font = 'bold 17px sans-serif'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#1a1216';
-            c.strokeText(lbl, pt.x, pt.y - 108); c.fillStyle = col; c.fillText(lbl, pt.x, pt.y - 108);
+            atLabel(pt.x, pt.y - 108, () => { c.strokeText(lbl, pt.x, pt.y - 108); c.fillStyle = col; c.fillText(lbl, pt.x, pt.y - 108); });
           } });
         }
       }
@@ -2581,17 +2597,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         on.follow(((p.x - CX) * zoom + CX + pan.x) / W, ((p.y + (isFloorDraft(st.draft) ? 40 : 90) - CY) * zoom + CY + pan.y) / H, !!air);
       }
       labels.forEach(draw => draw());
-      if (mySign) signMe(mySign);
+      if (mySign) atLabel(mySign.x, mySign.y - 107, () => signMe(mySign));
       // Bubbles that would cover each other are stacked upward.
       const taken = loud ? [[loud[0], loud[1]], [loud[0], loud[1] - 30]] : [];
       for (const [x, y, name] of orders.sort((a, b) => b[1] - a[1])) {
         let top = y;
         const half = Math.min(164, (Array.from(String(name || '')).length + 5) * 12.5 + 14);
         const onSign = () => mySign && Math.abs(mySign.x - x) < half + 26 && top + 9 > mySign.y - 157 && top - 44 < mySign.y - 104;   // nobody's order hides our sign
-        while (onSign() || taken.some(([tx, ty]) => Math.abs(tx - x) < 300 && Math.abs(ty - top) < 48)) top -= 6;
-        taken.push([x, top]); speak(x, top, name);
+        while (onSign() || taken.some(([tx, ty]) => Math.abs(tx - x) < 300*labelScale() && Math.abs(ty - top) < 48*labelScale())) top -= 6;
+        taken.push([x, top]); atLabel(x, top, () => speak(x, top, name));
       }
-      if (loud) shoutOut(...loud);
+      if (loud) atLabel(loud[0], loud[1], () => shoutOut(...loud));
 
       if (!st.editMode) warm = false;
       const pops = st.popups || [];
@@ -2600,9 +2616,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (age > 2.2 || !tb) { pops.splice(i, 1); continue; }
         const at = px(tb.gx + .5, tb.gy + .5);
         c.font = 'bold 26px sans-serif'; c.textAlign = 'center'; c.lineJoin = 'round';
-        const half = c.measureText(p.text).width / 2 + 6, x = clamp(at.x, view[0] + half, view[1] - half), y = (st.seats?.[p.seatIdx]?.me ? Math.min(at.y - 150, px(tb.spot.x, tb.spot.y).y - 196) : at.y - 150) - age * 30;
-        c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
-        c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
+        const half = (c.measureText(p.text).width / 2 + 6)*labelScale(), x = clamp(at.x, view[0] + half, view[1] - half), y = (st.seats?.[p.seatIdx]?.me ? Math.min(at.y - 150, px(tb.spot.x, tb.spot.y).y - 196) : at.y - 150) - age * 30;
+        atLabel(x, y, () => {
+          c.lineWidth = 6; c.strokeStyle = '#4a2c22'; c.strokeText(p.text, x, y);
+          c.fillStyle = p.color || '#ffe08a'; c.fillText(p.text, x, y);
+        });
       }
       if (st.editMode) hush();
       else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);

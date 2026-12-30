@@ -2782,6 +2782,17 @@ span.rarity {
 .guide-talk[data-side]::before { content:""; position:absolute; left:calc(var(--tip) - 9px); width:14px; height:14px; border:3px solid #efad56; background:#fff3d8; transform:rotate(45deg); }
 .guide-talk[data-side=""]::before { display:none; } .guide-talk[data-side="below"]::before { top:-11px; border-right-color:transparent; border-bottom-color:transparent; clip-path:polygon(0 0,100% 0,0 100%); } .guide-talk[data-side="above"]::before { bottom:-11px; border-left-color:transparent; border-top-color:transparent; clip-path:polygon(100% 0,100% 100%,0 100%); }
 .guide-calm .todo::after { display:none; }      /* at first only the ring points somewhere */
+/* Tasks reserves no second line for a counter. */
+#guideStep:empty { display:none; }
+#guideTitle:has(.task-progress) { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+#guideTitle .task-progress { font-size:14px; color:var(--amber); white-space:nowrap; margin-left:auto; }
+.quest-divider { flex:none; width:100%; margin:8px 0; border:0; border-top:2px solid #efad5680; }
+.story-library { display:grid; gap:10px; }
+.story-library details { background:#3a2a22; border:1px solid #a97645; border-radius:12px; padding:12px; color:#fff0d2; }
+.story-library summary { cursor:pointer; font-weight:800; color:#ffcf8a; }
+.story-library p { line-height:1.55; margin:10px 0 0; }
+#guideBody .story-entry[data-tasks="1"] { min-height:44px; margin:0; padding-block:5px; }
+
 .guide-sheet { max-width:370px; } .guide-sheet > small { color:var(--amber); font-weight:900; } .guide-sheet h2 { margin:-4px 0 0; font-size:21px; color:#fff0d2; }
 .guide-sheet .help-lines { margin-top:0; font-size:15px; } .guide-sheet .craft-btn { min-height:48px; font-size:16px; }
 

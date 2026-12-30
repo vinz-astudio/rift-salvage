@@ -429,16 +429,31 @@
     return `<button class="story-row${fresh ? ' new' : ''}" data-story="${s.id}"><span class="story-thumb" aria-hidden="true"><img src="${thumb(s.pics[0][0])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`
       + `<span><b>${s.title}</b><small>${fresh ? `<em>${_t('新')}</em> ` : ''}${s.when}</small></span></button>`;
   }
-  const readOf = () => { const list = shown(); return [list.filter(s => seen(s.id)).length, list.length]; };
-  function openPage() {
-    const [n, all] = readOf();
-    Q.tools.sheet('last', _t`已读 ${n}/${all}`, _t('餐厅故事'), shown().map(rowOf).join(''), _t('关上'), Q.tools.close);
-    $('guideBody').querySelectorAll('[data-story]').forEach(b => { b.onclick = () => replay(b.dataset.story); });
+  const titles = { main: _t('餐厅故事'), side: _t('支线故事'), rare: _t('奇珍故事'), recipe: _t('菜谱故事') };
+  const section = s => MAIN.test(s.id) ? 'main' : s.id.startsWith('r_') ? 'rare' : s.id === 'all' ? 'recipe' : 'side';
+  const scenesIn = key => shown().filter(s => section(s) === key);
+  const escapeText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  function library(key) {
+    if (key === 'side') return (window.RIFT_TALK?.heardStories?.() || []).map(([name, ...lines]) => ({name, lines}));
+    if (key === 'rare') return (G.rareStories?.() || []).filter(x => x.desc).map(x => ({name:x.name, lines:[x.desc]}));
+    if (key === 'recipe') return D.COLLECTION.filter(r => S().urUnlocked.includes(r.id) && D.DISH_NOTES?.[r.id])
+      .map(r => ({name:r.name, lines:[D.DISH_NOTES[r.id]]}));
+    return [];
   }
-  // From the page: the scene again, and back to the page where it was left.
-  function replay(id) {
+  function openPage(key = 'main', fromTasks = false) {
+    const list = scenesIn(key), notes = library(key);
+    const hint = { side:_t('听完旅人的故事后，可以在这里重读。'), rare:_t('找到奇珍后，可以在这里看它的故事。'), recipe:_t('学会菜谱后，可以在这里看冒险者的笔记。') };
+    const rows = notes.map(({name,lines}) => '<details><summary>' + escapeText(name) + '</summary>' +
+      lines.map(l => '<p>' + escapeText(l) + '</p>').join('') + '</details>').join('');
+    const extra = rows ? '<div class="story-library">' + rows + '</div>' : hint[key] ? '<p class="exp-note">' + hint[key] + '</p>' : '';
+    const n = list.filter(s => seen(s.id)).length, all = list.length;
+    Q.tools.sheet('last', key === 'main' ? _t`已读 ${n}/${all}` : '', titles[key], extra + list.map(rowOf).join(''),
+      fromTasks ? _t('返回') : _t('关上'), fromTasks ? () => window.RIFT_LESSONS.openHub('', 'main') : Q.tools.close);
+    $('guideBody').querySelectorAll('[data-story]').forEach(b => { b.onclick = () => replay(b.dataset.story,key,fromTasks); });
+  }
+  function replay(id,key,fromTasks) {
     const at = $('guideBody').scrollTop;
-    play(id, () => { openPage(); $('guideBody').scrollTop = at; });
+    play(id, () => { openPage(key,fromTasks); $('guideBody').scrollTop = at; });
   }
   // The scene that tells of one of the five ultra-rare dishes (the codex has no note for them, only a key). The rice is the end of the story:
   // whoever found it by luck in an old version has no key until the last scene was read, so the end is not given away.
@@ -450,15 +465,24 @@
     return !!id && play(id, back);
   }
   // The row on the pages of the quest, and in Settings.
-  const row = () => `<button class="quest-row story-entry" id="storyRow"><span><b>${_t('餐厅故事')}</b><small>${unread().length ? _t('有新的故事可以看') : _t('读过的故事，可以再看一遍')}</small></span><i>${readOf().join('/')} ›</i></button>`;
+  function entry(key, fromTasks) {
+    const list = scenesIn(key), fresh = list.some(s => s.reach() && !seen(s.id));
+    const count = key === 'main' ? list.filter(s => seen(s.id)).length + '/' + list.length : '';
+    return '<button class="quest-row story-entry" ' + (key === 'main' && !fromTasks ? 'id="storyRow" ' : '') + 'data-library="' + key +
+      '" data-tasks="' + Number(fromTasks) + '"><span><b>' + titles[key] + '</b>' + (fresh ? '<small>' + _t('有新的故事可以看') + '</small>' : '') +
+      '</span><i>' + count + ' ›</i></button>';
+  }
+  const row = () => entry('main',false);
+  const categories = () => Object.keys(titles).map(key => entry(key,true)).join('');
   document.addEventListener('click', e => {
-    if (!e.target.closest?.('#storyRow')) return;
+    const button = e.target.closest?.('[data-library]');
+    if (!button) return;
     $('accountModal').classList.remove('open');
-    openPage();
+    openPage(button.dataset.library,button.dataset.tasks === '1');
   });
 
   settle();
   setInterval(tick, 250);
-  window.RIFT_STORY = { row, busy, before, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
+  window.RIFT_STORY = { row, categories, busy, before, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
     _test: { SCENES, WHO, SET_ID, MAIN, planLine, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; delete st.fill; G.save(); } } };
 })();

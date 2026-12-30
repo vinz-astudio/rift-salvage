@@ -364,7 +364,7 @@
   function openHub(news = '', tab = '') {
     const many = ALL.filter(ready).length, on = current(), quests = G.quests;
     hubTab = tab || (quests?.news ? 'quest' : many ? 'lessons' : window.RIFT_STORY?.unread().length ? 'main' : hubTab);
-    const tabs = `<div class="subtabs">${[['main', _t('主线')], ['quest', _t('委托')], ['lessons', _t('教程')]].map(([id, label]) => `<button class="subtab-btn ${id === hubTab ? 'active' : ''}" data-qtab="${id}">${label}</button>`).join('')}</div>`;
+    const tabs = `<div class="subtabs">${[['main', _t('故事')], ['quest', _t('委托')], ['lessons', _t('教程')]].map(([id, label]) => `<button class="subtab-btn ${id === hubTab ? 'active' : ''}" data-qtab="${id}">${label}</button>`).join('')}</div>`;
     const body = hubTab === 'main' ? window.RIFT_GUIDE.row() || `<p class="exp-note">${_t('主线任务都完成了。')}</p>`
       : hubTab === 'quest' ? quests?.page() || ''
       : `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做到了就能领奖。')}</p><div class="lesson-grid">${TOPICS.map(cardOf).join('')}</div>`;

@@ -212,5 +212,5 @@
     remember(p.id); save();
     return p.text.map(t => answer(t));
   }
-  g.RIFT_TALK = { say, chat, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
+  g.RIFT_TALK = { say, chat, heardStories: () => STORIES.filter(done).map(s => [...s.parts]), _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
 })(typeof window !== 'undefined' ? window : globalThis);
