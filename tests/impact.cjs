@@ -7,6 +7,10 @@ const assert=require('node:assert/strict');
  assert.equal(focused(['app.js','story.js']),null);
  assert.equal(focused(['quests.js','src/app/05-defaults-migration.js']),null);
  assert.equal(focused(['unknown.js']),null);
+ for(const file of ['story.js','lessons.js','talk.js','iso-scene.js','src/app/D3-live-log.js','quests.js']){
+   const selected=focused([file]);
+   assert(selected.length>2 && selected.every(f=>require('node:fs').existsSync(f)),file);
+ }
  assert.equal(plan(['README.md']).mode,'docs');
  assert.equal(plan(['README.md'],true).mode,'full');
  for(const f of ['app.js','new.js','art/items.webp','src/app/A7-quests.js','sw.js','tests/quests.cjs'])
