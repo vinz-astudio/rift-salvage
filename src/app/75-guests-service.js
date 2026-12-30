@@ -45,7 +45,7 @@
   function displease(text, g, why, stars = null) {
     if (g?.phase === 'thinking' || g?.slips?.length) meetAgain(g, g.phase === 'thinking' ? 'wish' : g.slips.at(-1), false);
     const change = rateGuest(stars, 0, [why]);
-    pushEvent(text + (change < 0 ? _t`（名声 ${change}）` : ''));
+    pushEvent(text + (change < 0 ? _t`（名声 ${change}）` : ''), (why === 'wait' ? _t('等得太久') : _t('没有想吃的东西')) + (g?.dishName ? _t`，点的是「${g.dishName}」` : ''));
     return change;
   }
   const tableCount = () => getLayoutBonuses().tables;
@@ -143,7 +143,7 @@
     const raw = s.phase === 'cooking' && !s.elapsed;
     if (raw) for (const [id, n] of Object.entries(s.took || {})) state.vault[id] = (state.vault[id] || 0) + n;
     const lost = smallFame(1) - rateGuest(null, 0, ['wait']);
-    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost > 0 ? _t`（名声 ${-lost}）` : ''));
+    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost > 0 ? _t`（名声 ${-lost}）` : ''), _t('急性子，等不了太久'));
     if (!raw) noteMeal(true);
     state.seats[i] = null;
   }
@@ -454,14 +454,14 @@
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
-          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
+          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`, _t`基础 ${base} × ${front.darkStars} 倍 = ${pay}`);
         } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
           moveFame('ill', D.POISON_REP);
           receipt(front, _t`☠️ -${penalty} 金币`, '#eb6f7f');
-          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`);
+          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`, _t`菜价 ${front.price}，赔了两倍`);
         } else {
           let mult = 1;
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
@@ -470,11 +470,11 @@
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, mult > 1 ? _t`🔥+${pay} 金币` : _t`+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
-          if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
-          else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
+          if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`, _t`「${front.dishName}」${base} × 小费 ${mult}倍 = ${pay}`);
+          else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`, _t`吃到 ${mealStars(front)} 星的菜，菜价 ${front.price}`);
         }
         meetAgain(front, poisoned ? 'ill' : front.slips?.at(-1) || (front.perfect ? 'good' : 'fine'), true);
-        if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
+        if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`, _t`菜价 ${front.price}，坐久了多收一点`);
         if (front.special) specialPaid(front, poisoned);
         // Into the rating: the stars eaten, and how satisfied. A poisoned guest ate and is not satisfied (the 10 points were taken above).
         if (poisoned) rateGuest(mealStars(front), 0);
@@ -488,13 +488,14 @@
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、')), reasons = [...(front.slips || []).map(k => SLIP_WHY[k]), ...(letDown || sick ? ['poor'] : [])];
             let moved = rateGuest(stars, letDown ? 0 : D.FAME.content(slips), reasons.length ? reasons : ['wait']);
             if (letDown) moved += rateGuest(stars, 0);
-            pushEvent((why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`) + (moved < 0 ? _t`（名声 ${moved}）` : ''));
+            pushEvent((why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`) + (moved < 0 ? _t`（名声 ${moved}）` : ''), _t`吃了「${front.dishName}」，${stars} 星`);
           } else {
             const moved = rateGuest(stars, 1, sick ? ['poor'] : []);
             if (front.perfect) noteGuide('perfect');
             if (moved > 0 && !away && receipts.length) receipts.at(-1).payText += ` ⭐+${moved}`;
-            if (sick) pushEvent(_t`🤮 ${front.custName} 觉得菜配不上这家店的名声` + (moved < 0 ? _t`（名声 ${moved}）` : ''));
-            else if (moved > 0) pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${moved}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${moved}）`);
+            const ate = _t`吃了「${front.dishName}」，${stars} 星`;
+            if (sick) pushEvent(_t`🤮 ${front.custName} 觉得菜配不上这家店的名声` + (moved < 0 ? _t`（名声 ${moved}）` : ''), ate);
+            else if (moved > 0) pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${moved}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${moved}）`, ate);
           }
         }
         changed = true;

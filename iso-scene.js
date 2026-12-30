@@ -51,8 +51,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // 0 = down-right (+x), 1 = down-left (+y), 2 = up-left (-x, back on down-right), 3 = up-right (-y, back on down-left)
   // A visible right panel faces +x on a front sprite or -x on a rear sprite.
   const FRONT_NATIVE = { f_water_fountain: 1 };
-  const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 2 };
-  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern']);
+  const BACK_NATIVE = { o_menu: 3, o_planter: 3, o_arrow: 3, o_lantern: 3, f_fan: 3, f_water_fountain: 2 };      // the back picture as it is shows rot 3, not rot 2
+  const FIXTURES_3D = new Set(['w_lamp', 'w_lantern', 'w_puffer']);
+  // The puffer (fun week prize) has volume and a picture of its own for each wall, never mirrored: art/puffer-wall.webp, 2 cells of 400 x 400 (0 the left wall, 1 the right wall).
+  // PUFFER_PX is its height in room pixels (the neon sign is bigger); it stands centred on its wall section and may reach a little over its neighbours.
+  const PUFFER_PX = 72;
+  const drawPuffer = (g, right, x, y) => g.drawImage(images.pufferWall, right ? 400 : 0, 0, 400, 400, x - PUFFER_PX / 2, y - PUFFER_PX / 2, PUFFER_PX, PUFFER_PX);
   const ASYM_LEFT = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13,
     f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
   const ASYM_BACK = { f_counter: 0, f_gas_range: 1, f_holo_menu: 2, f_water_fountain: 3, f_coffee: 4, f_wok: 5, f_aquarium: 6, f_neon_sign: 7, o_arrow: 9 };
@@ -163,13 +167,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { near: 140, far: 238, top: 360, lights: [[118, 268, 50, WARM, .6], [283, 187, 50, WARM, .6], [200, 228, 70, '#ffd26b', .4]] },
     { near: 142, far: 243, top: 330, lights: [[326, 238, 58, WARM, .62], [195, 205, 85, '#42ffea', .56]] },
     { near: 130, far: 248, top: 345, lights: [[42, 335, 63, WARM, .66], [338, 198, 63, WARM, .66], [206, 225, 60, '#8fe6ff', .5]] }];
-  const images = {};
+  const images = {}, files = {};
   // A picture that does not arrive is asked for again, a little later each time: the diner starts as soon as the last one is there.
   const load = (id, file) => new Promise(resolve => {
-    const img = images[id] = new Image(); let tries = 0;
+    const img = images[id] = new Image(); let tries = 0; files[id] = file;
     img.onload = resolve; img.onerror = () => { console.warn('Missing artwork: ' + file); setTimeout(() => { img.src = './art/' + file; }, Math.min(15000, 1000 * 2 ** tries++)); }; img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('asymBack', 'asym-back.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp'), load('rugs', 'rugs.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('pufferWall', 'puffer-wall.webp'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('asymBack', 'asym-back.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp'), load('rugs', 'rugs.webp')]);
+  // After an update the pictures loaded at the start can still be the old ones: the new worker fetches its own only now.
+  // Each is asked for again and takes the old one's place when it has arrived.
+  function refreshArt() {
+    const turn = Date.now();
+    for (const [id, file] of Object.entries(files)) { const img = new Image(); img.onload = () => { images[id] = img; }; img.src = './art/' + file + '#' + turn; }
+  }
   function drawCoverArt(canvas) {
     let active = true;
     load('cover', 'cover.jpg').then(() => {
@@ -207,11 +217,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
     // Camera: zoom in on a small diner, and let the player drag one that is larger than the view.
-    // While building, two fingers (or the mouse wheel) change the zoom between `least` and MOST. `fit` is the zoom of the diner at work.
+    // Two fingers (or the mouse wheel) change the zoom between MOST and `least` while building, or `fit` otherwise. `fit` is the zoom of the diner at work.
+    // The zoom only changes what is seen, never what the people do.
     const MOST = 2.6;
-    let fit = 1, least = 1, pinch = null, held = null, told = false;
-    const touches = new Map();                           // the fingers on the picture while building
+    let fit = 1, least = 1, pinch = null, held = null, told = false, building = false, shownFor = '';
+    const touches = new Map();                           // the fingers on the picture
     let zoom = 1, drag = null, layer = null, glows = [], sizeKey = '', wallKey = '';
+    // Zoomed in, the ground is painted again once the fingers rest, as sharp as the pixel budget allows. 8M pixels (a 2830 square) stay well
+    // below the canvas area iOS allows (16.7M) with the picture and the plain layer also held; the plain layer comes back at the whole diner.
+    const SHARP_PIXELS = 8e6, SHARP_WAIT = 250;
+    let sharp = null, calm = 0, ground = null;
     const pan = { x: 0, y: 0 }, limit = { x0: 0, x1: 0, y0: 0, y1: 0 }, edge = { left: 0, right: 0 };
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const toWorld = (x, y) => [(x - CX - pan.x) / zoom + CX, (y - CY - pan.y) / zoom + CY];
@@ -241,16 +256,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function panTo(x, y) { pan.x = clamp(x, limit.x0, limit.x1); pan.y = clamp(y, limit.y0, limit.y1); }
     // Zoom with one point of the world kept under one point of the view.
     function zoomTo(z, [vx, vy], [wx, wy]) {
-      zoom = clamp(z, least, MOST);
+      zoom = clamp(z, getState().editMode ? least : fit, MOST);
       Object.assign(limit, reach(zoom));
       panTo(vx - CX - (wx - CX) * zoom, vy - CY - (wy - CY) * zoom);
+      calm = Date.now() + SHARP_WAIT;
+    }
+    function dropSharp() { if (sharp) sharp.el.width = sharp.el.height = 0; sharp = null; calm = 0; }
+    // The ground again at the zoom now, over the same part of the world as the plain layer.
+    function sharpen() {
+      if (!ground || zoom <= fit * 1.1) return;
+      const k = Math.min(SCALE * zoom, Math.sqrt(SHARP_PIXELS / (layer.w * layer.h)));
+      if (k < SCALE * fit * 1.15 || sharp && Math.abs(sharp.k / k - 1) < .05) return;
+      dropSharp();
+      const el = document.createElement('canvas'), g = el.getContext('2d');
+      el.width = Math.ceil(layer.w * k); el.height = Math.ceil(layer.h * k);
+      g.imageSmoothingQuality = 'high'; g.lineJoin = 'round';
+      g.setTransform(k, 0, 0, k, -layer.x * k, -layer.y * k);
+      paintWorld(g, ...ground);
+      sharp = { el, k };
     }
     function spread() {
       const [a, b] = [...touches.values()], at = onView((a.x + b.x) / 2, (a.y + b.y) / 2);
       return { apart: Math.max(40, Math.hypot(a.x - b.x, a.y - b.y)), at };
     }
     // Once each time the player builds: the picture was clearly made larger or smaller.
-    function tellZoom() { if (!told && Math.abs(zoom / fit - 1) > .15) { told = true; on.zoomed?.(); } }
+    function tellZoom() { if (!told && getState().editMode && Math.abs(zoom / fit - 1) > .15) { told = true; on.zoomed?.(); } }
     // The second finger is down: whatever the first one was about to do is off.
     function startPinch() {
       clearTimeout(drag?.timer);
@@ -265,15 +295,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [id, p] of touches) drag = { id, x: p.x, y: p.y, px: pan.x, py: pan.y, moved: true, hold: null, at: pointer({ clientX: p.x, clientY: p.y }), own: false };
     }
     function wheel(e) {
-      if (!getState().editMode) return;
       e.preventDefault?.();
       if (drag || pinch || air) return;
       const at = onView(e.clientX, e.clientY), step = e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? .01 : .0016);
       zoomTo(zoom * Math.exp(-clamp(step, -.4, .4)), at, toWorld(...at)); tellZoom();
     }
-    // The diner at work has one zoom only.
+    // Building starts and ends at the zoom of the diner at work, and so does another diner.
     function backToFit() {
-      pinch = null; touches.clear();
+      pinch = null; touches.clear(); dropSharp();
       const k = fit / zoom;
       zoom = fit; Object.assign(limit, reach(zoom)); panTo(pan.x * k, pan.y * k);
     }
@@ -355,7 +384,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const st = getState();
       if (e.isPrimary !== false) { touches.clear(); pinch = null; }
       // A second finger zooms, but not once a piece is well in the air.
-      else if (!st.editMode || touches.size !== 1 || (drag?.hold && Date.now() - drag.since > 260)) return;
+      else if (touches.size !== 1 || (drag?.hold && Date.now() - drag.since > 260)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (e.isPrimary === false) { startPinch(); if (e.target === canvas) canvas.setPointerCapture?.(e.pointerId); return; }
       if (beside) return;
@@ -514,8 +543,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const was = zoom / fit;
       fit = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
       least = Math.min(fit, W / ((cols + rows) * A + 120));          // a wide diner can be seen from wall to wall
-      zoom = clamp(fit * was, least, MOST);
+      zoom = clamp(fit * was, building ? least : fit, MOST);
       Object.assign(limit, reach(zoom)); panTo(pan.x, pan.y);
+      dropSharp(); ground = [walls, front, floorStyle]; calm = Date.now();          // a zoomed picture is made sharp again
       const near = sight(fit), far = building ? sight(least) : near;
       edge.left = near.x0 - 60; edge.right = near.x1 + 60;
       const x0 = Math.min(near.x0, far.x0), x1 = Math.max(near.x1, far.x1), y0 = Math.min(near.y0, far.y0), y1 = Math.max(near.y1, far.y1);
@@ -660,6 +690,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const q = wf.right ? px(wf.at, 0) : px(0, wf.at);
         const sz = wf.wide > 1 ? 86 : 56;
         const offX = wf.id === 'w_lamp' ? (wf.right ? -6 : 6) : 0;
+        if (wf.id === 'w_puffer') { drawPuffer(g, wf.right, q.x, q.y - 104); continue; }
         g.save();
         g.translate(q.x + offX, q.y - 104);
         if ((wf.id === 'w_lamp' || wf.id === 'w_lantern') && wf.right) g.scale(-1, 1);
@@ -999,6 +1030,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return Math.min(maxSize/ITEM_PX,(B*w-1.5)/rx,(B*h-1.5)/ry,reach);
     }
     // One size for all four directions, so a piece never grows or shrinks when it is turned.
+    // Rare pieces that are quietly alive: above a pivot on its own trunk the crown leans a hair and brightens, and a few
+    // of its painted petals come down. All numbers are pixels of the picture's cell. petal: cell, x, y, width, height of a
+    // petal drawn there. Nothing moves for people who ask for reduced motion.
+    const LIVE = { f_sakura: { pivot: 140, sway: .014, glow: .09, floor: 228, petal: [74, 52, 114, 15, 13], from: [[62, 78], [178, 70], [104, 100], [150, 92]] } };
+    function living(l, img, sx, sy, seed) {
+      const N = ITEM_PX, P = l.pivot, crown = () => c.drawImage(img, sx, sy, N, P + 1, 0, 0, N, P + 1);
+      c.drawImage(img, sx, sy + P, N, N - P, 0, P, N, N - P);
+      c.save();
+      c.translate(0, P); c.transform(1, 0, l.sway * Math.sin(t * 1.1 + seed), 1, 0, 0); c.translate(0, -P);
+      crown();
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha *= l.glow * (.5 + .5 * Math.sin(t * 1.6 + seed));
+      crown();
+      c.restore();
+      const [cell, px, py, w, h] = l.petal;
+      l.from.forEach(([x, y], i) => {
+        // Each falls for the first two thirds of its own seven seconds, then waits, so only a few are ever in the air.
+        const u = ((t / 7 + i * .29 + seed) % 1) * 1.5;
+        if (u >= 1) return;
+        c.save();
+        c.globalAlpha *= Math.min(1, u * 6, (1 - u) * 4);
+        c.translate(x + Math.sin(u * 8 + i) * 12 + (i % 2 ? 22 : -22) * u, y + (l.floor - y) * u);
+        c.rotate(Math.sin(u * 6 + i * 2) * 1.2);
+        c.drawImage(img, cell % 4 * N + px, Math.floor(cell / 4) * N + py, w, h, -w / 2, -h / 2, w, h);
+        c.restore();
+      });
+    }
     function grounded(id,rot,x,y,alpha) {
       const [img,cols,idx,mirror]=picture(id,rot), b=artBase(id,img,cols,idx);
       const rx=mirror?b.ry:b.rx, ry=mirror?b.rx:b.ry;
@@ -1014,7 +1071,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.beginPath(); c.ellipse(0,0,rx*k,ry*k,0,0,Math.PI*2); c.fill(); c.restore();
       }
       if (mirror) { c.translate(x,0); c.scale(-1,1); x=0; }
-      c.drawImage(img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,ITEM_PX,ITEM_PX,
+      if (LIVE[id] && !reduced) {
+        c.translate(x-b.cx*k,y-b.cy*k); c.scale(k,k);
+        living(LIVE[id],img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,(x+y*3)*.0137%1);
+      } else c.drawImage(img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,ITEM_PX,ITEM_PX,
         x-b.cx*k,y-b.cy*k,ITEM_PX*k,ITEM_PX*k);
       c.restore();
     }
@@ -1397,7 +1457,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0; tags.length = 0;
       slideAlong(dt);
       const st = getState(), objects = [], labels = [], orders = [];
-      if (!st.editMode) { told = false; if (zoom !== fit) backToFit(); }
+      // Building starts and ends at the whole diner, and so does another diner (a visit, or back from one).
+      if (!st.editMode) told = false;
+      if (!!st.editMode !== building || (st.diner || '') !== shownFor) { building = !!st.editMode; shownFor = st.diner || ''; if (zoom !== fit) backToFit(); }
+      if (sharp && zoom <= fit * 1.02) dropSharp();
+      else if (calm && !pinch && !building && Date.now() >= calm) { calm = 0; sharpen(); }
       let loud = null, mySign = null;
       const plateOf = x => { const dish = x && st.dishOf?.(x); return dish ? { dish, methods: x.methods } : null; };
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
@@ -1432,7 +1496,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       halo(ox + 548 * grow, oy + 112 * grow, 105, '#7ef0e6', .16 + .1 * Math.sin(t * 1.6));
       const z = SCALE * zoom;
       c.setTransform(z, 0, 0, z, SCALE * (CX * (1 - zoom) + pan.x), SCALE * (CY * (1 - zoom) + pan.y));
-      c.drawImage(layer.el, layer.x, layer.y, layer.w, layer.h);
+      c.drawImage((sharp || layer).el, layer.x, layer.y, layer.w, layer.h);
       for (const g of glows) halo(g.x, g.y, g.r, g.color, g.neon ? .16 + .07 * Math.sin(t * 5) * Math.sin(t * 1.3) : g.a);
 
       const layout = st.layout || [], tables = [], blocked = new Set();
@@ -1703,7 +1767,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           } else if (task?.kind === 'door') {
             // Nothing to do inside: out on the pavement, clear of the door. The first stands beside it and looks after the queue, the second calls to the street in front of it.
             // A door near the end of its wall moves the first one closer, so nobody stands past the edge of the picture.
-            const off = WALK + (task.place ? .8 : .7), half = CX / zoom - 45, [far, room] = dg.side === 'R' ? [COLS, CX + half - TX] : [ROWS, TX - CX + half];
+            const off = WALK + (task.place ? .8 : .7), half = CX / fit - 45, [far, room] = dg.side === 'R' ? [COLS, CX + half - TX] : [ROWS, TX - CX + half];
             const first = clamp(far + WALK + .7 - room / A, dg.pos - .6, dg.pos + .6), along = task.place ? Math.max(dg.pos + .9, first + 1) : first;
             gTile = dg.side === 'R' ? [COLS + off, along] : [along, ROWS + off]; kind = 'door'; key = 'door';
           } else if (myPost) {
@@ -2188,8 +2252,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           drawFurn4(id,air.x,air.y,rot);
         } else {
           const art = ART[id], w = art.wide > 1 ? 95 : 52;
-          c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);
-          c.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, -w / 2, -w / 2, w, w); c.restore();
+          if (id === 'w_puffer') drawPuffer(c, side === 'R', air.x, air.y);     // the same picture and size as on the wall, unsheared
+          else {
+            c.save(); c.transform(1, side === 'L' ? -.5 : .5, 0, 1, air.x + (art.wide > 1 ? side === 'L' ? -25 : 25 : 0), air.y);
+            c.drawImage(images.wallart, art.i % 4 * 200, Math.floor(art.i / 4) * 200, 200, 200, -w / 2, -w / 2, w, w); c.restore();
+          }
         }
       }
       if (st.editMode && st.draft) {
@@ -2224,7 +2291,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
-    return { get closeUp() { return zoom > fit * 1.15; }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
+    return { get closeUp() { return building && zoom > fit * 1.15; }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
       if (paused === !on) return;
       paused = !on;
       if (paused) { hush(); cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }
@@ -2238,5 +2305,5 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [name, fn] of Object.entries(listeners)) canvas.removeEventListener(name, fn);
     } };
   }
-  global.RIFT_SCENE = { drawCoverArt, createRestaurantRenderer, setSize, HANDS, W, get H() { return H; }, ready, tileAt, wallAt, px, route };
+  global.RIFT_SCENE = { drawCoverArt, refreshArt, createRestaurantRenderer, setSize, HANDS, W, get H() { return H; }, ready, tileAt, wallAt, px, route };
 })(window);

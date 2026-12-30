@@ -12,7 +12,7 @@ function boot(saved) {
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
   let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, furnOpen, lookOpen, recipeOpen, recipeDrawable, foodPool, handOutGifts, handOutThings, afterExpand, mergeOpen, loadState, itemsByTier, rollURRecipe, nextOpens, opensAt, dinerLevel, featureOpen, featureNeed, lockIn, comingFold, tellFeatures, offeredDaily, pick: pickItemFromCat, tierOf: materialTier, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, growIds, makeIds, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, save: () => JSON.stringify(state) };\n})();');
     vm.runInContext(s, c, { filename: f + '.js' });
@@ -32,7 +32,7 @@ const BOSS = ['ur_07', 'ur_08', 'ur_14', 'ur_19', 'ur_32'];
   once('foods', lines('OPEN_FOODS'), foods); assert.equal(foods.length, 264);
   once('furniture', lines('OPEN_FURNITURE'), D.FURNITURE.filter(f => !f.rare).map(f => f.id));
   const ids = list => list.map(x => x.id);
-  for (const [kind, list] of Object.entries({ base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS, item: D.WALL_ITEMS, front: D.FRONT_STYLES, outdoor: D.OUTDOOR_ITEMS, floor: D.FLOOR_STYLES })) once('looks ' + kind, looks[kind], ids(list));
+  for (const [kind, list] of Object.entries({ base: D.WALL_BASES, paper: D.WALL_PAPERS, color: D.WALL_COLORS, item: D.WALL_ITEMS.filter(x => !x.prize), front: D.FRONT_STYLES, outdoor: D.OUTDOOR_ITEMS, floor: D.FLOOR_STYLES })) once('looks ' + kind, looks[kind], ids(list));
   assert.equal(json(Object.keys(looks).sort()), json(Object.keys(D.OPEN_LOOKS).sort()));
   const recipes = D.COLLECTION.filter(r => !r.rare && !BOSS.includes(r.id)).map(r => r.id);
   once('recipes', lines('OPEN_RECIPES'), recipes); assert.equal(recipes.length, 98);

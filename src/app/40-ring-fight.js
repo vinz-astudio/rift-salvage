@@ -9,7 +9,8 @@
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
-    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack', 'phase-rush', 'phase-3'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
+    $('ringBanner').classList.remove('is-phase');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
@@ -146,12 +147,31 @@
     const total = b.total.toLocaleString('en-US'), el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
     if (b.scoreShown !== total) { b.scoreShown = total; el.classList?.add?.('score'); el.innerHTML = `<small>${_t('总伤害')}</small><b>${total}</b>`; }   // two rows: one long row leaves the plate
     $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
-    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
+    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
   }
   const changeText = (el, text) => { if (el && el.textContent !== String(text)) el.textContent = text; };
   const changeHtml = (el, html) => { if (el.madeOf !== html || html.includes('fired')) { el.madeOf = html; el.innerHTML = html; } };      // rapid taps repaint ten times a second; what stays the same is left alone, but a skill that fires again lights up again
+  // The fun week: the goldfish porthole in the middle, the duck tube at the left (water rises one third and one duck lights up for each hit, bottom first) and the pressure tube
+  // at the right (funLook). The ring fills with the hits. The words of the hits are the label of the duck tube. No health, charge, hearts, skills or combo.
+  // The tubes stand in the place of the two vitals (which stay hidden in this fight); art/fun-tubes.webp, cell 0 the duck tube, 1 the pressure tube, 2 the relaxed head, 3 the bursting head.
+  const funTubes = boss => `<div class="fun-tube left" id="funDucks" role="img" aria-label="${_t`命中 ${0} / ${boss.need}`}" style="--n:0"><div class="ft-body"><div class="ft-glass"><i class="ft-water"></i>${'<i class="fun-duck"></i>'.repeat(boss.need)}</div><i class="ft-art"></i></div></div>`
+    + '<div class="fun-tube right" id="funPress" aria-hidden="true"><div class="ft-body"><div class="ft-glass"><i class="ft-column"></i></div><i class="ft-art"></i><span class="ft-head"><i></i></span></div></div>';
+  function paintFun(b, boss) {
+    const hits = b.funHits || 0, tube = $('funDucks');
+    if (b.scoreShown !== hits) {
+      b.scoreShown = hits;
+      if (tube) {
+        tube.setAttribute('aria-label', _t`命中 ${hits} / ${boss.need}`); tube.style.setProperty('--n', hits);       // the water rises by a CSS transform, a duck from the bottom lights up
+        tube.querySelectorAll('.fun-duck').forEach((duck, i) => duck.classList.toggle('lit', i < hits));
+      }
+    }
+    $('enemyHpRing').style?.setProperty?.('--hp', (hits / boss.need * 100).toFixed(2));
+    changeText($('enemyPhase'), _t('娱乐周'));
+    for (const id of ['foeBuffs', 'foeDebuffs', 'arenaCombo']) changeHtml($(id), '');
+  }
   function paintArena() {
     const { battle: b, boss, rush } = activeTarget;
+    if (boss?.fun) return paintFun(b, boss);
     const { ELEMENTS } = window.RIFT_ADVENTURE;
     const phase = bossPhase(b);
     const life = b.hp + ' / ' + b.max;
@@ -166,7 +186,9 @@
       hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
       drainFoe(hpPct);
     }
-    changeText($('enemyPhase'), rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
+    changeText($('enemyPhase'), rush
+      ? (rush.phase > 1 && boss && !boss.endless ? _t`跨阶破防 · ${boss.phases[rush.phase - 1]}` : _t('破防连打'))
+      : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
@@ -194,8 +216,9 @@
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
+    const rushLabel = rush?.phase > 1 ? _t('跨阶连打') : _t('破防连打');
     const comboHtml = rush
-      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${rushLabel}</small>`
       : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
@@ -216,7 +239,9 @@
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      if (boss && phase > 1 && !activeTarget.breakNow && !rush?.phase) {
+        showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      }
     }
   }
   // Battle numbers sit on the ring band beside the pointer, so they stay off the score in the middle and on the screen.
@@ -360,11 +385,13 @@
     cue('upgrade');
   }
   // One frame loop owns the timer, including when a drawer pauses a rush.
-  function beginRush(target, finish) {
-    const duration = finish ? 1800 : 2200;
-    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush };
+  function beginRush(target, finish, phase = 0) {
+    const duration = finish ? 1800 : 2200, isPhase = !finish && phase > 1 && target.boss && !target.boss.endless;
+    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush ? D.RING.rush + (isPhase ? 250 : 0) : 0, phase };
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
+    $('captureRing').classList.toggle('phase-rush', isPhase);
+    $('captureRing').classList.toggle('phase-3', isPhase && phase >= 3);
     if (target.arena) {
       $('arenaScene')?.classList?.add?.('rushing-foe');
       $('triggerPad').classList.remove('favored');
@@ -372,6 +399,10 @@
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (isPhase) {
+      showRingBanner(target.boss.shouts[phase - 1] + ' · ' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')), phase >= 3 ? '#ff4d7a' : '#ff7849', 0);
+      $('ringBanner')?.classList?.add?.('is-phase');
+    }
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
@@ -381,7 +412,11 @@
     $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
     if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
-    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    if (isPhase) {
+      showIntro(_t('跨阶段！'), target.boss.phases[phase - 1] + '<br>' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')));
+    } else {
+      showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    }
     cue('loot');
   }
   function rushPress(target) {
@@ -429,12 +464,12 @@
     if (b.hp <= 0) return false;
     b.spent = (b.spent || 0) + elapsed;
     if (!target.boss) return false;
-    const left = Math.max(0, Math.ceil(BOSS_LIMIT - b.spent / 1000));
+    const limit = target.boss.limit || BOSS_LIMIT, left = Math.max(0, Math.ceil(limit - b.spent / 1000));
     if (left !== target.left) {
       target.left = left;
       const el = $('foeClock');
-      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= 20); }
-      if (left === 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
+      if (el) { el.textContent = '⏱ ' + Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0'); el.classList.toggle('late', left <= Math.min(20, limit / 3)); }
+      if (left === 30 && limit > 30) showRingBanner(_t('⏱ 还剩 30 秒'), '#ff7849');
     }
     if (target.boss.grow?.(b.spent / 1000)) {                              // a new ring joins with the next target
       $('captureRing').classList.add('play-' + target.boss.joined.id);
@@ -471,9 +506,11 @@
       + `<div class="pause-keys"><button class="pill-btn amber" id="pauseGo">${_t('继续')}</button>`
       + (menu.restart ? `<button class="pill-btn" id="pauseAgain">${_t('重来')}</button>` : '')
       + `<button class="pill-btn" id="pausePrep">${_t('整备')}</button><button class="pill-btn danger" id="pauseQuit">${_t('退出')}</button></div>`
+      + (window.RIFT_FUN?.book(state).lines.length ? `<button class="pill-btn pause-book" id="pauseBook">${_t('📒 借口录')}</button>` : '')       // the book of excuses, over the pause
       + `<small>${[menu.restart && !t.event ? _t('整备后换上的装备和技能，选「重来」才会生效。') : '', menu.note || ''].filter(Boolean).join('<br>')}</small></div>`;
     const still = go => () => { if (activeTarget === t && t.paused) go(); };
     $('pauseGo').onclick = still(resumeFight);
+    if ($('pauseBook')) $('pauseBook').onclick = still(openExcuses);                   // closing it leads back to this pause: the fight stays paused
     $('pausePrep').onclick = still(() => { t.prep = true; lockDock(); openDrawer('trip', 'gear'); });
     if (menu.restart) $('pauseAgain').onclick = still(() => { t.leave(); menu.restart(); });
     let sure = false;                                                        // leaving takes a second tap
@@ -515,9 +552,10 @@
     if (r.left > 0) return;
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
+    if (r.phase > 1 && $('ringBanner')) { clearTimeout(ringBannerTimer); $('ringBanner').classList.remove('is-phase'); $('ringBanner').hidden = true; }
     if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6 && !target.boss?.endless) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
-    $('captureRing').classList.remove('rushing');
+    $('captureRing').classList.remove('rushing', 'phase-rush', 'phase-3');
     $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('triggerPad').innerHTML = attackLabel(false);
     $('rightPad').innerHTML = attackLabel(true);
@@ -526,6 +564,7 @@
   function pressCapture(right = false) {
     if (mode !== 'capture' || activeTarget.paused || activeTarget.ending) return;
     if (capHoldUntil || activeTarget.intro > 0 || activeTarget.rush?.intro > 0) return void window.BistroAudio.touch?.();
+    if (activeTarget.lock > 0) return void window.BistroAudio.touch?.();      // the fun week: he is choking on the water, both keys are locked
     if (activeTarget.rush) return rushPress(activeTarget);
     judgeCaptureTap(capAngle, right);
   }
@@ -536,13 +575,14 @@
   // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
   const rollArcZone = () => {
-    if (!activeTarget?.arena) return;
+    if (!activeTarget?.arena || activeTarget.boss?.fun) return;
     // A boss of colours: the colour says which key, not the side of the ring.
     if (hasGame(activeTarget.boss, 'colour')) { activeTarget.arcZone = Math.random() < .1 ? 'purple' : Math.random() < .5 ? 'right' : 'left'; return; }
     activeTarget.arcZone = Math.random() < .22 ? 'purple' : (rightBonus() ? 'right' : 'left');
   };
   const zoneColor = zone => zone === 'purple' ? '#c85cff' : zone === 'right' ? '#ff7849' : '#3ce8ff';
   function showHandBonus() {
+    if (activeTarget?.boss?.fun) return;                                    // both keys do the same
     const zone = activeTarget?.arena ? (activeTarget.arcZone || (rightBonus() ? 'right' : 'left')) : (rightBonus() ? 'right' : 'left');
     const isPurple = zone === 'purple', right = zone === 'right';
     for (const [id, side] of [['triggerPad', false], ['rightPad', true]]) {
@@ -572,6 +612,7 @@
     else if (!target.battle) { const full = target.tInfo.fullHits || target.tInfo.hits; target.tInfo = { ...target.tInfo, fullHits: full, hits: D.ringHits(full, Math.max(state.exploreLv, target.level || 1)) }; }
     capTravel = 0; capLaps = 0; capMissed = false;
     if (target.boss?.play) { if (!target.boss.endless) target.battle.plates = target.boss.plates; placeArc(); }
+    else if (target.boss?.fun) placeFun();
     const t = target.tInfo;
     // A battle has its own stage; finds, chests and field work are one large ring with the picture and the progress in it.
     const what = target.battle ? target.enemy.name : target.job ? t.name : target.isChest ? _t('🔐 撬锁 · ') + t.name : _t`${D.rarity(t.id)}素材 · ${target.def.shape.length} 格`;
@@ -618,15 +659,16 @@
     const vital = side => `<div class="vital ${side}" ${side === 'left' ? 'id="vitalBar" role="img"' : 'aria-hidden="true"'}><b class="v-num v-guard-num"></b><div class="v-tube"><div class="v-cell v-guard"></div><div class="v-cell v-life"><i class="v-ghost"></i><i class="v-fill"></i></div></div><b class="v-num v-life-num"></b>${chips('red', 4)}</div>`;
 
     captureStage().innerHTML = target.arena ? `
-      <div class="capture-wrap arena" style="--rc:${t.color}">
+      <div class="capture-wrap arena${target.boss?.fun ? ' fun' : ''}" style="--rc:${t.color}">
         <div class="arena-scene ${target.boss ? 'giant' : ''}" data-boss="${target.boss ? target.boss.key : ''}" id="arenaScene">
           <div class="foe-corners">
             <div class="foe-corner left">
               <div class="foe-title"><b>${target.enemy.name}</b><small id="enemyPhase"></small></div>
               <div class="foe-icons" id="foeBuffs"></div>
+              ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
             </div>
             <div class="foe-corner right">
-              <div class="foe-tools">${target.boss ? '<div class="foe-clock" id="foeClock" role="timer">⏱ 2:00</div>' : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
+              <div class="foe-tools">${target.boss ? `<div class="foe-clock" id="foeClock" role="timer">⏱ ${target.boss.limit ? Math.floor(target.boss.limit / 60) + ':' + String(target.boss.limit % 60).padStart(2, '0') : '2:00'}</div>` : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
               <div class="foe-icons" id="foeDebuffs"></div>
             </div>
           </div>
@@ -639,10 +681,10 @@
           <div class="arena-banner-slot"><div class="ring-banner" id="ringBanner" role="status" hidden></div></div>
           <div class="heat-word" id="heatWord" aria-hidden="true"></div>
         </div>
-        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}
+        <div class="arena-ring-deck"><svg class="wing-console-svg" viewBox="0 0 400 180" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="wingGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1c1726"/><stop offset="100%" stop-color="#14101c"/></linearGradient></defs><path d="M 0 -16 Q 200 58 400 -16 L 400 178 Q 310 170 200 170 Q 90 170 0 178 Z" fill="url(#wingGrad)"/><path d="M 0 -16 Q 200 58 400 -16" fill="none" stroke="#b99364" stroke-width="2" stroke-opacity=".75"/><path d="M 0 178 Q 90 170 200 170 Q 310 170 400 178" fill="none" stroke="#b99364" stroke-width="1.8" stroke-opacity=".75"/></svg>${vital('left')}${vital('right')}${target.boss?.fun ? funTubes(target.boss) : ''}
           ${heatHtml()}
-          <div class="ring-stage${target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
-            <div class="ring-center"><div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
+          <div class="ring-stage${target.boss?.fun ? ' play-fun' : target.boss?.endless ? ' endless play-' + target.boss.games.join(' play-') : target.boss?.play ? ' play-' + target.boss.play + (target.boss.also ? ' play-' + target.boss.also.play : '') : ''}" id="captureRing"><i class="glow out" aria-hidden="true"></i><div class="outer-charge-ring" id="outerChargeRing" aria-hidden="true"></div>${face}${foeRing}
+            <div class="ring-center">${target.boss?.fun ? '<div class="fun-dial" id="funDial" aria-hidden="true"></div>' : ''}<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
         <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
@@ -719,7 +761,9 @@
           if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
-            beginRush(target, cleared);
+            const breakPhase = !cleared ? (target.breakPhase || 0) : 0;
+            target.breakPhase = 0;
+            beginRush(target, cleared, breakPhase);
             capRaf = requestAnimationFrame(loop);
             return;
           }
@@ -744,6 +788,15 @@
       const dt = Math.max(0, Math.min(1 / 30, (now - last) / 1000)); last = now;
       const acceleration = 1 + Math.min(capHits, t.hits - 1) * (t.accel || 0);
       target.clock = (target.clock || 0) + dt;
+      if (target.boss?.fun) {                                              // the fun week: the speed comes from his breath. The pointer and the clock go on, whatever the keys do
+        const speed = target.boss.at(target.clock);
+        capAngle = (capAngle + capDir * speed * dt + 360) % 360;
+        if (target.lock > 0) { target.lock = Math.max(0, target.lock - dt); funKeys(target); }
+        funLook(target, speed < target.boss.top * .4);
+        paintRing();
+        capRaf = requestAnimationFrame(loop);
+        return;
+      }
       const c = target.clock * (target.boss?.flow || 1), wild = hasGame(target.boss, 'wild');
       const tide = !target.boss ? 1 : 1 + target.boss.tide * (wild ? .62 * Math.sin(c * 2.1) + .38 * Math.sin(c * 5.3 + 1.7) : Math.sin(c * 2.6));
       target.tide = tide;
@@ -774,6 +827,7 @@
     capAngle = angle;
     const diff = (angle - capTargetDeg + 360) % 360;
     const hit = diff <= captureSpan();
+    if (activeTarget.boss?.fun) return judgeFun(hit);
     if (activeTarget.battle) return judgeBattle(hit, hit && Math.abs(diff - captureSpan() / 2) <= captureSpan() * activeTarget.battle.core() / 2, right);
     if (!hit || capTravel>720 || Math.abs(diff-captureSpan()/2)>captureSpan()*.2) perfect=false;
     capHoldUntil = performance.now() + 115;
@@ -822,6 +876,23 @@
       { transform: 'none' }
     ], heavy ? activeTarget.arena ? 270 : 190 : 120);
   }
+  // The fun week: a hit counts and the next arc is put ahead; a miss locks both keys for a second while the pointer and the clock go on.
+  // There is no pause of the pointer after a press (capHoldUntil), and nothing but the hits and the time of the last one is kept.
+  function judgeFun(hit) {
+    const t = activeTarget, b = t.battle, boss = t.boss, deg = capAngle;
+    b.funPresses++;
+    if (!hit) {
+      t.lock = boss.lock; funKeys(t); funSay(t, 'miss');
+      tapReact(deg, 'miss'); tipPop(deg, _t('呛到水'), 'miss'); cue('miss'); impact([60, 30, 60], true);
+      return;
+    }
+    b.funHits++; b.funLast = Math.min(boss.limit * 1000, Math.round(b.spent || 0));
+    placeFun();
+    tapReact(deg, 'plain'); cue('hit'); impact(42);
+    paintScore();
+    if (b.funHits >= boss.need) endFight(t, true, () => t.finish(true));
+    else funSay(t, b.funHits === 1 ? 'hit' : 'hit2');
+  }
   function judgeBattle(hit, sharp, right = false, late = false) {
     const was = activeTarget.battle.combo, deg = capAngle;
     const b = activeTarget.battle, phase = bossPhase(b), foe = activeTarget.boss?.play ? activeTarget.boss : null, fake = activeTarget.fake;
@@ -843,7 +914,10 @@
       }
       r.dealt = b.dealt;
     }
-    if (activeTarget.boss && bossPhase(b) !== phase) activeTarget.breakNow = true;
+    if (activeTarget.boss && bossPhase(b) !== phase) {
+      activeTarget.breakNow = true;
+      if (!activeTarget.boss.endless) activeTarget.breakPhase = bossPhase(b);
+    }
     b.fired = r.fired;
     // Only freeze the judged frame. Skill names and damage outlive hit stop.
     const isCrit = !!(r.crit || sharp);

@@ -9,7 +9,7 @@ vm.runInContext('Date.now = () => wall()', c);
 const weeks = {}, blocked = [], sorted = w => Object.values(weeks[w] || {}).sort((a, b) => b.score - a.score);
 c.window.RiftCloud = { user: { uid }, social: { shop: async () => null, inbox: async () => [], notices: async () => [] }, ranks: { put: async () => {}, top: async () => [], of: async () => [], blocked: async () => blocked,
   eventPut: async (w, row) => { weeks[w] ??= {}; if (row) weeks[w][uid] = { ...row, scoreAt: now }; else delete weeks[w][uid]; }, eventTop: async (w, n) => sorted(w).slice(0, n), eventOf: async (w, ids) => sorted(w).filter(r => ids.includes(r.uid)) } };
-for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
+for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 let fight = null; const G = c.window.RIFT_GAME; c.window.RIFT_GAME = Object.create(G, { synced: { get: () => synced }, frenzy: { value: (spec, done) => { fight = { spec, done }; return true; } } });
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
 const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML + get('socialFoot').innerHTML;
@@ -149,13 +149,14 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
   await rest(); delete weeks[E.FIRST + 1]; s.honors.off = true; await T.send(); assert(!weeks[E.FIRST + 1]); s.honors.off = false; await T.send(); assert.equal(weeks[E.FIRST + 1][uid].score, 80000);
   get('socialTabs').dataset.page = 'event'; await T.load(); assert(page().includes('80,000')); T.draw();
   assert(page().includes('护盾、弹反和回心不限次数。失误时不会造成伤害') && !page().includes('只能救'), 'week 2 tells there is no cap');
+  assert(page().includes('每周结算奖励'));                 // looked at here: the week after this one is a fun week, which has a page of its own
 
   // From week 2 on: no materials with the medals; the finished week pays for its best mark alone, and again for a place among the first ten.
   { const h = s.honors, wk = E.record(s).week; assert.equal(wk, E.FIRST + 1); assert(E.eventOf(wk).goals.every(g => !g.gift) && E.eventOf(E.FIRST).goals[0].gift === 10); assert.equal(h.prizes?.length || 0, 0, 'week 1 stays as it was');
     h.event.pay = 5000; await T.send(); for (let i = 0; i < 9; i++) weeks[wk]['p' + i] = { uid: 'p' + i, code: 'ABCD2345', name: 'p', look: 1, frame: '', medals: [], score: i ? 100 + i : 90000, scoreAt: 1 };
     H.wear(s, ''); now = E.endOf(wk) + 5; await rest(); assert.equal(JSON.stringify(h.prizes), JSON.stringify([{ week: wk, mark: 3, pay: 5000 }, { week: wk, place: 2 }])); assert.equal(h.frame, ''); assert(mails().some(t => t.includes('第 2 名'))); await rest(); assert.equal(h.prizes.length, 2, 'once');
     assert.equal(JSON.stringify(H.normalize(JSON.parse(JSON.stringify(h))).prizes), JSON.stringify(h.prizes)); assert.equal(H.normalize({ prizes: [{ week: 3, mark: 9 }, { week: 3, place: 11 }, null, { place: 1 }] }).prizes.length, 0);
-    get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('data-eprize="1"') && page().includes('每周结算奖励') && page().includes('去挑选'));
+    get('socialTabs').dataset.page = 'event'; T.draw(); assert(page().includes('data-eprize="1"') && page().includes('去挑选'));
     // Chosen things are ones the player has seen; vessels and evolved finds are never offered.
     const D = G.D, five = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 4 && !id.endsWith('__up')), six = Object.keys(D.ITEMS).filter(id => D.ITEMS[id].tier === 5 && !id.endsWith('__up'));
     s.discoveredItems = [five[0]]; const [mark, place] = h.prizes; assert.equal(E.offers(s, 4).join(), five[0]); assert.equal(E.offers(s, 5).length, 0);
@@ -165,6 +166,7 @@ const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () =>
     assert.equal(h.prizes.length, 1); assert.equal(E.fetchPrize(s, mark, {}), null, 'gone');
     const drawn = E.fetchPrize(s, place, { either: { side: 'item' } }); assert.equal(sum(drawn.things), 200); assert(Object.keys(drawn.things).every(id => six.includes(id)), 'nothing seen: one by lot'); assert.equal(h.prizes.length, 0);
     // First place: the frame of the champion for a week, then the old one again. Below bronze a place pays nothing.
+    now = E.endOf(E.record(s).week) + 5;                       // past the fun week, which has no damage and no marks (tests/fun.cjs)
     const week = E.record(s).week; E.finish(s, week, E.eventOf(week).goals[0].need + 1); await T.send(); H.wear(s, 'rave1'); const old = h.frame; now = E.endOf(week) + 5; await rest();
     assert.equal(JSON.stringify(h.prizes.map(p => p.place ?? p.mark)), '[0,1]'); assert.equal(h.frame, 'champ'); assert(H.look(s, G.codexBook(true)).find(m => m.id === 'champ').got); H.note(s); assert.equal(h.frame, 'champ'); now += 7 * 86400000; H.note(s); assert.equal(h.frame, old); assert(!h.got.champ);
     // The page: bronze is taken at one tap, the first place asks for a material and a part of the body.

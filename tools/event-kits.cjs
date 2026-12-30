@@ -1,7 +1,7 @@
 // Weekly event: searches the best kits for players who aim and for one who hammers, with the real rules. node tools/event-kits.cjs, from the repository root (minutes).
 const fs=require('fs'),vm=require('vm');const noop=()=>{};
 const c=vm.createContext({console,performance,localStorage:{getItem:()=>null,setItem:noop},document:{getElementById:()=>null,addEventListener:noop},navigator:{}});c.globalThis=c;c.window=c;c.addEventListener=noop;
-for(const f of['data','items-extra','recipes-ur','adventure','honors','events']){let s=fs.readFileSync(f+'.js','utf8');if(f==='events')s=s.replace("const EARLY =","global.__RUN = RUN; const EARLY =");vm.runInContext(s,c);}
+for(const f of['data','items-extra','recipes-ur','adventure','honors','fun','events']){let s=fs.readFileSync(f+'.js','utf8');if(f==='events')s=s.replace("const EARLY =","global.__RUN = RUN; const EARLY =");vm.runInContext(s,c);}
 const E=c.RIFT_EVENTS,A=c.RIFT_ADVENTURE,RUN=c.__RUN,R=Math.random,bt=(a,b)=>a+R()*(b-a),gauss=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(6.2832*R());
 const G={F:1,open:true};
 function run(ev,third,kit,P){

@@ -72,7 +72,7 @@
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
   // A piece that stands on a rug now (rugs are the floor's bottom layer, D.isRug).
   const onRug = () => S().layout.some(n => !D.isRug(n) && S().layout.some(r => D.isRug(r) && D.floorCells(n).some(([x, y]) => D.covers(r, x, y)))) ? 1 : 0;
-  const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+  const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;
   const pots = () => S().unlockedUtensils.filter(id => D.UTENSILS.some(u => u.id === id && !u.starter)).length;
   const GRADES = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const rated = grade => Object.values(S().bestGrades || {}).some(g => GRADES.indexOf(g) >= GRADES.indexOf(grade)) ? 1 : 0;
@@ -122,7 +122,7 @@
       ['cook', _t('做出 1 道菜'), _t('放食材，开火，变成「香熟」就停火，再点「出菜」。'), () => n('cook_dish'), 1, cook(_t('放食材，点「开火」，「香熟」时停火，再出菜'))],
       ['two', _t('做一道有两样食材的菜'), _t('先放的是主材，后放的是副材。难熟的先下锅。调味不算。'), () => some(d => foods(d) > 1), 1, cook(_t('放两样食材，一起做熟再出菜'))]
     ], [
-      ['ways', _t('一道菜用两种手法'), _t('点「换手法」，一道菜最多做 8 步。手法会改变口感。'), () => some(d => new Set(d.methods || []).size > 1), 1, cook(_t('做完一步，点「换手法」再做一步'))],
+      ['ways', _t('一道菜用两种手法'), _t('点「换手法」，一道菜最多做 8 步。手法会改变外层或里层的口感。'), () => some(d => new Set(d.methods || []).size > 1), 1, cook(_t('做完一步，点「换手法」再做一步'))],
       ['star3', _t('做出 3 颗橘子的菜'), _t('越接近食材最好吃的焦度，合上的「喜欢」越多，星级越高。'), () => stars('edibleStars'), 3, cook(_t('换个停火的时间再试，食材旁有它的「喜欢」'))]
     ], [
       ['star5', _t('做出 5 颗橘子的菜'), _t('每样食材都要刚好，再合上 3 样「喜欢」。熟得不一样快时，用「放一旁」分开处理。'), () => stars('edibleStars'), 5, cook(_t('换个停火的时间再试，食材旁有它的「喜欢」'))],

@@ -20,7 +20,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     codex: _t('收集过的图鉴项目，自创菜不算。'), fame: _t('餐厅现在的名声。名声像餐厅评分，看最近 300 位客人，会升也会降。'),
     boss: _t('困难难度最快的击败时间，限时 2 分钟。'), fans: _t('有多少位完成主线的玩家来点过餐。')
   };
-  const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : num(v);
+  // A score of the fun week (fun.js) is hits and the time of the last one, not a number; ordinary damage never gets near it, so it is read by its size.
+  const funOf = (key, v) => key === 'score' && global.RIFT_FUN?.readScore(v) ? global.RIFT_FUN : null;
+  const num = n => Math.floor(n).toLocaleString('en-US'), show = (key, v) => low(key) ? _t`${v.toFixed(1)} 秒` : funOf(key, v)?.text(v) || num(v);
   const CODEX_MOST = 574;   // the rules on the server (firestore.rules) take no higher number; the codex has grown past it. Raise both together.
   const gap = (key, d, place) => !d ? _t`和第 ${place} 名同分，对方先到` : key === 'codex' ? _t`再收集 ${num(d)} 项追上第 ${place} 名` : key === 'fame' ? _t`名声再涨 ${num(d)} 追上第 ${place} 名`
     : key === 'score' ? _t`再多打 ${num(d)} 伤害追上第 ${place} 名` : key === 'fans' ? _t`再来 ${num(d)} 位客人追上第 ${place} 名` : _t`再快 ${d.toFixed(1)} 秒追上第 ${place} 名`;
@@ -100,11 +102,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Pictures come from the sheets the rest of the game uses; the bosses are drawn by app.js.
     const pic = id => id === 'boss' ? G.icon(A.BOSSES.find(b => b.key === boss).icon) : `<i class="rank-pic ${id}" aria-hidden="true"></i>`;
     const under = (r, key) => key === 'fame' ? (r.codex ? pic('codex') + num(r.codex) : '') : r.fame ? pic('fame') + num(r.fame) : '';
-    const chase = (rows, at, key, place) => { const up = rows[at - 1]; return up && place === at + 1 ? gap(key, Math.round(Math.abs(up[key] - rows[at][key]) * 10) / 10, at) : ''; };
+    const chase = (rows, at, key, place) => { const up = rows[at - 1]; if (funOf(key, rows[at][key])) return up && place === at + 1 ? funOf(key, rows[at][key]).chase(up[key], rows[at][key], at) : ''; return up && place === at + 1 ? gap(key, Math.round(Math.abs(up[key] - rows[at][key]) * 10) / 10, at) : ''; };
+    // Under the name of everybody who won the fun week: the excuse of the boss. They own it by winning; nothing but the score is sent.
+    const excuse = (key, v) => { const line = funOf(key, v)?.excuse(v); return line ? `<small class="fun-excuse">“${raw(line)}”</small>` : ''; };
     // One line of a list, here and on the event page. The event has no bar of its own for the player, so their line says how far the next one is.
     function lineOf(r, i, rows, key, place) {
       const me = r.uid === user().uid, tag = me ? 'div' : 'button', sub = (me && key === 'score' && chase(rows, i, key, place)) || under(r, key);
-      return `<${tag} class="rank ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="rank-no n${place}">${place}</span>${H.face(r.look, r.frame, 42)}<span class="rank-who"><b>${raw(r.name)}</b>${r.diner ? `<small class="rank-diner">🏪 ${raw(r.diner)}</small>` : ''}<small>${sub}</small></span><span class="rank-score"><b>${show(key, r[key])}</b>${me ? '' : `<small>${_t('拜访')} ›</small>`}</span></${tag}>`;
+      return `<${tag} class="rank ${me ? 'me' : ''}" ${me ? '' : `data-rgo="${esc(r.uid)}"`}><span class="rank-no n${place}">${place}</span>${H.face(r.look, r.frame, 42)}<span class="rank-who"><b>${raw(r.name)}</b>${r.diner ? `<small class="rank-diner">🏪 ${raw(r.diner)}</small>` : ''}<small>${sub}</small>${excuse(key, r[key])}</span><span class="rank-score"><b>${show(key, r[key])}</b>${me ? '' : `<small>${_t('拜访')} ›</small>`}</span></${tag}>`;
     }
     // The first three stand on the podium, in front of the frame they wear. Written in order, styles.css puts the first in the middle.
     function spotOf(r, i, key) {

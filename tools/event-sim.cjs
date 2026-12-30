@@ -1,7 +1,7 @@
 // Weekly event, simulated player: node tools/event-sim.cjs <runs>, from the repository root. Compares with REACH in events.js (v13.71).
 const fs=require('fs'),vm=require('vm');const noop=()=>{};
 const c=vm.createContext({window:{},console,performance,localStorage:{getItem:()=>null,setItem:noop},document:{getElementById:()=>null,addEventListener:noop},navigator:{}});c.globalThis=c;c.window=c;c.addEventListener=noop;
-let src={};for(const f of['data','items-extra','recipes-ur','adventure','honors','events'])src[f]=fs.readFileSync(f+'.js','utf8');
+let src={};for(const f of['data','items-extra','recipes-ur','adventure','honors','fun','events'])src[f]=fs.readFileSync(f+'.js','utf8');
 src.events=src.events.replace("const EARLY =","global.__RUN = RUN; const EARLY =");
 for(const f in src)vm.runInContext(src[f],c,{filename:f});
 const E=c.RIFT_EVENTS,A=c.RIFT_ADVENTURE,RUN=c.__RUN,R=Math.random,bt=(a,b)=>a+R()*(b-a);

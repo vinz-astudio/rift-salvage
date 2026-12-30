@@ -10,13 +10,41 @@
   }
   $('goldTop').onclick = () => showGold($('goldFull').hidden);
   document.addEventListener('pointerdown', e => { if (!$('goldFull').hidden && !e.target?.closest?.('#goldTop')) showGold(false); });
-  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js).
+  // The player's face in the top left corner, with the frame worn. It opens the player's own pages (social.js). Once an excuse is owned (fun.js) the tail of a red ribbon
+  // peeks out under the lower right of the portrait, like a bookmark in a book: it is behind the face, takes no touch, and the book itself is on the player's page.
   let meShown = '';
   function paintMe() {
-    const H = window.RIFT_HONORS, frame = H.of(state).frame, now = state.bossSprite + '|' + frame;
+    const H = window.RIFT_HONORS, frame = H.of(state).frame, marked = window.RIFT_FUN?.book(state).lines.length ? 1 : 0, now = state.bossSprite + '|' + frame + '|' + marked;
     if (now === meShown) return;
-    meShown = now; $('btnMe').innerHTML = H.face(state.bossSprite, frame, 36);
+    meShown = now; $('btnMe').innerHTML = (marked ? '<i class="me-ribbon" aria-hidden="true"></i>' : '') + H.face(state.bossSprite, frame, 36);
   }
+  // One sheet, the game's own card (ASK): the bookmarks of the bosses beaten in a centred row (fun.js excuseCard), always one back card at the end; a tap on a front puts it on
+  // the lips (honors.fun.say), "on the lips" is what a lost fight says (adventure.js). Opened from the pause of a fight and from the player's page. Closing leads back to where
+  // it came from, a paused fight stays paused. Gives the promise of the card.
+  function openExcuses() {
+    window.RIFT_HONORS.of(state);
+    const F = window.RIFT_FUN, book = F.book(state);
+    if (!book.lines.length) return Promise.resolve();
+    const cards = book.lines.map(l => F.excuseCard(l, { on: l.on })).join('') + F.excuseCard(null, { back: true, text: _t('下一句，等下一只怪家伙') });
+    return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet', text: `<span class="excuse-shelf${book.lines.length === 1 ? ' one' : ''}">${cards}</span>` });
+  }
+  // One bookmark, large enough to read. Every small one opens it: data-tag holds the id of its boss, anybody's. own: from the player's own page, with a key to the whole book.
+  function openTag(id, own = false) {
+    const F = window.RIFT_FUN, line = F.lineOf(id);
+    if (!line) return Promise.resolve();
+    let more = false;
+    const shown = ASK.sure({ title: line.name, html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet one-tag', text: F.excuseCard(line, { small: true, attr: '', cls: 'big-tag' }) + (own ? `<button type="button" class="pill-btn tag-book" id="tagBook">${_t('📒 借口录')}</button>` : '') });
+    if (own && $('tagBook')) $('tagBook').onclick = () => { more = true; document.querySelector('.ask-modal.open [data-ask="yes"]')?.click(); };
+    return shown.then(() => more ? openExcuses() : undefined);
+  }
+  document.addEventListener('click', e => {
+    const tag = e.target?.closest?.('[data-tag]');
+    if (tag) { cue('tap'); openTag(tag.dataset.tag); return; }
+    const row = e.target?.closest?.('[data-excuse]');
+    if (!row || !window.RIFT_FUN.choose(state, row.dataset.excuse)) return;
+    cue('tap'); saveState();
+    document.querySelectorAll('.excuse-card[data-excuse]').forEach(b => { const on = b === row; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  });
   // The sign with the name of the diner, below the time of day. It is painted like the shop front the player chose (state.front), and says how busy it is. A press gives it another name.
   let signShown = null, signNews = '', signFront = '';
   function paintSign() {

@@ -187,7 +187,8 @@
     const way = toPage('rest', 'btnKitchen', 'kitchen', 'market', _t('后厨管理'), _t('食材市场'));
     if (way) return way;
     // This hour's market may hold none of what the menu needs. Then it is ordered.
-    if (has('#btnBuyOnce:not(:disabled)')) return ['#btnBuyOnce', _t('点「按菜谱采购一次」')];
+    // The key lies in a fold, which is closed at first: then the light is on its title.
+    if (has('#btnBuyOnce:not(:disabled)')) return has('[data-fold="market"]:not([open]) #btnBuyOnce') ? ['[data-fold="market"] summary', _t('点开「按菜谱采购」')] : ['#btnBuyOnce', _t('点「按菜谱采购一次」')];
     if (!has('[data-order-tab="1"].on')) return ['[data-order-tab="1"]', _t('这一轮没有要的，点「指定订货」')];
     if (!has('[data-order-cat="menu"].on')) return ['[data-order-cat="menu"]', _t('点「菜谱需要」')];
     return has('[data-order-id]:not(:disabled)') ? ['[data-order-id]:not(:disabled)', _t('订一样菜单要用的食材')] : ['', _t('金币不够，等客人结账再来')];
@@ -378,7 +379,7 @@
     { id: 'tools', aim: '[data-make=*', pages: [['@.card-row', _t('每件厨具都带来新的手法，能做出新的菜。')], ['@.card-row', _t('下面是要用的材料：绿色够了，红色还缺。')]] },
     { id: 'layout', aim: '#btnEditLayout', pages: [['', _t('「布置」可以摆放、移动和收回家具。')]] },
     { id: 'drag', aim: '#buildTray .ready', pages: [['', _t('按住这张卡片，拖到店里的空格，再放手。')], ['', _t('格子太小，就用双指放大画面。')], ['', _t('列表里有库存的卡片，也可以直接按住拖进去。')]] },
-    { id: 'way', aim: '#btnLabMethod', in: ['soup'], pages: [['', _t('手法决定口感，也决定熟得多快。')], ['', _t('直火很快，容易焦。水煮比较慢，好控制。')]] },
+    { id: 'way', aim: '#btnLabMethod', in: ['soup'], pages: [['', _t('手法决定口感，也决定熟得多快。')], ['', _t('「外」是改变外层，「里」是改变里层。')], ['', _t('直火很快，容易焦。水煮比较慢，好控制。')]] },
     { id: 'pantry', aim: '[data-stock]', pages: [['.stock-sum', _t('这里先说哪一类最缺，点分类就只看那一类。')], ['', _t('右边是现有几份，下面写着多久会用完。')], ['', _t('点开就看得到它去哪里找。')]] },
     { id: 'buy', aim: '#btnBuyOnce:not(:disabled)', pages: [['', _t('照菜单的需要，一次买齐。请了厨师，也会定时自动进货。')]] },
     { id: 'order', aim: '[data-order-tab="1"]', pages: [['', _t('市场每小时换一批，不一定有你要的。')], ['', _t('「指定订货」想要什么都能订，但比较贵。')]] },

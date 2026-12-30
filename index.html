@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="废土餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土餐厅 · PWA v14.15</title>
+  <title>废土餐厅 · PWA v14.16</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=14.15" />
+  <link rel="stylesheet" href="./styles.css?v=14.16" />
   <script>
     // In a browser this address shows only how to install the game (install.js). Signing in and playing need the installed app.
     // Local servers play at once, for work on the game; add ?install there to see the install page.
@@ -103,8 +103,10 @@
           <div class="visit-bar" id="visitBar" hidden></div>
           <div class="trader-call" id="traderCall" hidden></div>
         </div>
-        <div class="live-ticker" id="liveTicker">欢迎光临废土餐厅，等待首位次元旅人…</div>
+        <button type="button" class="live-ticker" id="liveTicker">欢迎光临废土餐厅，等待首位次元旅人…</button>
       </section>
+      <!-- The last notes of the line above, opened by a tap on it (src/app/D3-live-log.js) -->
+      <div class="live-log" id="liveLog" hidden><div class="live-log-list" id="liveLogList"></div></div>
 
       <!-- Pure AR Explore View (Camera Only) -->
       <section class="ar-view" id="arView" style="display:none;">
@@ -505,26 +507,26 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=14.15"></script>
-  <script src="./i18n.js?v=14.15"></script>
-  <script src="./data.js?v=14.15"></script>
-  <script src="./items-extra.js?v=14.15"></script>
-  <script src="./recipes-ur.js?v=14.15"></script>
-  <script src="./dish-notes.js?v=14.15"></script>
-  <script src="./talk-people.js?v=14.15"></script>
-  <script src="./talk-diner.js?v=14.15"></script>
-  <script src="./talk-stories.js?v=14.15"></script>
-  <script src="./talk.js?v=14.15"></script>
-  <script src="./plating-data.js?v=14.15"></script>
-  <script src="./plating.js?v=14.15"></script>
-  <script src="./iso-scene.js?v=14.15"></script>
-  <script src="./feedback.js?v=14.15"></script>
-  <script src="./adventure.js?v=14.15"></script>
+  <script src="./lang-en.js?v=14.16"></script>
+  <script src="./i18n.js?v=14.16"></script>
+  <script src="./data.js?v=14.16"></script>
+  <script src="./items-extra.js?v=14.16"></script>
+  <script src="./recipes-ur.js?v=14.16"></script>
+  <script src="./dish-notes.js?v=14.16"></script>
+  <script src="./talk-people.js?v=14.16"></script>
+  <script src="./talk-diner.js?v=14.16"></script>
+  <script src="./talk-stories.js?v=14.16"></script>
+  <script src="./talk.js?v=14.16"></script>
+  <script src="./plating-data.js?v=14.16"></script>
+  <script src="./plating.js?v=14.16"></script>
+  <script src="./iso-scene.js?v=14.16"></script>
+  <script src="./feedback.js?v=14.16"></script>
+  <script src="./adventure.js?v=14.16"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=14.15';
+      const url = './cloud-sync.js?v=14.16';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -544,19 +546,20 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=14.15"></script>
-  <script src="./boards.js?v=14.15"></script>
-  <script src="./events.js?v=14.15"></script>
-  <script src="./duel.js?v=14.15"></script>
-  <script src="./duel-stage.js?v=14.15"></script>
-  <script src="./app.js?v=14.15"></script>
-  <script src="./visit.js?v=14.15"></script>
-  <script src="./social.js?v=14.15"></script>
-  <script src="./help.js?v=14.15"></script>
-  <script src="./guide.js?v=14.15"></script>
-  <script src="./story.js?v=14.15"></script>
-  <script src="./lessons.js?v=14.15"></script>
+  <script src="./honors.js?v=14.16"></script>
+  <script src="./boards.js?v=14.16"></script>
+  <script src="./fun.js?v=14.16"></script>
+  <script src="./events.js?v=14.16"></script>
+  <script src="./duel.js?v=14.16"></script>
+  <script src="./duel-stage.js?v=14.16"></script>
+  <script src="./app.js?v=14.16"></script>
+  <script src="./visit.js?v=14.16"></script>
+  <script src="./social.js?v=14.16"></script>
+  <script src="./help.js?v=14.16"></script>
+  <script src="./guide.js?v=14.16"></script>
+  <script src="./story.js?v=14.16"></script>
+  <script src="./lessons.js?v=14.16"></script>
   </template>
-  <script src="./install.js?v=14.15"></script>
+  <script src="./install.js?v=14.16"></script>
 </body>
 </html>

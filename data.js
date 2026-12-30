@@ -135,8 +135,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const WALL_ITEMS = [
     ['w_window', _t('木框亮窗'), 600, 2], ['w_porthole', _t('黄铜舷窗'), 500, 1], ['w_buswindow', _t('巴士车窗'), 800, 2], ['w_lamp', _t('铜管壁灯'), 400, 1],
     ['w_lantern', _t('琥珀挂灯'), 450, 1], ['w_sunset', _t('断桥落日画'), 900, 1], ['w_portrait', _t('机器人肖像'), 900, 1], ['w_neon', _t('面碗霓虹'), 1500, 2],
-    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
-  ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
+    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1],
+    ['w_puffer', _t('不需要换气的河豚'), 0, 1, true]
+  ].map(([id, name, cost, wide, prize]) => ({ id, name, cost, wide, ...(prize ? { prize: true } : {}) }));
+  // prize: given once by the first win over the puffer of the fun week (fun.js, gift), never bought, found, sold or opened by a level. It has no bonus.
 
   // Every piece that is bought also takes a few of the plainest materials (grey ones, found from the first area on).
   const DECOR_MATS = {
@@ -146,7 +148,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     o_postbox: { rust_plate: 2, rust_nail: 1 }, o_clock: { rust_plate: 1, broken_glass: 1 }, o_menu: { char_wood: 2, cardboard_box: 1 }, o_sign: { char_wood: 2, rust_nail: 2 },
     o_lantern: { old_cloth: 1, char_wood: 1 }, o_planter: { rubber_tire: 1, wet_mud: 2 }, o_arrow: { rust_plate: 2, rust_nail: 1 }, o_holo: { broken_glass: 2, rust_plate: 2 }
   };
-  for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id];
+  for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id] || {};   // a prize piece costs nothing
 
   // Two fronts for each level of `lure`; the one brings decor (the rating, FAME), the other patience.
   const FRONT_STYLES = [
@@ -579,7 +581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'quantum', name: _t('裂隙量子料理台'), ico: '⚛️', starter: false, goldCost: 1200,
-      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，污染降 30%，还会补上一种合适的口感！'),
+      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，污染降 30%，还会补上一种已知喜欢的口感！'),
       cost: { old_battery: 3, copper_coil: 2, broken_glass: 2 },
       methods: [{ id: 'quantum_cook', name: _t('量子精控'), kind: 'target_heat', limitMult: 1.7, pollMult: 0.7, widen: 65 }]
     }
@@ -605,7 +607,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function getItemBasePrice(id) {
     const def = ITEMS[id];
     if (!def) return 10;
-    const tierBase = [14, 34, 80, 190, 500, 1200][def.tier] || 14;
+    const tierBase = def.curio ? 2900 : [14, 34, 80, 190, 500, 1200][def.tier] || 14;      // a copy of a curio food is worth more than any VI food
     const catMult = def.cat === 'junk' ? 0.85 : (def.cat === 'season' ? 0.9 : 1.1);
     return Math.round(tierBase * catMult);
   }
@@ -859,11 +861,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Where the cook works: in front of the stove, the side its face shows.
   const stoveTile = node => cashierTile({ ...node, rot: (node.rot || 0) + 2 });
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
-  // Gentle price-elasticity order weights by a dish's highest-tier ingredient: I-IV daily dishes 1.0, V (gold) 0.5, VI (red) 0.3.
-  const ORDER_WEIGHT = [1, 1, 1, 1, .5, .3];
+  // Gentle price-elasticity order weights by a dish's highest-tier ingredient: I-IV daily dishes 1.0, V (gold) 0.5, VI (red) 0.3, with a copied curio food 0.1.
+  const ORDER_WEIGHT = [1, 1, 1, 1, .5, .3], CURIO_WEIGHT = .1;
   function dishOrderWeight(dish) {
     let top = 0;
     for (const id of Object.keys(dish?.materials || {})) {
+      if (ITEMS[id]?.curio) return CURIO_WEIGHT;
       const t = ITEMS[id]?.tier || 0;
       if (t > top) top = t;
     }
@@ -1049,6 +1052,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['ur_03', 'recipe', 'plant', .002, '', '', 1],
     ['ur_30', 'recipe', 'fight', .003, '', '', 1]
   ].map(([id, tab, on, p, name, desc, own], i) => ({ id, tab, on, p, name, desc, own: !!own, i }));
+  // Copies of the three curio foods (D.CURIOS, items-extra.js): the first one of each is only ever found, never made. Once it is found, copies drop: per catch on a cruise
+  // of scan level `cruiseLevel`, and per win by hand at 地狱 rated SSS (`boss`). `count` pieces of one of the found ones, drawn evenly.
+  const CURIO_DROP = { cruise: .01, cruiseLevel: 5, boss: .1, count: 10 };
   const rarePic = id => { const i = RARES.findIndex(r => r.id === id); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
   // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
   const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
@@ -1227,12 +1233,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // `cancels` lets them meet (Vinz, 2026-12-26); lying in the same pot does nothing.
   const REMOVES = { P: 'p', M: 'm', N: 'nN', s: 'S', w: 'W', b: 'B', h: 'H', t: 'T', o: 'O' };
   const TEX_OPPOSITE = { h: 's', s: 'h', d: 'w', w: 'd', r: 'g', g: 'r' };
-  // Textures a technique gives. '?' brings out one liked texture the food does not have yet.
+  // Textures a technique gives. '?' brings out one texture the player knows the food likes and it does not have yet.
   const METHOD_TEX = {
     flame: 'c', coat: 'w', quick_cure: 'e', pan_sear: 'r', boil: 'sw', deep_fry: 'cr', precision_bake: 'd', freeze: 'h', grind: 'g', meld: '', deep_pickle: 's',
     smoke: 'dh', steam: 'gw', water_bath: 'se', pulse_heat: 'es', cryo_blast: 'hr', solar_roast: 'dc', purify_spin: 'd', kiln_bake: 'ch', quantum_cook: '?'
   };
-  const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, Object.assign(m, { tex: METHOD_TEX[m.id] })])));
+  // Where a technique works (Vinz, 2026-12-30): open fire, hot fat, smoke, a coat and a shock of cold reach the outside; the others the inside.
+  const OUTSIDE = ['flame', 'coat', 'pan_sear', 'deep_fry', 'smoke', 'solar_roast', 'kiln_bake', 'cryo_blast'];
+  const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, Object.assign(m, { tex: METHOD_TEX[m.id], out: OUTSIDE.includes(m.id) })])));
   const isSpice = id => !!ITEMS[id]?.isSeasoning;
   // Filled in items-extra.js. Better food has more suitable ways, and the codex always keeps 1 to 3 of them back.
   const TASTE = {}, NO_TASTE = { flav: '', tex: '', own: '', traits: '' }, HIDDEN_WAYS = [1, 1, 2, 2, 3, 3];
@@ -1256,11 +1264,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = tasteOf(id), hidden = t.tex ? HIDDEN_WAYS[ITEMS[id].tier] : 0, got = foundOf(id);
     return { ...t, hidden: hidden - got.f.length - got.t.length, tex: t.tex.slice(0, t.tex.length - Math.ceil(hidden / 2)) + got.t, flav: t.flav.slice(0, t.flav.length - Math.floor(hidden / 2)) + got.f, found: got.f + got.t, fresh: got.n };
   }
-  // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength).
+  // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength;
+  // a capital letter is outside, a small one inside), and which of its own textures are gone.
   // Cancelling changes its traits and a seasoning's flavours: then t and f say what they are now.
-  const labItem = (id, n = 1) => ({ id, n, h: 0, k: 1, p: 1, a: 0, x: {} });
+  const labItem = (id, n = 1) => ({ id, n, h: 0, k: 1, p: 1, a: 0, x: {}, gone: '' });
   const labLimit = it => Math.round(ITEMS[it.id].charLimit * it.k);
-  const labTextures = it => [...new Set([...tasteOf(it.id).own].filter(t => !it.x[TEX_OPPOSITE[t]]).concat(Object.keys(it.x)))];
+  // Some food likes one texture outside and its opposite inside: the first two letters of its row. Each counts only on its own side.
+  const texPair = id => { const [a, b] = tasteOf(id).tex; return a && TEX_OPPOSITE[a] === b ? a + b : ''; };
+  const texAt = (t, out) => out ? t.toUpperCase() : t.toLowerCase(), isOut = key => key !== key.toLowerCase();
+  const texFits = (id, key) => { const pair = texPair(id), t = key.toLowerCase(); return !pair.includes(t) || (pair[0] === t) === isOut(key); };
+  // The side a texture goes to when no technique says so.
+  const texHome = (id, t) => texAt(t, texPair(id).includes(t) ? texPair(id)[0] === t : 'crdhw'.includes(t));
+  // What the food has now: its own textures lie inside.
+  const labOwn = it => [...tasteOf(it.id).own].filter(t => !(it.gone || '').includes(t));
+  const labTextures = it => { const keys = Object.keys(it.x); return { out: keys.filter(isOut).map(k => k.toLowerCase()), inn: [...new Set([...labOwn(it), ...keys.filter(k => !isOut(k))])] }; };
+  // The textures gained that count for or against it, each once: { letter: strength }.
+  function labGained(it) {
+    const all = {};
+    for (const [key, size] of Object.entries(it.x)) if (texFits(it.id, key)) { const t = key.toLowerCase(); all[t] = Math.max(all[t] || 0, size); }
+    return all;
+  }
+  // The opposite that a texture would meet on its side, as a key of x or a letter of its own; '' if none.
+  function texFacing(it, key) {
+    const t = TEX_OPPOSITE[key.toLowerCase()], there = t && texAt(t, isOut(key));
+    return !t ? '' : it.x[there] || !isOut(key) && labOwn(it).includes(t) ? there : '';
+  }
+  // What a technique would give one item now, as keys of x. `?` adds a known like on the side where nothing stands against it.
+  function labGives(it, m) {
+    if (isSpice(it.id)) return [];
+    if (m.tex !== '?') return [...m.tex].map(t => texAt(t, m.out));
+    const has = labGained(it), t = [...knownTaste(it.id).tex].find(x => !has[x]);
+    if (!t) return [];
+    const home = texHome(it.id, t), other = texAt(t, !isOut(home));
+    return [texFacing(it, home) && !texPair(it.id).includes(t) && !texFacing(it, other) ? other : home];
+  }
+  // The opposites a technique would cancel in this step, once each: [taken away, by]. And whether it would still change any texture.
+  const labClash = (pot, methodId) => [...new Set(pot.flatMap(it => labGives(it, LAB_METHODS[methodId]).map(key => texFacing(it, key).toLowerCase() + key.toLowerCase())))].filter(x => x.length > 1).map(x => [...x]);
+  const labChanges = (pot, methodId) => pot.some(it => labGives(it, LAB_METHODS[methodId]).some(key => !it.x[key]));
   const labTraits = it => it.t ?? tasteOf(it.id).traits;
   const labFlavors = it => it.f ?? (isSpice(it.id) ? tasteOf(it.id).flav : '');
   // A seasoning or a remover works until it looks burnt: the same line as the word next to it, and like that word it moves with the char limit.
@@ -1290,17 +1330,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     it.h = Math.max(0, Math.min(top, it.h + char));
   }
   // Puts the pot through a technique. Char from a flame or a set temperature is added with labHeat.
-  // Char, char limit and cleaning add up step by step. The same texture twice counts once, and a new one drives out its opposite.
+  // Char, char limit and cleaning add up step by step. The same texture twice counts once. Opposites on the same side
+  // take each other away, the food's own texture too: hard food is not hard after one boil, and soft after the next.
   function labApply(pot, methodId) {
     const m = LAB_METHODS[methodId], pairs = m.cancels ? labCancel(pot) : [];
     pot.forEach((it, i) => {
       it.k *= m.limitMult || 1; it.p *= m.pollMult ?? 1; it.a *= m.pollMult ?? 1;
       if (!i) it.a += m.pollAdd || 0;
       if (m.kind === 'instant') labHeat(it, m.charDelta || 0);
-      const taste = tasteOf(it.id), gives = m.tex === '?' ? [...taste.tex].filter(t => !it.x[t]).slice(0, 1) : [...m.tex];
-      for (const t of isSpice(it.id) ? [] : gives) {
-        delete it.x[TEX_OPPOSITE[t]];
-        it.x[t] = Math.max(it.x[t] || 0, (m.widen || LAB.tex) / gives.length);
+      const gives = labGives(it, m);
+      for (const key of gives) {
+        const facing = texFacing(it, key);
+        if (it.x[facing]) delete it.x[facing];
+        else if (facing) it.gone = (it.gone || '') + facing;
+        else it.x[key] = Math.max(it.x[key] || 0, (m.widen || LAB.tex) / gives.length);
       }
     });
     return pairs;
@@ -1332,7 +1375,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // An item without a row in the table keeps its plain range: nothing is known to suit or spoil it.
     if (!isSpice(it.id) && taste !== NO_TASTE) {
       for (const [f, { good, bad }] of Object.entries(labMeets(it.id, air))) count(taste.flav, known.flav, f, good, bad);
-      for (const [t, size] of Object.entries(it.x)) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, size * LAB.wrong);
+      for (const [t, size] of Object.entries(labGained(it))) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, size * LAB.wrong);
       if (air.smelly.some(id => id !== it.id)) { wide -= LAB.smell; out.bad++; }
     }
     const [lo, hi] = def.edibleRange, best = def.ediblePeak;
@@ -1427,8 +1470,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
-    // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
+    // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made. A product is made one factory level before it can be grown.
     make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 120, main: 3, extra: 1, count: 2 }, 5: { minutes: 360, main: 3, extra: 2, count: 2 } },
+    // Copies of the curio foods (D.CURIOS): only of an original that was found (state.rares), from factory Lv.5. count is the same at every level (no YIELD).
+    curio: { minutes: 480, main: 6, extra: 4, count: 16, lv: 5, of: { c_carrot: ['p_rift_berry', 'p_frost_lotus'], c_moonfish: ['nebula_eel', 'sunfin'], c_dino_egg: ['m_comet_egg', 'm_thunder_drum'] } },
     // Swap orders: `base` + factory level on the board, refilled each day. They cost feed worth `ask` times the value they give, counted after YIELD.
     // The feed itself comes mostly from the kitchen (scrapEvery) and from spare harvests; planting uses little of it, so these orders are where it goes.
     swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
@@ -1468,17 +1513,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a material needs in the factory, or null when it cannot be grown: parts.
   // lv: the factory level, which decides how many pieces a batch brings (YIELD); without it the plain count of the table.
-  // Evolved finds (id__up) come from scanning only.
+  // Evolved finds (id__up) come from scanning only. Copies of curio foods are never grown, only copied in the workshop.
   function growPlan(id, lv) {
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
-    if (!base || id.endsWith('__up') || it.cat === 'junk') return null;
+    if (!base || id.endsWith('__up') || it.cat === 'junk' || it.curio) return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
     if (FARM.quick.ids.includes(id)) return { ...base, minutes: FARM.quick.minutes, count: FARM.quick.count, feed: 0, bed, quick: true };
     return { ...base, count: base.count * (lv ? pieces(id, lv) : 1), feed: id === FARM.free ? 0 : base.feed, bed };
   }
   function makePlan(id, lv) {
+    const c = FARM.curio, of = Object.hasOwn(c.of, id) && c.of[id];
+    if (of) return { minutes: c.minutes, count: c.count, lv: c.lv, needs: { [of[0]]: c.main, [of[1]]: c.extra }, curio: true };
     const r = FARM_RECIPES[id], tier = ITEMS[id]?.tier, m = r && FARM.make[tier];
-    return m ? { minutes: m.minutes, count: m.count * (lv ? pieces(id, lv) : 1), lv: FARM.byTier[tier].lv, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
+    return m ? { minutes: m.minutes, count: m.count * (lv ? pieces(id, lv) : 1), lv: FARM.byTier[tier].lv - 1, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
   }
 
   const FLOOR_STYLES = [
@@ -1557,7 +1604,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
 
   // Strolling other players' diners. learnChance applies from the learnAfter-th order of the same dish on,
-  // rising by learnStep per further order up to learnMax.
+  // rising by learnStep per further order up to learnMax. That is a one-star dish: learnSlow stretches it for one to
+  // five stars (s times the orders for every rise, a chance of 1/s). On average about 14, 28, 51, 79 and 116 orders.
+  // Collection recipes are not stretched: their own roll (D.tasteRecipeChance) is rare enough.
+  // Before learnSlowFrom every dish counts as one star. Monday 2027-01-04 00:00 UTC+8, where the weekly event turns over.
   // A trader sometimes walks into the diner: at most one visit per gapMin minutes, chance per second after that, waits waitSec for an answer.
   // Buying by recipe: portions kept of each dish, most of one item, the share of the gold the chef may spend
   // on his own each hour, and the highest tier the market sells.
@@ -1579,7 +1629,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function orderPrice(id, bought = 0, all = bought, size = 1) { return Math.ceil(getItemBasePrice(id) * (ORDER.start + ORDER.rise * (Math.floor(bought / (ORDER.lot * size)) + Math.floor(all / (ORDER.allLot * size))))); }
   function orderCost(id, bought = 0, qty = 1, all = bought, size = 1) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, bought + i, all + i, size); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
-  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, reviewMax: 80, strollPool: 20,
+  const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, learnSlow: [1, 2.5, 5, 8, 12], learnSlowFrom: Date.UTC(2027, 0, 3, 16), reviewMax: 80, strollPool: 20,
     mailKeep: 80, pollSec: 60, noticeSec: 1800,
     // Paid orders one player can place at one diner per day, and how far back late ones are counted.
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
@@ -1642,9 +1692,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, ORDER_WEIGHT, dishOrderWeight, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, isRug, footprint, covers, floorCells, roomFits, roomDoor, cutOff, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, CURIO_DROP, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
+    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, texPair, texFits, texHome, labOwn, labTextures, labGained, labGives, labClash, labChanges, TEX_OPPOSITE, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
