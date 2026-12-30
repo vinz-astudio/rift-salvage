@@ -892,7 +892,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const sec = secondsOf(b), rating = rateBattle({ elapsedSec: sec, maxCombo: b.maxCombo || 0, hits: b.hits, boss: true, level, misses: b.misses || 0, par: boss.par, flawless: !b.broken });
           cue(won ? 'upgrade' : 'miss');
           show({ outcome: won ? 'win' : 'lose', title: won ? _t('练习完成') : b.timeUp ? _t('时间到') : _t('打输了'), text: gradeTag(boss)
-            + (won ? `<div class="battle-time">⏱️ ${_t('用时')} <b>${sec.toFixed(1)}s</b></div><div class="rating-badge grade-${rating.grade}">${_t`评级 ${rating.grade} · 最高连击 ×${b.maxCombo || 0}`}</div>` : _t`打掉了首领 ${Math.round(Math.max(0, 1 - b.hp / b.max) * 100)}% 的生命` + '<br>')
+            + (won ? `<div class="battle-time">⏱️ ${_t('用时')} <b>${sec.toFixed(1)}s</b>${leftOf(b, boss) && ' · ' + leftOf(b, boss)}</div><div class="rating-badge grade-${rating.grade}">${_t`评级 ${rating.grade} · 最高连击 ×${b.maxCombo || 0}`}</div>` : lostTime(b, boss) + _t`打掉了首领 ${Math.round(Math.max(0, 1 - b.hp / b.max) * 100)}% 的生命` + '<br>')
             + _t('练习不记录成绩，也没有奖励。'), keys: [[_t('再练一次'), () => { close(); again(); }], [_t('完成'), close]] });
           return;
         }
@@ -936,7 +936,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const payLines = pays(() => payOut(trip, gold, bxpGain, bp ? bp.explore : Math.max(2, Math.round(fightXp(level).explore * rating.mult))));
           if (!direct) finishCell(x, y);
           cue('loot');
-          const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
+          const timeHtml = `<div class="battle-time">⏱️ ${_t('用时')} <b>${elapsedSec.toFixed(1)}s</b>${leftOf(b, boss) && ' · ' + leftOf(b, boss)}${isNewRecord ? ' <span class="new-record">✨ NEW RECORD</span>' : ''}</div>`;
           const multPct = Math.round(rating.mult * 100);
           const rateHtml = `<div class="rating-badge grade-${rating.grade}">${_t`评级 ${rating.grade} · 最高连击 ×${b.maxCombo || 0} · 奖励 ${multPct}%`}</div>` + (rating.grade === 'SS' ? `<div class="rating-tip">${_t('SSS：总连击和左右连击全程不断，并以极速打赢')}</div>` : '');
           const result = {
@@ -974,7 +974,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const rest = direct && !boss && lootCount() > 0;
         if (direct && !boss) { delete trip.route; storeAll(); }
         api.save(); cue('miss');
-        show({ outcome: 'lose', title: b.timeUp ? _t('时间到') : _t('打输了'), text: (b.timeUp ? _t`${BOSS_LIMIT / 60} 分钟内没有打倒它` + '<br>' : '') + (names ? _t('丢掉了：') + names : boss ? '' : _t('没有东西可丢')) + solace + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), direct && !boss && cruiseRuin ? () => { close(); api.openCruise?.(); } : close]] });
+        show({ outcome: 'lose', title: b.timeUp ? _t('时间到') : _t('打输了'), text: lostTime(b, boss) + (b.timeUp ? _t`${BOSS_LIMIT / 60} 分钟内没有打倒它` + '<br>' : '') + (names ? _t('丢掉了：') + names : boss ? '' : _t('没有东西可丢')) + solace + (back ? _t('<br>你退后了一格') : '') + (rest ? '<br>' + (api.state().cruiseActive ? _t('其余战利品已存入收纳箱') : _t('其余战利品已存入仓库')) : ''), keys: [[_t('继续'), direct && !boss && cruiseRuin ? () => { close(); api.openCruise?.(); } : close]] });
       });
       if (!started) return;
       if (cost) spend(cost);
@@ -985,6 +985,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // A boss fight is timed by its own clock (app.js), which stands still while the game is out of sight.
     const secondsOf = b => Math.max(.1, (b.spent || 0) / 1000);   // counted by the ring, without countdowns
+    // The time left of a fight with a limit, for its result card. Nothing for a fight without one, nor when the time is up: the title says that.
+    const leftOf = (b, boss) => { const s = boss ? (boss.limit || BOSS_LIMIT) - secondsOf(b) : 0; return b.timeUp || s < .05 ? '' : _t('剩余') + ` <b>${s.toFixed(1)}s</b>`; };
+    const lostTime = (b, boss) => leftOf(b, boss) && `<div><div class="battle-time">⏱️ ${leftOf(b, boss)}</div></div>`;
 
     // The weekly event: every run ends when the time is up or the hearts are gone. Nothing is paid here; events.js keeps the result.
     function frenzy({ boss, battle: b, title, again, note }, done) {

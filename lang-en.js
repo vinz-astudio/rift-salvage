@@ -5205,6 +5205,8 @@ window.RIFT_EN = {
   "说好让我先换气的呢！": "You promised I could breathe first!",
   "命中 {0} / {1}": "Hits {0} / {1}",
   "最后一下": "Last hit",
+  "剩余": "Time left",
+  "还剩 {0} 秒": "{0} s left",
   "新借口": "New excuse",
   "新挂饰": "New decoration",
   "已拿到": "Got it",

@@ -519,7 +519,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // the joke or the boss's line in his speech bubble with his face, on the first win the two gifts side by side, and the count towards the prize with a thin bar.
       const joke = F.joke(hits, boss), name = D.WALL_ITEMS.find(x => x.id === out.gift)?.name || '', mine = F.linesOf(st).find(x => x.id === boss.id);
       const ducks = `<div class="fun-end-ducks" role="img" aria-label="${_t`命中 ${hits} / ${boss.need}`}">${Array.from({ length: boss.need }, (_, i) => `<i class="fun-duck${i < hits ? ' lit' : ''}"></i>`).join('')}</div>`;
-      const big = hits ? `<div class="fun-end-time${out.best ? ' best' : ''}"><small>${_t('最后一下')}</small><strong>${_t`${sec(run.last)} 秒`}</strong></div>` : `<div class="fun-end-joke">${joke}</div>`;
+      const big = hits ? `<div class="fun-end-time${out.best ? ' best' : ''}"><small>${_t('最后一下')}</small><strong>${_t`${sec(run.last)} 秒`}</strong>${run.won ? `<em>${_t`还剩 ${sec(Math.max(0, boss.limit * 1000 - run.last))} 秒`}</em>` : ''}</div>` : `<div class="fun-end-joke">${joke}</div>`;
       const said = hits ? `<div class="excuse-say end-say"><span class="excuse-face">${G.icon?.(ev.icon) || ''}</span><span class="excuse-bubble">“${joke}”</span></div>` : '';
       const gifts = out.first && mine ? `<div class="fun-gifts"><div class="fun-gift"><small>${_t('新借口')}</small>${F.excuseCard(mine, { small: true, attr: '' })}</div>${out.gift ? `<div class="fun-gift"><small>${_t('新挂饰')}</small><span class="fun-deco">${G.wallPic?.(out.gift) || ''}</span><b>${name}</b></div>` : ''}</div>` : '';
       const count = out.counted ? `<div class="fun-end-count"><span>${_t`第 ${e.plays} / ${F.PLAYS} 场`}</span><div class="end-bar" style="--w:${Math.min(1, e.plays / F.PLAYS)}"><i></i></div></div>` : `<div class="fun-end-count"><span>${_t`这一场不算数：至少要按 ${F.PRESSES} 下`}</span></div>`;
@@ -551,7 +551,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         : !damage ? _t('本场没有造成伤害。')
         : damage === e.best ? _t('追平了本周最高成绩！')
         : _t`离你的本周最高 ${num(e.best)} 还差 ${num(e.best - damage)}`;
-      const clock = `${Math.floor(r.seconds / 60)}:${String(r.seconds % 60).padStart(2, '0')}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
+      const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, clock = mmss(r.seconds), rest = end === 'full' ? '' : ` · ${_t('剩余')} ${mmss(A.BOSS_LIMIT - r.seconds)}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
       const ring = (x, i) => { const on = i < b.phase; return `<div class="end-ring ${on ? '' : 'off'}" style="--rc:${x.color};--w:${on ? b.split[i] / top : 0}"><span>${x.name}</span><i></i><em>${on ? num(b.split[i]) : '—'}</em></div>`; };
       const goals = `<div class="end-goals">${ev.goals.map((g, i) => `<span class="${high >= g.need ? 'met' : ''} ${counts && r.best && r.had < g.need && damage >= g.need ? 'new' : ''}">${H.medal(g.id, 30)}</span>`).join('')}</div><div class="end-bar" style="--w:${next < 0 ? 1 : (high - low) / (ev.goals[next].need - low)}"><i></i></div>
         <div class="end-next">${next < 0 ? _t('四枚勋章全部达标！') : real ? _t`离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}` : _t`正式挑战的话，离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}`}</div>`;
@@ -564,7 +564,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const leave = () => { G.settle(null); open(); }, again = () => { G.settle(null); if (G.state === st) play(real); };
       const take = () => { for (const id of waiting(st)) claim(st, id); hand(); r.got = handed.map(([id, n]) => `<span title="${D.ITEMS[id].name}">${G.itemIco(D.ITEMS[id])}<em>×${n}</em></span>`).join(''); G.touch(); G.save(); G.cue('loot'); G.hud?.(); settle(r, true); };
       const first = fits.length ? [_t`领取奖励 ×${fits.length}`, take] : !real ? [_t('再练一次'), again] : left(st) ? [_t`再来一场（剩 ${left(st)} 次）`, again] : null;
-      G.settle({ event: true, calm, banner: `<div class="outcome-banner ${real ? 'win' : 'try'}">${real ? _t`🌀 首领狂想 · 第 ${ev.no} 周` : _t('🎯 练习')}</div>`, title: end === 'full' ? _t('撑满全场！') : end === 'down' ? _t('心掉光了') : _t('提前收手'), text, keys: [...(first ? [first] : []), [_t('回到活动'), leave]] });
+      G.settle({ event: true, calm, banner: `<div class="outcome-banner ${real ? 'win' : 'try'}">${real ? _t`🌀 首领狂想 · 第 ${ev.no} 周` : _t('🎯 练习')}</div>`, title: (end === 'full' ? _t('撑满全场！') : end === 'down' ? _t('心掉光了') : _t('提前收手')) + rest, text, keys: [...(first ? [first] : []), [_t('回到活动'), leave]] });
       if (!calm) roll(damage);
       if (counts && e.best > 0 && !r.asked) { r.asked = true; standing(r); }
     }

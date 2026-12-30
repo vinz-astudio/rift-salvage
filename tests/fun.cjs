@@ -233,6 +233,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     page._test.playFun(); done({ fun: { won: false, hits: 0, last: 0, presses: 5 } });
     assert(cards.at(-1).text.includes('fun-end-joke') && !cards.at(-1).text.includes('fun-end-time') && !cards.at(-1).text.includes('fun-duck lit'));
     page._test.playFun(); done({ fun: { won: true, hits: 3, last: 14000, presses: 5 } });
+    assert(cards.at(-1).text.includes('还剩 1.00 秒'), 'a win says how much time was left'); assert(!cards.at(-2).text.includes('还剩'), 'a run out of time has none');
     assert.equal(cards.at(-1).excuse, false); assert(cards.at(-1).text.includes('pic-w_puffer') && cards.at(-1).text.includes('不需要换气的河豚') && cards.at(-1).text.includes(F.BOSSES[0].line)); assert.equal(st2.walls.inv.w_puffer, 1);
     assert(cards.at(-1).text.includes('fun-gifts') && cards.at(-1).text.includes('excuse-card small') && !/<button[^>]*excuse-card/.test(cards.at(-1).text), 'the first win shows the bookmark (not pressable) beside the decoration');
     page._test.playFun(); done({ fun: { won: true, hits: 3, last: 14000, presses: 5 } });
