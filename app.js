@@ -191,6 +191,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
     events: [],
+    eventLog: [],           // [minute, hash of the line, note] for each of the events (D3-live-log.js)
     front: { door: 0.5, doorSide: 'R', style: 0, styleId: 'wood', color: '#c9604a', ownedStyles: ['wood'], inv: {}, items: [] },
     autoGatherSec: 0,
     market: {
@@ -375,7 +376,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     social.mail = Array.isArray(social.mail) ? social.mail : [];
     // Oldest first: each goes on top of the one before. A save that was told about a release gets only the later ones.
     [['14.15', _t('🎉 v14.15 更新啦'), _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。')],
-      ['14.16', _t('🎉 v14.16 更新啦'), _t('🐡 疯狂娱乐周来了！每个月会有一周，活动首领换成一只怪家伙。1 月 4 日先登场的是「憋气河豚」，挑战不限次数，打赢能拿到纪念挂饰，还有它的一句借口。\n🍜 口感分里外了：每种手法只影响外层或里层，可以做出「外脆里糯」。同一层里相反的口感会互相抵消。\n✨ 奇珍可以下厨了：巡航找到过的奇珍，5 级工厂能复制，拿来做菜。\n🏭 高阶加工配方提早一级开放。')]
+      ['14.16', _t('🎉 v14.16 更新啦'), _t('🐡 疯狂娱乐周来了！每个月会有一周，活动首领换成一只怪家伙。1 月 2 日中午 12 点先登场的是「憋气河豚」，挑战不限次数，打赢能拿到纪念挂饰，还有它的一句借口。\n🍜 口感分里外了：每种手法只影响外层或里层，可以做出「外脆里糯」。同一层里相反的口感会互相抵消。\n✨ 奇珍可以下厨了：巡航找到过的奇珍，5 级工厂能复制，拿来做菜。\n🏭 高阶加工配方提早一级开放。')]
     ].forEach(([v, title, text]) => {
       if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
       social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
@@ -980,6 +981,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
+      parsed.events = parsed.events.filter(e => typeof e === 'string').slice(0, 12);
+      parsed.eventLog = Array.isArray(parsed.eventLog) ? parsed.eventLog.filter(e => Array.isArray(e) && Number.isFinite(e[0]) && typeof e[1] === 'string').slice(0, 12) : [];   // a save from before the log has no times: its lines show without one
       if (!parsed.market || typeof parsed.market !== 'object') parsed.market = defaultState().market;
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
       return normalizeExplore(parsed);
@@ -1447,10 +1450,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     window.RIFT_STORY?.holdDish(r.id);   // the story of a rare dish follows the news of it
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: r.tab === 'recipe' ? recipePage(D.UR_RECIPES.find(x => x.id === r.id), 104) : D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }).then(() => window.RIFT_STORY?.foundDish(r.id)); paintPages(); }, 700);
   }
-  function pushEvent(txt) {
+  const LOG_MAX = 12;       // the notes under the live view (events, eventLog)
+  function pushEvent(txt, note) {
     if (away) return;
     state.events.unshift(txt);
-    if (state.events.length > 4) state.events.length = 4;
+    if (state.events.length > LOG_MAX) state.events.length = LOG_MAX;
+    logWrite(txt, note);
     if ($('liveTicker') && !window.RIFT_GAME?.visiting) $('liveTicker').textContent = txt;      // on a visit the line belongs to the other diner
   }
   function markDiscoveredItem(id) {
@@ -2630,14 +2635,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return 'calm';
   }
   let ringBannerTimer = null;
-  function showRingBanner(text, color = '#ffe066') {
+  function showRingBanner(text, color = '#ffe066', ms = 1400) {
     const el = $('ringBanner');
     if (!el) return;
+    el.classList?.remove?.('is-phase');
     el.textContent = text;
     el.style.borderColor = color;
     el.hidden = false;
     clearTimeout(ringBannerTimer);
-    ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, 1400);
+    if (ms > 0) ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, ms);
   }
   const SKILL_VFX = {
     quantum: 'slash', armor_break: 'slash', overcharge: 'slash', fry_drum: 'slash',
@@ -2860,7 +2866,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
-    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack', 'phase-rush', 'phase-3'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
+    $('ringBanner').classList.remove('is-phase');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
@@ -3036,7 +3043,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
       drainFoe(hpPct);
     }
-    changeText($('enemyPhase'), rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
+    changeText($('enemyPhase'), rush
+      ? (rush.phase > 1 && boss && !boss.endless ? _t`跨阶破防 · ${boss.phases[rush.phase - 1]}` : _t('破防连打'))
+      : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
@@ -3064,8 +3073,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
+    const rushLabel = rush?.phase > 1 ? _t('跨阶连打') : _t('破防连打');
     const comboHtml = rush
-      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${rushLabel}</small>`
       : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
@@ -3086,7 +3096,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      if (boss && phase > 1 && !activeTarget.breakNow && !rush?.phase) {
+        showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      }
     }
   }
   // Battle numbers sit on the ring band beside the pointer, so they stay off the score in the middle and on the screen.
@@ -3230,11 +3242,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // One frame loop owns the timer, including when a drawer pauses a rush.
-  function beginRush(target, finish) {
-    const duration = finish ? 1800 : 2200;
-    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush };
+  function beginRush(target, finish, phase = 0) {
+    const duration = finish ? 1800 : 2200, isPhase = !finish && phase > 1 && target.boss && !target.boss.endless;
+    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush ? D.RING.rush + (isPhase ? 250 : 0) : 0, phase };
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
+    $('captureRing').classList.toggle('phase-rush', isPhase);
+    $('captureRing').classList.toggle('phase-3', isPhase && phase >= 3);
     if (target.arena) {
       $('arenaScene')?.classList?.add?.('rushing-foe');
       $('triggerPad').classList.remove('favored');
@@ -3242,6 +3256,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (isPhase) {
+      showRingBanner(target.boss.shouts[phase - 1] + ' · ' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')), phase >= 3 ? '#ff4d7a' : '#ff7849', 0);
+      $('ringBanner')?.classList?.add?.('is-phase');
+    }
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
@@ -3251,7 +3269,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
     if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
-    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    if (isPhase) {
+      showIntro(_t('跨阶段！'), target.boss.phases[phase - 1] + '<br>' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')));
+    } else {
+      showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    }
     cue('loot');
   }
   function rushPress(target) {
@@ -3387,9 +3409,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (r.left > 0) return;
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
+    if (r.phase > 1 && $('ringBanner')) { clearTimeout(ringBannerTimer); $('ringBanner').classList.remove('is-phase'); $('ringBanner').hidden = true; }
     if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6 && !target.boss?.endless) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
-    $('captureRing').classList.remove('rushing');
+    $('captureRing').classList.remove('rushing', 'phase-rush', 'phase-3');
     $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('triggerPad').innerHTML = attackLabel(false);
     $('rightPad').innerHTML = attackLabel(true);
@@ -3595,7 +3618,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
-            beginRush(target, cleared);
+            const breakPhase = !cleared ? (target.breakPhase || 0) : 0;
+            target.breakPhase = 0;
+            beginRush(target, cleared, breakPhase);
             capRaf = requestAnimationFrame(loop);
             return;
           }
@@ -3746,7 +3771,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       r.dealt = b.dealt;
     }
-    if (activeTarget.boss && bossPhase(b) !== phase) activeTarget.breakNow = true;
+    if (activeTarget.boss && bossPhase(b) !== phase) {
+      activeTarget.breakNow = true;
+      if (!activeTarget.boss.endless) activeTarget.breakPhase = bossPhase(b);
+    }
     b.fired = r.fired;
     // Only freeze the judged frame. Skill names and damage outlive hit stop.
     const isCrit = !!(r.crit || sharp);
@@ -5874,7 +5902,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function displease(text, g, why, stars = null) {
     if (g?.phase === 'thinking' || g?.slips?.length) meetAgain(g, g.phase === 'thinking' ? 'wish' : g.slips.at(-1), false);
     const change = rateGuest(stars, 0, [why]);
-    pushEvent(text + (change < 0 ? _t`（名声 ${change}）` : ''));
+    pushEvent(text + (change < 0 ? _t`（名声 ${change}）` : ''), (why === 'wait' ? _t('等得太久') : _t('没有想吃的东西')) + (g?.dishName ? _t`，点的是「${g.dishName}」` : ''));
     return change;
   }
   const tableCount = () => getLayoutBonuses().tables;
@@ -5972,7 +6000,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const raw = s.phase === 'cooking' && !s.elapsed;
     if (raw) for (const [id, n] of Object.entries(s.took || {})) state.vault[id] = (state.vault[id] || 0) + n;
     const lost = smallFame(1) - rateGuest(null, 0, ['wait']);
-    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost > 0 ? _t`（名声 ${-lost}）` : ''));
+    pushEvent(_t`🏃 ${s.custName} 等不及「${s.dishName}」走了` + (lost > 0 ? _t`（名声 ${-lost}）` : ''), _t('急性子，等不了太久'));
     if (!raw) noteMeal(true);
     state.seats[i] = null;
   }
@@ -6283,14 +6311,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
-          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`);
+          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`, _t`基础 ${base} × ${front.darkStars} 倍 = ${pay}`);
         } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
           poisoned = true;
           const penalty = front.price * 2;
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
           moveFame('ill', D.POISON_REP);
           receipt(front, _t`☠️ -${penalty} 金币`, '#eb6f7f');
-          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`);
+          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`, _t`菜价 ${front.price}，赔了两倍`);
         } else {
           let mult = 1;
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
@@ -6299,11 +6327,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
           receipt(front, mult > 1 ? _t`🔥+${pay} 金币` : _t`+${pay} 金币`, mult > 1 ? '#ffb648' : '#72cf82');
-          if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`);
-          else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`);
+          if (mult > 1) pushEvent(_t`🍊 ${front.custName} 盛赞美味，多付 ${mult}倍小费 → +${pay} 金币`, _t`「${front.dishName}」${base} × 小费 ${mult}倍 = ${pay}`);
+          else pushEvent(_t`${front.custName} 结账「${front.dishName}」+${pay} 金币`, _t`吃到 ${mealStars(front)} 星的菜，菜价 ${front.price}`);
         }
         meetAgain(front, poisoned ? 'ill' : front.slips?.at(-1) || (front.perfect ? 'good' : 'fine'), true);
-        if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`);
+        if (!poisoned && front.linger) pushEvent(_t`🍵 ${front.custName} 慢慢享用了一餐，多付 ${Math.round((D.LINGER.pay - 1) * 100)}%`, _t`菜价 ${front.price}，坐久了多收一点`);
         if (front.special) specialPaid(front, poisoned);
         // Into the rating: the stars eaten, and how satisfied. A poisoned guest ate and is not satisfied (the 10 points were taken above).
         if (poisoned) rateGuest(mealStars(front), 0);
@@ -6317,13 +6345,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const why = (front.slips || []).map(k => SLIPS[k]).join(_t('、')), reasons = [...(front.slips || []).map(k => SLIP_WHY[k]), ...(letDown || sick ? ['poor'] : [])];
             let moved = rateGuest(stars, letDown ? 0 : D.FAME.content(slips), reasons.length ? reasons : ['wait']);
             if (letDown) moved += rateGuest(stars, 0);
-            pushEvent((why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`) + (moved < 0 ? _t`（名声 ${moved}）` : ''));
+            pushEvent((why ? _t`😞 ${front.custName} 不满意：${why}` : _t`😞 ${front.custName} 觉得不如这家店的名声`) + (moved < 0 ? _t`（名声 ${moved}）` : ''), _t`吃了「${front.dishName}」，${stars} 星`);
           } else {
             const moved = rateGuest(stars, 1, sick ? ['poor'] : []);
             if (front.perfect) noteGuide('perfect');
             if (moved > 0 && !away && receipts.length) receipts.at(-1).payText += ` ⭐+${moved}`;
-            if (sick) pushEvent(_t`🤮 ${front.custName} 觉得菜配不上这家店的名声` + (moved < 0 ? _t`（名声 ${moved}）` : ''));
-            else if (moved > 0) pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${moved}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${moved}）`);
+            const ate = _t`吃了「${front.dishName}」，${stars} 星`;
+            if (sick) pushEvent(_t`🤮 ${front.custName} 觉得菜配不上这家店的名声` + (moved < 0 ? _t`（名声 ${moved}）` : ''), ate);
+            else if (moved > 0) pushEvent(front.perfect ? _t`💖 ${front.custName} 样样满意，到处夸奖这家店（名声 +${moved}）` : _t`🙂 ${front.custName} 吃得满意（名声 +${moved}）`, ate);
           }
         }
         changed = true;
@@ -8568,6 +8597,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       : buildTab === 'rug' ? _t('地毯铺在地上，桌子、炉灶和摆设都能压在上面。地毯之间不能叠。同一款摆几张，加成只算一次。') : _t('按住卡片拖进餐厅，或点「摆放」再拖。餐厅里的家具：按住拖动，点一下选中，再点转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
+    logClose();
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
     draft = null; clearUndo();
     if (on && openWindow) closeDrawer();
@@ -8600,8 +8630,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('draftUndo').onclick = undoPlace;
   $('btnBuildDone').onclick = () => setBuildMode(false);
   for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('buildKeys').addEventListener?.(name, e => restRenderer?.beside(e));
-  // While building, two fingers zoom the diner, never the page (Safari asks here).
-  document.addEventListener('gesturestart', e => { if (editMode) e.preventDefault(); });
+  // While building, and on the picture of a diner at work or visited, two fingers zoom the diner, never the page (Safari asks here).
+  document.addEventListener('gesturestart', e => { if (editMode || e.target?.id === 'restCanvas') e.preventDefault(); });
   // The card of the tray is dragged into the diner. A piece that is let go where it does not fit is on the card again.
   const tray = $('buildTray');
   tray.onpointerdown = e => {
@@ -9781,6 +9811,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The lowest row picks the scene. The row above it belongs to the scene.
   const SCENE_BARS = { restBar: ['rest'], exploreBar: ['hub', 'map', 'ar'], farmBar: ['farm'], codexBar: ['codex'] };
   function setMainMode(m) {
+    logClose();
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m; lockDock();
     if (activeTarget?.paused) paintPause();
@@ -9835,7 +9866,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     daily: { key: 'btnDaily', title: _t('每日'), box: 'tabDaily', draw: () => renderDaily() }
   };
   function markWindow(win) {
-    openWindow = win;
+    openWindow = win; if (win) logClose();
     $('app').classList.toggle('has-window', !!win);
     for (const [id, { key }] of Object.entries(WINDOWS)) { $(key).classList.toggle('open', id === win); $(key).setAttribute('aria-expanded', String(id === win)); }
   }
@@ -10588,6 +10619,90 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnCoverGoogle').onclick = () => { if (window.RiftCloud?.user) openAccountModal('account'); else googleSignIn(); };
   }
 
+  // ---- The log under the live view ----
+  // The line under the diner stays one line. A tap opens the last LOG_MAX entries above it; a tap on the line or outside shuts it.
+  // state.events stays the list of lines. What comes with them lives in state.eventLog: one [minute, hash of the line, note] per line, newest first.
+  // The hash tells whether an entry still belongs to its line (a line put there by hand, or written before the log, has none: no time is shown).
+  // Declared as functions and `var` on purpose: pushEvent may run before this part has run.
+  var logUi = null, logOpen = false, visitLog = [];
+
+  function logHash(s) { let h = 5381; for (let i = 0; i < s.length; i++) h = (Math.imul(h, 33) ^ s.charCodeAt(i)) >>> 0; return (h % 1679616).toString(36); }
+  function logWrite(txt, note) {
+    if (!Array.isArray(state.eventLog)) state.eventLog = [];
+    state.eventLog.unshift([Math.floor(dinerNow() / 60000), logHash(txt), String(note || '').slice(0, 28)]);
+    if (state.eventLog.length > LOG_MAX) state.eventLog.length = LOG_MAX;
+    logRefresh();
+  }
+  // Lines with their time and note, newest first. A line whose entry is missing or does not match shows without a time.
+  function logRows(events, log) {
+    const rows = []; let at = 0;
+    for (const text of Array.isArray(events) ? events : []) {
+      const e = Array.isArray(log) ? log[at] : null;
+      if (typeof text === 'string' && Array.isArray(e) && e[1] === logHash(text) && Number.isFinite(e[0])) { rows.push({ text, at: e[0] * 60000, note: typeof e[2] === 'string' ? e[2] : '' }); at++; }
+      else rows.push({ text: String(text), at: 0, note: '' });
+    }
+    return rows.slice(0, LOG_MAX);
+  }
+  // 14:05, and with the date (3/9 14:05) when it is not from today.
+  function logClock(ms, now = Date.now()) {
+    if (!ms) return '';
+    const d = new Date(ms), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    return todayKey(ms) === todayKey(now) ? hm : (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm;
+  }
+  const logEsc = s => String(s ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+  // On a visit: what the line showed during this visit. Memory only.
+  function logVisit(scene) {
+    if (scene !== visitScene) visitLog = [];
+    if (logOpen) setTimeout(logRefresh, 0);
+  }
+  function logSaw(text) {
+    if (!visitScene || !text || visitLog[0]?.text === text) return;
+    visitLog.unshift({ text, at: Date.now(), note: '' });
+    if (visitLog.length > LOG_MAX) visitLog.length = LOG_MAX;
+    logRefresh();
+  }
+  function logRefresh() {
+    if (!logUi || !logOpen) return;
+    const rows = visitScene ? visitLog : logRows(state.events, state.eventLog), now = Date.now(), list = logUi.list;
+    const near = list.scrollHeight - list.scrollTop - list.clientHeight < 24, top = list.scrollTop;
+    list.innerHTML = rows.length ? rows.slice().reverse().map(r =>
+      '<div class="ll-row"><span class="ll-at">' + logEsc(logClock(r.at, now)) + '</span><div class="ll-body"><div class="ll-text">' + logEsc(r.text) + '</div>' +
+      (r.note ? '<div class="ll-note">' + logEsc(r.note) + '</div>' : '') + '</div></div>').join('') : '<div class="ll-empty">' + logEsc(_t('还没有记录')) + '</div>';
+    logPlace();
+    list.scrollTop = near ? list.scrollHeight : top;
+  }
+  // The panel stands on the line and reaches up to just under the top bar, never above the stage.
+  function logPlace() {
+    const stage = logUi.box.parentElement.getBoundingClientRect(), line = logUi.line.getBoundingClientRect();
+    logUi.box.style.bottom = Math.max(0, Math.round(stage.bottom - line.top)) + 'px';
+    logUi.box.style.maxHeight = Math.max(80, Math.round(line.top - stage.top - 6)) + 'px';
+  }
+  function logSet(on) {
+    if (!logUi || on === logOpen) return;
+    if (on && (mainMode !== 'rest' || editMode || openWindow || logUi.line.offsetParent === null)) return;
+    logOpen = on;
+    logUi.box.hidden = !on;
+    logUi.line.setAttribute('aria-expanded', String(on));
+    logUi.line.classList.toggle('open', on);
+    if (on) { logRefresh(); logUi.list.scrollTop = logUi.list.scrollHeight; }
+  }
+  function logClose() { if (logOpen) logSet(false); }
+  function logInit() {
+    const line = $('liveTicker'), box = $('liveLog'), list = $('liveLogList');
+    if (!line || !box || !list) return;
+    logUi = { line, box, list };
+    line.setAttribute('aria-expanded', 'false'); line.setAttribute('aria-controls', 'liveLog');
+    line.addEventListener('click', () => { logSet(!logOpen); });
+    document.addEventListener('pointerdown', e => {
+      const t = e.target;
+      if (!logOpen || !t || box.contains(t) || line.contains(t) || t.closest?.('.key-wrap')?.contains(line)) return;
+      logSet(false);
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') logClose(); });
+    window.addEventListener('resize', () => { if (logOpen) logPlace(); });
+    if (typeof MutationObserver === 'function') new MutationObserver(() => logSaw(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
+  }
+  logInit();
   // ---- Red dots: things that wait for the player's next step, and every key on the way to them.
   // One list feeds both, so a key never shows a dot without a thing behind it. Only steps that can be taken right now count.
   // Each entry: [the thing (a CSS selector), ...the keys that lead to it].
@@ -10731,6 +10846,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     hud: updateHUD,
     toRest: () => { if (mainMode !== 'rest') setMainMode('rest'); if (editMode) setBuildMode(false); if (openWindow) closeDrawer(); },
     visit(scene) {
+      logVisit(scene);
       if (scene && !visitScene) lineAtHome = $('liveTicker').textContent;
       if (visitScene && !scene) $('liveTicker').textContent = state.events[0] || lineAtHome;
       visitScene = scene || null;

@@ -582,6 +582,7 @@
       : buildTab === 'rug' ? _t('地毯铺在地上，桌子、炉灶和摆设都能压在上面。地毯之间不能叠。同一款摆几张，加成只算一次。') : _t('按住卡片拖进餐厅，或点「摆放」再拖。餐厅里的家具：按住拖动，点一下选中，再点转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {
+    logClose();
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
     draft = null; clearUndo();
     if (on && openWindow) closeDrawer();
@@ -614,8 +615,8 @@
   $('draftUndo').onclick = undoPlace;
   $('btnBuildDone').onclick = () => setBuildMode(false);
   for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('buildKeys').addEventListener?.(name, e => restRenderer?.beside(e));
-  // While building, two fingers zoom the diner, never the page (Safari asks here).
-  document.addEventListener('gesturestart', e => { if (editMode) e.preventDefault(); });
+  // While building, and on the picture of a diner at work or visited, two fingers zoom the diner, never the page (Safari asks here).
+  document.addEventListener('gesturestart', e => { if (editMode || e.target?.id === 'restCanvas') e.preventDefault(); });
   // The card of the tray is dragged into the diner. A piece that is let go where it does not fit is on the card again.
   const tray = $('buildTray');
   tray.onpointerdown = e => {

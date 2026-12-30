@@ -1121,7 +1121,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 }
 
 /* Build mode */
-.building .bottom-dock, .building #restKeys, .building .live-ticker, .build-panel[hidden] { display: none !important; }
+.building .bottom-dock, .building #restKeys, .building .live-ticker, .building .key-wrap:has(> .live-ticker), .build-panel[hidden] { display: none !important; }
 .corner-keys[hidden] { display: none; }
 /* The panel keeps its place in the page; only the sheet inside it rises over the diner while the player looks through the catalogue. */
 .build-panel { flex: none; position: relative; z-index: 6; height: clamp(230px, 36%, 330px); }
@@ -2157,6 +2157,22 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
     radial-gradient(circle closest-side,#4a2c225c 67%,#ffeca83d 79%,#ffd67810 88%,#4a2c2266 93%),
     conic-gradient(#0000 calc(var(--remaining,100%) - 1.2%),#fff4cc 0 var(--remaining,100%),#3d222a 0),
     conic-gradient(#e58d26,#f5b233 28%,#ee9d2b 60%,#da7c22 84%,#e58d26); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
+.rushing.phase-rush::after { background:
+    radial-gradient(circle closest-side,#4a1e225c 67%,#ffb08844 79%,#ff784918 88%,#4a1e2266 93%),
+    conic-gradient(#0000 calc(var(--remaining,100%) - 1.2%),#ffe8d6 0 var(--remaining,100%),#3d1d29 0),
+    conic-gradient(#e84a27,#ff8547 28%,#ff5733 60%,#d93829 84%,#e84a27); }
+.rushing.phase-rush.phase-3::after { background:
+    radial-gradient(circle closest-side,#42152a5c 67%,#ff94b844 79%,#ff426818 88%,#42152a66 93%),
+    conic-gradient(#0000 calc(var(--remaining,100%) - 1.2%),#ffe0ec 0 var(--remaining,100%),#381629 0),
+    conic-gradient(#d92659,#ff6b8b 28%,#f02e65 60%,#b81d4e 84%,#d92659); }
+.rushing.phase-rush .ring-intro { background:radial-gradient(circle,#381722 0%,#1c0e18 78%); box-shadow:inset 0 0 0 3px #ff7849, 0 0 18px rgba(255,104,58,.45); color:#ffb866; }
+.rushing.phase-rush.phase-3 .ring-intro { background:radial-gradient(circle,#3d1328 0%,#1b0c18 78%); box-shadow:inset 0 0 0 3px #ff4d7a, 0 0 18px rgba(255,64,120,.5); color:#ff94b2; }
+.rushing.phase-rush .ring-intro b { font-size:calc(var(--ring)*.125); text-shadow:0 0 16px #ff5436; }
+.rushing.phase-rush.phase-3 .ring-intro b { text-shadow:0 0 16px #ff2e63; }
+.rushing.phase-rush .ring-intro small { max-width:86%; font-size:max(11px,calc(var(--ring)*.048)); line-height:1.25; }
+.rushing.phase-rush .arena-meter strong .combo-sub { background:rgba(255,96,56,.28); border:1px solid #ff8a5c; color:#ffe6cc; padding:1px 8px; border-radius:999px; }
+.rushing.phase-rush.phase-3 .arena-meter strong .combo-sub { background:rgba(240,46,101,.3); border-color:#ff6b93; color:#ffe0eb; }
+.ring-banner.is-phase { background:#33141d; box-shadow:0 2px 14px rgba(255,104,58,.55); }
 .ring-intro { position:absolute; inset:18%; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:50%; background:#1c1220; color:#ffe066; text-align:center; pointer-events:none; }
 .ring-intro[hidden] { display:none; }
 .ring-intro b { font-size:calc(var(--ring)*.27); line-height:1; font-weight:900; text-shadow:0 0 14px #ff9d3b; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); }
@@ -3956,6 +3972,23 @@ html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
 .friend-who:has(.friend-tag) .medals { flex-wrap:wrap; max-width:100%; }
 .friend-who .friend-tag { position:absolute; top:0; bottom:0; right:0; aspect-ratio:300 / 510; }   /* from the name down to the foot of the medals */
 .ask-card.excuse-sheet.one-tag p { max-height:none; margin:0 0 10px; } .excuse-item.big-tag { width:min(236px, calc(54 * var(--dvh) * 300 / 510)); margin:0 auto; } .one-tag .tag-book { display:block; width:auto; min-height:40px; margin:12px auto 0; padding:0 18px; } .one-tag .key-wrap:has(> .tag-book) { display:block; width:max-content; margin:12px auto 0; } .key-wrap > .tag-book { margin:0; }
+/* The line under the live view is a key: one line as before, a small mark at the right, and a tap opens the notes above it (D3-live-log.js). */
+button.live-ticker { display:block; width:100%; position:relative; padding-right:26px; font-family:inherit; text-align:left; cursor:pointer; }
+button.live-ticker::after { content:"▴"; position:absolute; right:10px; top:50%; translate:0 -50%; font-size:10px; opacity:.6; transition:rotate .15s; }
+button.live-ticker.open::after { rotate:180deg; }
+.key-wrap:has(> .live-ticker) { display:grid; width:100%; }
+.live-log { position:absolute; left:10px; right:10px; z-index:7; display:flex; flex-direction:column; min-height:0; border-radius:12px 12px 0 0; background:#271d2df5; border:1px solid #c38450; border-bottom:0; color:#ffe6b7; box-shadow:0 -6px 18px #0008; }
+.live-log[hidden] { display:none; }
+.live-log-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 10px; }
+.live-log-list::-webkit-scrollbar { display:none; }
+.ll-row { display:flex; gap:8px; padding:6px 0; border-top:1px solid #c3845033; }
+.ll-row:first-child { border-top:0; }
+.ll-at { flex:none; min-width:3.4em; font-size:11px; line-height:16px; color:#d9c39a; font-variant-numeric:tabular-nums; }
+.ll-body { flex:1; min-width:0; }
+.ll-text { font-size:13px; line-height:18px; overflow-wrap:anywhere; }
+.ll-note { margin-top:1px; font-size:11px; line-height:16px; color:#d9c39a; overflow-wrap:anywhere; }
+.ll-empty { padding:14px 0; text-align:center; font-size:12px; color:#d9c39a; }
+.building .live-log { display:none !important; }
 
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
@@ -3964,7 +3997,7 @@ html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
    The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
    Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
 .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
-.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card {
+.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list {
   overflow-x:hidden; overscroll-behavior-x:none;
 }
 /* The fight screen and the pages of the stage hold no row that slides: only up and down. Not on the boxes above that have a sliding row inside (a touch-action
