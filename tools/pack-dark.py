@@ -83,8 +83,8 @@ altar_front = cells((tr, br), 206)[0]
 
 # Four real views. Sheet order: front down-right, front down-left, back (front up-right), back (front up-left).
 for sheet, pair, n_left, n_back, height in (('sample-b2.png', 78, 20, 10, 176), ('sheet-skull.png', 80, 21, 11, 168),
-                                            ('sheet-barrel4.png', 84, 22, 12, 176), ('sheet-toxic5.png', 86, 23, 13, 188),
-                                            ('sheet-mist4.png', 88, 24, 14, 218)):
+                                            ('sheet-barrel6.png', 84, 22, 12, 176), ('sheet-toxic5.png', 86, 23, 13, 188),
+                                            ('sheet-mist6.png', 88, 24, 14, 218)):
     fr, fl, up_right, up_left = cells([cut(q) for q in quarters(sheet)], height)
     put(details, pair, fr)
     put(details, pair + 1, up_left)
