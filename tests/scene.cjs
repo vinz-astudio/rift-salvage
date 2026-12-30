@@ -10,14 +10,15 @@ for (const f of fs.readdirSync('art')) if (f !== 'story') assert(sw.includes('./
 
 function boot(save, pixelCanvas) {
   const els = {}, calls = [], said = [], timers = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
-  let raf = null, ms = 0, at = null;
+  let raf = null, ms = 0, at = null, tf = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
   const ctx = new Proxy({}, {
     get: (t, k) => k in t ? t[k] : (...a) => {
       finite(String(k), a);
       if (k === 'translate') at = a;
+      if (k === 'setTransform') tf = a;
       if (k === 'fillText') said.push(a[0]);
-      if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); calls.at(-1).at = at; }
+      if (k === 'drawImage') { calls.push([a[0].file, ...a.slice(1)]); calls.at(-1).at = at; calls.at(-1).m = tf; }
       if (k === 'createRadialGradient' || k === 'createLinearGradient') return { addColorStop: noop };
       if (k === 'measureText') return { width: String(a[0]).length * 25 };
     },
@@ -290,7 +291,7 @@ if (require.main === module) (async () => {
     const one = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, isPrimary: true }), two = (x, y) => ({ clientX: x, clientY: y, pointerId: 2, isPrimary: false });
     const pinch = (from, to, leave = true) => { g.pointerdown(one(M[0] - from, M[1])); g.pointerdown(two(M[0] + from, M[1])); g.pointermove(one(M[0] - to, M[1])); g.pointermove(two(M[0] + to, M[1])); q.frames(1); if (leave) { g.pointerup(one(M[0] - to, M[1])); g.pointerup(two(M[0] + to, M[1])); } };
     const lifts = f => { g.pointerdown(pt(2, 2, f)); q.wait(); const got = q.hand()?.from; g.pointermove(below(pt(2, 2, f))); g.pointerup(below(pt(2, 2, f))); q.frames(1); q.deselect(); return got === piece; };   // letting go keeps the piece selected: put it down for the next try
-    pinch(60, 90); q.get('btnEditLayout').onclick(); q.frames(1); assert(lifts(1), 'no zoom outside build mode'); assert.equal(at(), '2,2');
+    pinch(60, 90); q.get('btnEditLayout').onclick(); q.frames(1); assert(lifts(1), 'building starts at the whole diner, also after zooming at work'); assert.equal(at(), '2,2');
     pinch(60, 90); assert.equal(q.hand(), null, 'two fingers lift nothing'); assert(lifts(1.5), 'zoomed in, the piece is where it is seen'); assert.equal(at(), '2,2');
     g.pointerdown(pt(2, 2, 1.5)); q.wait(); g.pointermove(below(pt(3, 0, 1.5))); q.frames(1); assert.equal([q.hand().x, q.hand().y].join(), '3,0', 'and goes where the finger goes');
     q.away(1); g.pointerdown(two(300, 300)); g.pointermove(two(200, 200)); assert.equal([q.hand().x, q.hand().y].join(), '3,0', 'the second finger moves nothing');
@@ -307,6 +308,31 @@ if (require.main === module) (async () => {
     g.wheel({ clientX: M[0], clientY: M[1], deltaY: -200 }); q.frames(1); assert.equal(q.state.lessons.n.zoom, 2, 'the mouse wheel zooms too'); g.wheel({ clientX: M[0], clientY: M[1], deltaY: 200 });
     pinch(60, 30); pinch(60, 30); assert(lifts(1), 'a small diner does not get smaller than it is');
     q.get('btnBuildDone').onclick();
+  }
+
+  // The diner at work zooms too: never below the whole diner, it stays where it was put, building starts and ends at the whole diner,
+  // and the ground is painted again for the zoom once the fingers rest (within the pixel budget), the plain one coming back at the whole diner.
+  {
+    const made = [], q = boot(null, base => { const el = Object.create(base); made.push(el); return el; }); stock(q.state); await q.open(); q.frames(1);
+    const g = q.get('restCanvas').on, M = [195, 330], lessons = () => q.state.lessons?.n?.zoom || 0;
+    const one = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, isPrimary: true }), two = (x, y) => ({ clientX: x, clientY: y, pointerId: 2, isPrimary: false });
+    const pinch = (from, to, leave = true) => { g.pointerdown(one(M[0] - from, M[1])); g.pointerdown(two(M[0] + from, M[1])); g.pointermove(one(M[0] - to, M[1])); g.pointermove(two(M[0] + to, M[1])); q.frames(1); if (leave) { g.pointerup(one(M[0] - to, M[1])); g.pointerup(two(M[0] + to, M[1])); } };
+    const zoomOf = () => q.calls.find(x => !x[0])?.m[0] / 1.5;       // the transform the ground is drawn with
+    const fit = zoomOf(), plain = Math.max(...made.map(e => e.width * e.height)), before = made.length; assert(fit > 0, 'the ground is drawn');
+    pinch(60, 30); q.frames(1); assert(Math.abs(zoomOf() - fit) < 1e-9, 'not smaller than the diner at work');
+    pinch(60, 90); q.frames(1); const near = zoomOf(); assert(near > fit * 1.4 && near < fit * 1.6, 'two fingers zoom in at work');
+    q.frames(5); assert.equal(zoomOf(), near, 'and it stays: nothing pulls it back'); assert.equal(lessons(), 0, 'the lesson of building is not told by zooming at work');
+    q.away(1); q.frames(2);
+    const sharp = made.slice(before).filter(e => e.width * e.height > 0);
+    assert(sharp.length && sharp.every(e => e.width * e.height <= 8.1e6), 'the ground is painted again within the pixel budget');
+    assert(Math.max(...sharp.map(e => e.width * e.height)) > plain, 'and finer than the plain one');
+    pinch(90, 10); q.frames(1); assert(Math.abs(zoomOf() - fit) < 1e-9, 'all the way out is the whole diner again'); q.frames(1);
+    assert(made.slice(before).every(e => !e.width), 'the large ground is let go at the whole diner');
+    g.wheel({ clientX: M[0], clientY: M[1], deltaY: -200 }); q.frames(1); assert(zoomOf() > fit * 1.1, 'the mouse wheel zooms in at work'); assert.equal(lessons(), 0);
+    g.wheel({ clientX: M[0], clientY: M[1], deltaY: 400 }); q.frames(1); assert(Math.abs(zoomOf() - fit) < 1e-9, 'and not below the whole diner');
+    // Building starts at the whole diner, and finishing brings it back.
+    pinch(60, 90); q.frames(1); assert(zoomOf() > fit * 1.4); q.get('btnEditLayout').onclick(); q.frames(1); assert(Math.abs(zoomOf() - fit) < 1e-9, 'building starts at the whole diner');
+    pinch(60, 90); q.frames(1); assert(zoomOf() > fit * 1.4); assert.equal(lessons(), 1, 'building tells the lesson'); q.get('btnBuildDone').onclick(); q.frames(1); assert(Math.abs(zoomOf() - fit) < 1e-9, 'finishing puts the picture back');
   }
 
   // The picture follows the shape of its space: no stretching, floor and road in view, taps still exact.
