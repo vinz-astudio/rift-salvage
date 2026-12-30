@@ -377,12 +377,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    // The owner's excuse hangs at the upper right edge of the bar (46 px wide, 40 % of it over the top edge). A tap on it, the face or the name opens the pass.
-    const line = window.RIFT_FUN?.lineOf(v.excuse), tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, cls: 'bar-tag', attr: `data-pass aria-label="${_t('店长名片')}"` }) : '';
+    // The owner's excuse hangs at the right of the bar: its foot on the line of the news, its top over the edge of the bar. A tap on it shows it large; the face or the name opens the pass.
+    const line = window.RIFT_FUN?.lineOf(v.excuse), tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, cls: 'bar-tag', attr: window.RIFT_FUN.tagKey(line) }) : '';
     bar.classList.toggle('tagged', !!line);
     const who = `<div class="visit-who"><button type="button" class="visit-open" data-pass aria-label="${_t('店长名片')}">${H.face(v.bossSprite, v.badge?.frame, 46)}<span class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · <span class="nowrap">ID ${esc(v.code)}</span></small></span></button>${medalRow(v.badge?.medals, line ? 22 : 26)}</div>`;
-    bar.innerHTML = tag + who + _t`<div class="visit-news" id="visitNews">${visitNews()}</div>
-      <div class="visit-keys">
+    bar.innerHTML = `<div class="visit-top">${tag}${who}<div class="visit-news" id="visitNews">${visitNews()}</div></div>` + _t`<div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
         <button class="pill-btn" id="visitDuel" ${v.duel && featureOn('duel') ? '' : 'hidden'}>踢馆</button>
@@ -680,9 +679,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { removeMail(b.dataset.mdel); G.save(); renderMail(); paintBadges(); });
   }
 
-  // The tag of a friend, small (30 px) at the right of the name; the id was checked when it was saved, and is looked up again here.
+  // The tag of a friend at the right of the name, as high as the lines from the name to the medals; the id was checked when it was saved, and is looked up again here.
   const friendFace = f => `<button type="button" class="friend-face" data-fpass="${esc(f.uid)}" aria-label="${_t('店长名片')}">${H.face(f.look, H.readBadge(f.badge).frame, 46)}</button>`;
-  const friendTag = f => { const l = window.RIFT_FUN?.lineOf(f.excuse); return l ? window.RIFT_FUN.excuseCard(l, { small: true, attr: '', cls: 'friend-tag' }) : ''; };
+  const friendTag = f => { const l = window.RIFT_FUN?.lineOf(f.excuse); return l ? window.RIFT_FUN.excuseCard(l, { small: true, attr: window.RIFT_FUN.tagKey(l), cls: 'friend-tag' }) : ''; };
   function renderFriends() {
     const s = S();
     meTabs('friends');
@@ -764,7 +763,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // face: the picture; name, diner, code: plain text (shown as typed); medals: html; facts: [[label, value]]; actions: the keys of the own page;
   // hang: a tag that hangs over the top edge (own page); line: a line of fun.js, shown in full beside the medals, its words readable on it, with the boss it was won from (the page of another player).
   function passHtml({ face, name, diner = '', code = '', medals = '', facts = [], actions = '', hang = '', line = null }) {
-    const tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, attr: '', cls: 'pass-tag' }) : '';
+    const tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, attr: window.RIFT_FUN.tagKey(line), cls: 'pass-tag' }) : '';
     return `<div class="me-pass-wrap${hang ? ' marked' : ''}">${hang}
       <div class="me-pass">
         <div class="me-face">${face}<div class="me-head-text"><b>${raw(name)}</b>${diner ? `<span class="me-diner">🏪 ${raw(diner)}</span>` : ''}${code ? `<span class="me-id">ID ${esc(code)}</span>` : ''}</div></div>
@@ -791,9 +790,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
     const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
-    // The bookmark of the excuse on the lips (借口录, fun.js) hangs over the top right edge of the pass, sticking out 22 px (the page makes that room by a margin). A tap opens the book. Nothing while none is owned.
+    // The bookmark of the excuse on the lips (借口录, fun.js) hangs over the top right edge of the pass, its foot level with the foot of the frame (the page makes the room above by a margin). A tap shows it large, with a key to the book. Nothing while none is owned.
     const lines = window.RIFT_FUN?.book(st).lines || [], lips = lines.find(l => l.on) || lines[0];
-    const mark = lips ? window.RIFT_FUN.excuseCard(lips, { on: true, small: true, cls: 'me-mark', attr: `data-book aria-label="${_t('借口录')}"` }) : '';
+    const mark = lips ? window.RIFT_FUN.excuseCard(lips, { on: true, small: true, cls: 'me-mark', attr: `data-book="${lips.id}" aria-label="${_t('借口录')}"` }) : '';
     meTabs('me');
     $('socialBody').innerHTML = passHtml({
       face: faceOf(h.frame, 76), name: myName(), diner: st.dinerName || '', code: signedIn() ? myCode() : '', hang: mark, facts,
@@ -807,7 +806,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('meLook').onclick = () => { closeModal(); G.openLook(); };
     $('meDiner').onclick = () => G.nameDiner();
     $('meAccount').onclick = () => { closeModal(); G.openAccount('account'); };
-    document.querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { G.cue('tap'); G.openExcuses().then(() => { if (view === 'me') renderMe(); }); }; });     // the sheet opens over this page; the order may have changed when it closes
+    document.querySelectorAll('[data-book]').forEach(b => { b.onclick = () => { G.cue('tap'); G.openTag(b.dataset.book, true).then(() => { if (view === 'me') renderMe(); }); }; });     // the sheet opens over this page; the order may have changed when it closes
     act('frame', renderMe, id => { if (id && !h.got[id]) { G.toast(H.MARKS.find(m => m.id === id).how); return; } H.wear(st, id); G.cue('tap'); });
   }
   const act = (attr, draw, f) => document.querySelectorAll(`[data-${attr}]`).forEach(b => { b.onclick = () => { f(b.dataset[attr]); G.save(); draw(); G.hud(); }; });

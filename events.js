@@ -489,7 +489,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <div class="event-top"><span>${_t('娱乐周')}</span></div>
         <div class="event-name"><b>${boss.name}</b><span>${_t('不限次数，随便玩')}</span><span class="event-time">⏳ ${leftText(ev)}</span></div><p>${boss.rule}</p></div>`;
       // Under the top prize: what the first win gives. The decoration, and the back of a bookmark that turns into his own once it is won.
-      const first = boss.gift ? `<div class="fun-first${own ? ' got' : ''}"><span>${own ? _t('已拿到') : _t('第一次打赢：')}</span><span class="fun-first-pics"><span class="fun-deco" aria-hidden="true">${G.wallPic?.(boss.gift) || ''}</span>${own ? F.excuseCard(own, { small: true, attr: '' }) : F.excuseCard(null, { back: true })}</span></div>` : '';
+      const first = boss.gift ? `<div class="fun-first${own ? ' got' : ''}"><span>${own ? _t('已拿到') : _t('第一次打赢：')}</span><span class="fun-first-pics"><span class="fun-deco" aria-hidden="true">${G.wallPic?.(boss.gift) || ''}</span>${own ? F.excuseCard(own, { small: true, attr: F.tagKey(own) }) : F.excuseCard(null, { back: true })}</span></div>` : '';
       const excuse = own ? `<div class="fun-line"><small>${_t('借口录')}</small><b>“${own.line}”</b></div>` : '';
       const progress = `<div class="social-sub event-sub"><span>${_t`玩满 ${F.PLAYS} 场，直接拿最高奖励`}</span><span>${plays} / ${F.PLAYS}</span></div><div class="fun-bar" style="--w:${plays / F.PLAYS}"><i></i></div>
         <div class="prize-chips fun-prize">${chipsOf(BY_MARK[3])}</div>${e.paid >= ev.week ? `<small class="fun-note">${_t('✓ 本周的奖励已经发放')}</small>` : ''}${first}
@@ -519,11 +519,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       // the joke or the boss's line in his speech bubble with his face, on the first win the two gifts side by side, and the count towards the prize with a thin bar.
       const joke = F.joke(hits, boss), name = D.WALL_ITEMS.find(x => x.id === out.gift)?.name || '', mine = F.linesOf(st).find(x => x.id === boss.id);
       const ducks = `<div class="fun-end-ducks" role="img" aria-label="${_t`命中 ${hits} / ${boss.need}`}">${Array.from({ length: boss.need }, (_, i) => `<i class="fun-duck${i < hits ? ' lit' : ''}"></i>`).join('')}</div>`;
-      const big = hits ? `<div class="fun-end-time${out.best ? ' best' : ''}"><small>${_t('最后一下')}</small><strong>${_t`${sec(run.last)} 秒`}</strong>${run.won ? `<em>${_t`还剩 ${sec(Math.max(0, boss.limit * 1000 - run.last))} 秒`}</em>` : ''}</div>` : `<div class="fun-end-joke">${joke}</div>`;
+      const big = hits ? `<div class="fun-end-time${out.best ? ' best' : ''}"><small>${_t('最后一下')}</small><strong>${_t`${sec(run.last)} 秒`}</strong></div>` : `<div class="fun-end-joke">${joke}</div>`;
+      const rest = `<div class="fun-end-left">${_t`还剩 ${sec(run.won ? Math.max(0, boss.limit * 1000 - run.last) : 0)} 秒`}</div>`;
       const said = hits ? `<div class="excuse-say end-say"><span class="excuse-face">${G.icon?.(ev.icon) || ''}</span><span class="excuse-bubble">“${joke}”</span></div>` : '';
-      const gifts = out.first && mine ? `<div class="fun-gifts"><div class="fun-gift"><small>${_t('新借口')}</small>${F.excuseCard(mine, { small: true, attr: '' })}</div>${out.gift ? `<div class="fun-gift"><small>${_t('新挂饰')}</small><span class="fun-deco">${G.wallPic?.(out.gift) || ''}</span><b>${name}</b></div>` : ''}</div>` : '';
+      const gifts = out.first && mine ? `<div class="fun-gifts"><div class="fun-gift"><small>${_t('新借口')}</small>${F.excuseCard(mine, { small: true, attr: F.tagKey(mine) })}</div>${out.gift ? `<div class="fun-gift"><small>${_t('新挂饰')}</small><span class="fun-deco">${G.wallPic?.(out.gift) || ''}</span><b>${name}</b></div>` : ''}</div>` : '';
       const count = out.counted ? `<div class="fun-end-count"><span>${_t`第 ${e.plays} / ${F.PLAYS} 场`}</span><div class="end-bar" style="--w:${Math.min(1, e.plays / F.PLAYS)}"><i></i></div></div>` : `<div class="fun-end-count"><span>${_t`这一场不算数：至少要按 ${F.PRESSES} 下`}</span></div>`;
-      const text = `<div class="fun-end">${ducks}${big}${said}${gifts}${count}${out.paid ? `<div class="end-note best">${_t('🎁 玩满了！最高奖励已经发到「本周活动」里')}</div>` : ''}</div>`;
+      const text = `<div class="fun-end">${ducks}${big}${rest}${said}${gifts}${count}${out.paid ? `<div class="end-note best">${_t('🎁 玩满了！最高奖励已经发到「本周活动」里')}</div>` : ''}</div>`;
       G.settle({ event: true, excuse: !run.won, banner: `<div class="outcome-banner ${run.won ? 'win' : 'try'}">${_t`🌀 娱乐周 · ${boss.name}`}</div>`, title: run.won ? _t('赢了！') : _t('时间到'), text, keys: [[_t('再来一场'), again], [_t('回到活动'), leave]] });
     }
     // Unlimited tries. Quitting in the pause goes back to the page with no result and counts for nothing; restarting begins a new run.
@@ -551,7 +552,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         : !damage ? _t('本场没有造成伤害。')
         : damage === e.best ? _t('追平了本周最高成绩！')
         : _t`离你的本周最高 ${num(e.best)} 还差 ${num(e.best - damage)}`;
-      const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, clock = mmss(r.seconds), rest = end === 'full' ? '' : ` · ${_t('剩余')} ${mmss(A.BOSS_LIMIT - r.seconds)}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
+      const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`, clock = mmss(r.seconds), rest = ` · ${_t('剩余')} ${mmss(end === 'full' ? 0 : A.BOSS_LIMIT - r.seconds)}`, chip = (name, v) => `<span><small>${name}</small><strong>${v}</strong></span>`;
       const ring = (x, i) => { const on = i < b.phase; return `<div class="end-ring ${on ? '' : 'off'}" style="--rc:${x.color};--w:${on ? b.split[i] / top : 0}"><span>${x.name}</span><i></i><em>${on ? num(b.split[i]) : '—'}</em></div>`; };
       const goals = `<div class="end-goals">${ev.goals.map((g, i) => `<span class="${high >= g.need ? 'met' : ''} ${counts && r.best && r.had < g.need && damage >= g.need ? 'new' : ''}">${H.medal(g.id, 30)}</span>`).join('')}</div><div class="end-bar" style="--w:${next < 0 ? 1 : (high - low) / (ev.goals[next].need - low)}"><i></i></div>
         <div class="end-next">${next < 0 ? _t('四枚勋章全部达标！') : real ? _t`离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}` : _t`正式挑战的话，离${ev.goals[next].name}还差 ${num(ev.goals[next].need - high)}`}</div>`;
