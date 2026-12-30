@@ -2822,6 +2822,10 @@ span.rarity {
 .story-who b { padding:1px 10px; border-radius:999px; background:#efad56; color:#3a2012; font-size:12px; font-weight:900; }
 .story-line { flex:none; margin:0; min-height:4.35em; color:#fff0d2; font-size:19px; font-weight:800; line-height:1.45; }
 .story-sheet .craft-btn { flex:none; min-height:48px; font-size:16px; }
+.story-actions { flex:none; display:flex; gap:8px; }
+.story-actions > :is(button, .key-wrap) { flex:1 1 0; min-width:0; }
+.story-actions > .key-wrap:not(:has(> [hidden])) { display:grid; }
+.story-actions .story-end-alt { background:#3a2a22; color:#fff0d2; border:2px solid #8a6450; }
 /* The main story: how far the plan and the recipes are, under the lines. It may wrap but never pushes the card wider. */
 .story-plan { flex:none; margin:0; padding:3px 8px; border-radius:8px; background:#3a2a22; color:#d9c4a0; font-size:12px; font-weight:800; line-height:1.35; text-align:center; min-width:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .story-plan[hidden] { display:none; }

@@ -325,8 +325,9 @@
   box.id = 'storyModal'; box.className = 'merchant-modal story-modal';
   box.innerHTML = `<div class="merchant-sheet story-sheet" role="dialog" aria-labelledby="storyTitle"><span id="storyTitle" hidden></span><div class="story-pic" id="storyPic" aria-hidden="true"></div>`
     + `<div class="story-text" id="storyText"><div class="story-past" id="storyPast"></div><div class="story-who" id="storyWho"></div><p class="story-line" id="storyLine"></p></div>`
-    + `<p class="story-plan" id="storyPlan" hidden></p><button class="craft-btn" id="storyNext"></button><div class="guide-keys story-keys"><button class="text-key" id="storySkip"></button></div></div>`;
+    + `<p class="story-plan" id="storyPlan" hidden></p><div class="story-actions"><button class="craft-btn" id="storyNext"></button><button class="craft-btn" id="storyMore" hidden></button></div><div class="guide-keys story-keys"><button class="text-key" id="storySkip"></button></div></div>`;
   $('app').appendChild(box);
+  $('storyMore').textContent = _t('下一篇');
   $('storySkip').textContent = _t('跳过');
 
   // The picture is fetched when its scene opens, and the next one of the scene right after. Until it is there (or when it is missing) a plain warm backdrop stands in its place.
@@ -338,7 +339,7 @@
     img.src = url(name);
   }
   function show() {
-    const { s, p, i } = cur, [name, lines] = s.pics[p], [who, text] = lines[i], last = p === s.pics.length - 1 && i === lines.length - 1;
+    const { s, p, i } = cur, [name, lines] = s.pics[p], [who, text] = lines[i], last = p === s.pics.length - 1 && i === lines.length - 1, hasMore = last && !!cur.nextId;
     if (cur.pic !== name) { cur.pic = name; paint(name); if (s.pics[p + 1]) preload(s.pics[p + 1][0]); }
     $('storyTitle').textContent = s.title;
     $('storyPast').innerHTML = lines.slice(0, i).map(([w, t]) => `<p>${w ? `<b>${esc(WHO[w])}</b>` : ''}${esc(t)}</p>`).join('');
@@ -346,15 +347,21 @@
     $('storyLine').textContent = text;
     const bar = $('storyPlan'); bar.hidden = !MAIN.test(s.id); bar.textContent = bar.hidden ? '' : planLine();
     $('storyNext').textContent = last ? _t('完') : _t('下一步');
+    $('storyNext').classList.toggle('story-end-alt', hasMore);
+    $('storyMore').hidden = !hasMore;
     $('storySkip').style.visibility = last ? 'hidden' : '';
     // Earlier lines stay only while they fit: the card keeps its height.
     const past = $('storyPast');
     while (past.firstChild && past.firstChild.getBoundingClientRect().top < past.getBoundingClientRect().top - 1) past.firstChild.remove();   // they stand at the bottom: what is too much sticks out at the top
   }
-  function play(id, then = null) {
+  function nextStoryOf(id) {
+    const list = shown(), i = list.findIndex(s => s.id === id);
+    return i < 0 ? null : list.slice(i + 1).find(s => s.reach())?.id || null;
+  }
+  function play(id, then = null, nextId = null) {
     const s = SCENES.find(x => x.id === id);
     if (!s || cur) return false;
-    cur = { s, p: 0, i: 0, then: thens[id] || then }; delete thens[id];
+    cur = { s, p: 0, i: 0, then: thens[id] || then, nextId }; delete thens[id];
     $('toast').classList.remove('show');
     show(); box.classList.add('open');
     return true;
@@ -367,6 +374,13 @@
     else { close(); return; }
     show();
   }
+  function more() {
+    if (!cur?.nextId) return;
+    const { nextId, then } = cur;
+    cur.then = null;
+    close();
+    play(nextId, then, nextStoryOf(nextId));
+  }
   // Read, or skipped. The first time, a scene with a gift gives it.
   function close() {
     if (!cur) return;
@@ -377,7 +391,7 @@
     G.save();
     then?.();
   }
-  $('storyNext').onclick = next; $('storySkip').onclick = close;
+  $('storyNext').onclick = next; $('storyMore').onclick = more; $('storySkip').onclick = close;
   $('storyPic').onclick = next; $('storyText').onclick = next;
 
   // ---- When. A scene plays by itself when the screen is calm, the first one waiting in script order. One whose cause has just happened (the diner
@@ -438,7 +452,7 @@
   // From the page: the scene again, and back to the page where it was left.
   function replay(id) {
     const at = $('guideBody').scrollTop;
-    play(id, () => { openPage(); $('guideBody').scrollTop = at; });
+    play(id, () => { openPage(); $('guideBody').scrollTop = at; }, nextStoryOf(id));
   }
   // The scene that tells of one of the five ultra-rare dishes (the codex has no note for them, only a key). The rice is the end of the story:
   // whoever found it by luck in an old version has no key until the last scene was read, so the end is not given away.
@@ -460,5 +474,5 @@
   settle();
   setInterval(tick, 250);
   window.RIFT_STORY = { row, busy, before, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
-    _test: { SCENES, WHO, SET_ID, MAIN, planLine, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; delete st.fill; G.save(); } } };
+    _test: { SCENES, WHO, SET_ID, MAIN, planLine, wants, calm, play, replay, next, more, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; delete st.fill; G.save(); } } };
 })();
