@@ -52,6 +52,8 @@ const PRECACHE_URLS = [
   './art/sit.png',
   './art/act.png',
   './art/sit-looks.webp',
+  './art/sit-walkers.webp',
+  './art/sit-feet.webp',
   './art/lift.webp',
   './art/furn.png',
   './art/furn-back.webp',
