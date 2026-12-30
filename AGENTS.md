@@ -24,6 +24,12 @@
 | `A0` `A5` `B0` | layout mode; clock and top bar; factory |
 | `B5` `C0` `C5` `D0` `D5` | modes and windows; account and GM; cloud sync; looks and the live view; red dots and the interface for the other files |
 
+## Clean up after yourself
+- Before you finish, delete what you made in this task and nobody needs any more: test browser profiles, temp folders, temp screenshots and logs, background programs you started. Also after a failed test; if you keep something to debug, say what and where.
+- Remove a worktree only when its change is merged and nothing in it is uncommitted.
+- Never delete files of Vinz or another agent, files of unknown owner, uncommitted work, or the only copy of an original picture or asset. In doubt, keep it and tell Vinz.
+- A test or script cleans up its own temp files, also when it fails. When a permission blocks a delete, do not work around it: give Vinz the path.
+
 ## Art–Mechanics Decoupling & In-Place Pixel Replacement (v13.36+)
 - **In-place pixel replacement is the default for visual tweaks**: Any pure art adjustment (contrast, saturation, color grade, outline weight, or same-cell redraw) MUST replace pixels in place inside existing `art/*` files while keeping the exact filename, sheet dimensions, cell grid, character foot line (`y=195`), and native facing.
 - **Zero code / version coupling**: Do NOT edit `data.js`, `app.js`, `iso-scene.js`, `adventure.js`, `sw.js`, or `index.html` for pure art edits, and do NOT hardcode `?v=` query strings on `./art/*` URLs in CSS or JS. Art and gameplay work proceed in parallel without blocking each other.
