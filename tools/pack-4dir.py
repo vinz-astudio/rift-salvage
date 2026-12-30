@@ -260,20 +260,20 @@ for sheet, names in (('agy_tables.png', ('f_scrap_table', 'f_crate_table', 'f_ir
         im = common({name: cut(q)})[name]
         furn(name, lower(name, im) if name in LOWER else im)
 
-# the ultra-rare last cherry tree (cell 74): design "D" of its own 2x2 sheet, one view for all four sides
-rgb = np.asarray(Image.open('docs/art/source/sakura/agy.png').convert('RGB'))
-rgb = rgb[rgb.shape[0] // 2:, rgb.shape[1] // 2:]
-label, _ = __import__('scipy.ndimage').ndimage.label(rgb.min(2) > 236)
-edge = set(label[0]) | set(label[-1]) | set(label[:, 0]) | set(label[:, -1])
-tree = Image.fromarray(np.dstack([rgb, np.where(np.isin(label, [n for n in edge if n]), 0, 255).astype(np.uint8)]), 'RGBA')
-tree = tree.crop(tree.getbbox())
-k = 236 / max(tree.size)
-tree = tree.convert('RGBa').resize((round(tree.width * k), round(tree.height * k)), Image.LANCZOS).convert('RGBA')
-cell = Image.new('RGBA', (240, 240))
-cell.paste(tree, ((240 - tree.width) // 2, 238 - tree.height))
-put('details.webp', 74, cell)
-put('details.webp', 75, cell)      # the back is the next cell
-print('cherry tree card box', [int(v / 2.4) for v in cell.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()])
+# the ultra-rare last cherry tree (cells 74 and 75): design "D" redrawn in the game's chunky style, front top left, back bottom right
+sheet = np.asarray(Image.open('docs/art/source/sakura/codex.png').convert('RGB'))
+H, W = sheet.shape[0] // 2, sheet.shape[1] // 2
+for n, rgb in ((74, sheet[:H, :W]), (75, sheet[H:, W:])):
+    label, _ = __import__('scipy.ndimage').ndimage.label(rgb.min(2) > 236)
+    edge = set(label[0]) | set(label[-1]) | set(label[:, 0]) | set(label[:, -1])
+    tree = Image.fromarray(np.dstack([rgb, np.where(np.isin(label, [m for m in edge if m]), 0, 255).astype(np.uint8)]), 'RGBA')
+    tree = tree.crop(tree.getbbox())
+    k = 236 / tree.height
+    tree = tree.convert('RGBa').resize((round(tree.width * k), 236), Image.LANCZOS).convert('RGBA')
+    cell = Image.new('RGBA', (240, 240))
+    cell.paste(tree, ((240 - tree.width) // 2, 238 - tree.height))
+    put('details.webp', n, cell)
+    print('cherry tree', n, 'card box', [int(v / 2.4) for v in cell.getchannel('A').point(lambda a: 255 if a > 60 else 0).getbbox()])
 
 # the jellyfish tank (cells 4 and 5 of details): symmetrical end to end and front to back, so one drawing and its mirror
 # picture are all four sides, the same size from everywhere
