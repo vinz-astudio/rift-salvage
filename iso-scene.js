@@ -73,9 +73,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const LIFT_CELL = 240, HANDS = [[-6,-152],[-1,-173],[-2,-164],[-2,-152],[-2,-167],[-1,-175],[0,-124],[0,-177],[-4,-180],[-4,-175],[-4,-166],[-5,-150],[-4,-163],[-4,-176],[-1,-127],[-6,-176],[-2,-170],[-2,-177],[-2,-176],[-4,-141],[-3,-169],[-1,-178],[-2,-161],[-2,-169],[2,-172],[-4,-180],[2,-182],[0,-173],[-4,-176],[-4,-184],[-3,-179],[0,-181]];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   const SIT_LOOKS = [7, 8, 9, 11, 13, 15];            // column order of sit-looks.webp: the looks a player can choose (D.BOSS_LOOKS)
-  // Seen from behind, the feet are on the far side of the stool, so its legs stand before them. Per person: the left edge of the boots in the
-  // cell of 200. Right of it and below the hips (BOOT_TOP) the legs of the stool are drawn over the picture. 14 has none: her skirt hides the stool.
-  const BOOTS = { 1: 96, 2: 113, 3: 98, 4: 103, 5: 93, 7: 104, 8: 102, 9: 97, 11: 99, 13: 104, 15: 98, 17: 96 }, BOOT_TOP = 185;
+  const SIT_WALKERS = [5, 17, 6, 10, 12, 16];                       // column order of sit-walkers.webp: people of the street who can sit; rows as in sit-looks.webp
+  // Seen from behind, the far foot is behind the stool: a picture of its own (sit-feet.webp, one column each, made by tools/split-feet.py). Order: far foot, stool, person.
+  const FEET = [1, 2, 3, 4, 7, 8, 9, 11, 13, 15, 5, 17, 6, 10, 12, 16];
   const STOOL_BACK = [5, 2.5];                        // the stool stands under the hips, this far behind the middle of the person, along the grid
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
   const SEATS = [[0, -1, false, true], [-1, 0, false, false], [0, 1, true, false], [1, 0, true, true]];
@@ -181,7 +181,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const img = images[id] = new Image(); let tries = 0; files[id] = file;
     img.onload = resolve; img.onerror = () => { console.warn('Missing artwork: ' + file); setTimeout(() => { img.src = './art/' + file; }, Math.min(15000, 1000 * 2 ** tries++)); }; img.src = './art/' + file;
   });
-  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('pufferWall', 'puffer-wall.webp'), load('travelers', 'travelers.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('asymBack', 'asym-back.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp'), load('rugs', 'rugs.webp')]);
+  const ready = Promise.all([load('plate', 'plate.jpg'), load('icons', 'icons.png'), load('walls', 'walls.jpg'), load('wallart', 'wallart.png'), load('pufferWall', 'puffer-wall.webp'), load('travelers', 'travelers.webp'), load('sitWalkers', 'sit-walkers.webp'), load('sitFeet', 'sit-feet.webp'), load('doors', 'doors.webp'), load('people', 'people.png'), load('sit', 'sit.png'), load('act', 'act.png'), load('sitLooks', 'sit-looks.webp'), load('lift', 'lift.webp'), load('furn', 'furn.png'), load('furnBack', 'furn-back.webp'), load('trophiesLeft', 'trophies-left.webp'), load('asymLeft', 'asym-left.webp'), load('asymBack', 'asym-back.webp'), load('details', 'details.webp'), load('outdoor', 'outdoor.png'), load('pack', 'pack.webp'), load('rugs', 'rugs.webp')]);
   // After an update the pictures loaded at the start can still be the old ones: the new worker fetches its own only now.
   // Each is asked for again and takes the old one's place when it has arrived.
   function refreshArt() {
@@ -1132,14 +1132,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.beginPath(); c.ellipse(x + Math.sin(age * 5 + k) * 7, y - age * 46, 5 + age * 9, 4 + age * 7, 0, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 1;
     }
-    function stool(x, y, legsOnly = false) {
-      if (!legsOnly) shadow(x, y + 3, 20);
+    function stool(x, y) {
+      shadow(x, y + 3, 20);
       c.strokeStyle = '#4a2c22'; c.lineCap = 'round';
       for (const [dx, dy] of [[-11, -2], [11, -2], [0, 5]]) {
         for (const [color, w] of [['#4a2c22', 7], ['#8b9296', 3.5]]) { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(x + dx * .7, y - 20); c.lineTo(x + dx, y + dy); c.stroke(); }
       }
       c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
-      if (!legsOnly) for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
+      for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
       c.lineCap = 'butt';
     }
     // Off-duty gestures share the same planted feet for kitchen and floor staff.
@@ -1149,9 +1149,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const glance = Math.max(0, Math.sin(beat * .93)) ** 5;
       return { lean: .035 * Math.sin(beat * 2) + .07 * glance, lift: 2 * Math.sin(beat * 2.7) - 5 * glance };
     }
+    // Eating: a bite, a short chew with small nods, and again. Everybody keeps their own pace. y: top of the picture above the floor.
+    function sitting(a, act) {
+      const bite = act && (t * .75 + a.id * .37) % 1 < .5, chew = act && !bite ? Math.abs(Math.sin(t * 11)) * 2.2 : 0;
+      return { bite, y: -CELL - 3 - Math.sin(t * 2.4 + a.id) * 1.2 + chew };
+    }
+    function farFoot(a, act) {
+      const col = FEET.indexOf(a.id), p = px(a.x, a.y), { bite, y } = sitting(a, act);
+      if (col < 0) return;
+      c.save(); c.translate(p.x, p.y + 4); c.scale(a.flip ? -SIZE : SIZE, SIZE);
+      c.drawImage(images.sitFeet, col * CELL, bite ? CELL : 0, CELL, CELL, -100, y, CELL, CELL);
+      c.restore();
+    }
     function person(a, moving, seated = false, carry = false, act = false, idle = false, service = '') {
-      const travelers = a.id === 16 || a.id === 17, guest = SIT.indexOf(a.id), look = SIT_LOOKS.indexOf(a.id);
-      if (seated && guest < 0 && look < 0) seated = act = false;   // no sitting picture: better the right person standing than somebody else
+      const travelers = a.id === 16 || a.id === 17, guest = SIT.indexOf(a.id), look = SIT_LOOKS.indexOf(a.id), walker = SIT_WALKERS.indexOf(a.id);
+      if (seated && guest < 0 && look < 0 && walker < 0) seated = act = false;   // no sitting picture: better the right person standing than somebody else
       const sheet = travelers ? images.travelers : images.people;
       const p = px(a.x, a.y), sx = travelers ? ((a.id - 16) * 2 + Number(!!a.back)) * CELL : a.id % 8 * CELL;
       const sy = travelers ? 0 : (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
@@ -1166,15 +1178,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.scale(a.flip ? -SIZE : SIZE, SIZE);
       if (moving) c.rotate(Math.sin(phase) * .035);
       if (seated) {
-        // Eating: a bite, a short chew with small nods, and again. Everybody keeps their own pace.
-        const beat = (t * .75 + a.id * .37) % 1, bite = act && beat < .5, chew = act && !bite ? Math.abs(Math.sin(t * 11)) * 2.2 : 0;
-        const [img, col, row] = look >= 0 ? [images.sitLooks, look, bite ? 2 : 0] : bite ? [images.act, guest + 1, 0] : [images.sit, guest, 0];
-        c.drawImage(img, col * CELL, (row + (a.back ? 1 : 0)) * CELL, CELL, CELL, -100, -CELL - 3 - bob + chew, CELL, CELL);
-        const boots = a.back && BOOTS[a.id];
-        if (boots) {
-          c.beginPath(); c.rect(boots - 100, BOOT_TOP - CELL - 3, CELL, CELL); c.clip();
-          c.scale(1 / SIZE, 1 / SIZE); stool(-STOOL_BACK[0], STOOL_BACK[1] - 4, true);
-        }
+        const { bite, y } = sitting(a, act);
+        const [img, col, row] = look >= 0 ? [images.sitLooks, look, bite ? 2 : 0] : walker >= 0 ? [images.sitWalkers, walker, bite ? 2 : 0] : bite ? [images.act, guest + 1, 0] : [images.sit, guest, 0];
+        c.drawImage(img, col * CELL, (row + (a.back ? 1 : 0)) * CELL, CELL, CELL, -100, y, CELL, CELL);
         c.restore();
         return;
       }
@@ -2044,6 +2050,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.walk += dt * 13;
           if (seated) { a.back = tb.seat[2]; a.flip = tb.seat[3]; a.sat = (a.sat || 0) + dt; }
           objects.push({ z: a.x + a.y, draw: () => person(a, !seated, seated, false, seated && seat.phase === 'eating') });
+          if (seated && a.back) objects.push({ z: a.x + a.y - .03, draw: () => farFoot(a, seat.phase === 'eating') });   // under the stool (-.02)
           if (seat.me) itsMe(a, seat.spriteId);
           if (seat.special) { const sp = px(a.x, a.y); labels.push(() => specialTag(seat, sp.x, sp.y)); }
           if (seated) {

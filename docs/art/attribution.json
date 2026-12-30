@@ -15,6 +15,8 @@
     { "file": "sit.png", "cols": 5, "rows": 2, "cell": 200, "key": "green" },
     { "file": "act.png", "cols": 6, "rows": 2, "cell": 200, "key": "green" },
     { "file": "sit-looks.webp", "cols": 6, "rows": 4, "cell": 200, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-25" },
+    { "file": "sit-walkers.webp", "cols": 6, "rows": 4, "cell": 200, "key": "white", "source": "OpenAI image generation (Codex), 2026-12-31" },
+    { "file": "sit-feet.webp", "size": [3200, 400], "source": "Cut from sit.png, act.png, sit-looks.webp and sit-walkers.webp by tools/split-feet.py" },
     { "file": "lift.webp", "cols": 8, "rows": 4, "cell": 240, "key": "alpha", "source": "OpenAI image generation (Codex), 2026-12-27" },
     { "file": "furn.png", "cols": 5, "rows": 4, "cell": 240, "key": "magenta" },
     { "file": "furn-icons.png", "cols": 5, "rows": 4, "cell": 96, "key": "magenta" },
