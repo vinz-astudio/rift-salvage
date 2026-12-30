@@ -21,9 +21,12 @@ const look = `(() => { const $ = id => document.getElementById(id), S = RIFT_GAM
   return { story: $('storyModal').classList.contains('open'), at: ch < 0 ? '-' : T.SETS[ch][g.at[ch]].id, sets: g.at, done: g.done, card: $('guideModal').classList.contains('open'), news: !!document.querySelector('.ask-modal.open'), ok: bar.classList.contains('ok') && !bar.hidden, bar: bar.hidden ? '' : bar.innerText.replace(/\\s+/g, ' '), ring: r.hidden ? null : mid,
     dark: !$('guideVeil').hidden, cut: b ? Math.round(Math.max(q.top + 4 - b.top, b.bottom - q.bottom + 4, 0)) : 0, high: b ? Math.round(b.height) : 0, miss: el && hit && !el.contains(hit) && !hit.contains(el) && !hit.closest('.key-wrap, .tap-pad')?.contains(el) ? hit.id || hit.className : '', fight: RIFT_GAME.fighting, aim: T.aim, gold: S.gold, talk: T.talk && { id: T.talk.id, i: T.talk.i, n: T.talk.pages.length, text: $('guideTalk').querySelector('p').textContent } }; })()`;
 const WIN = `window.__WIN?.()`;   // serve.mjs puts it into app.js
-let last = '', same = 0, fought = 0, told = 0; const seen = new Set(), t0 = Date.now();
+let last = '', same = 0, fought = 0, told = 0, moved = '', movedAt = 0, told10 = 0; const seen = new Set(), t0 = Date.now();
 for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   const s = await js(look); if (!s) { bad.push('no answer from the page'); break; }
+  // A stall that ends by itself prints nothing otherwise: after 20 s without a new line, say what is on the page, every 10 s.
+  if (s.at + s.bar + s.aim !== moved) { moved = s.at + s.bar + s.aim; movedAt = Date.now(); told10 = 0; }
+  else if (Date.now() - movedAt > 20000 + told10 * 10000) { told10++; console.log('   stalled ' + JSON.stringify({ at: s.at, ok: s.ok, fight: s.fight, aim: s.aim, ring: !!s.ring }) + ' ' + await js(`JSON.stringify({ open: [...document.querySelectorAll('.merchant-modal.open, .ask-modal.open, .loot-card, .adv-card, .away-card, #stageBox')].filter(x => x.offsetParent && !x.hidden).map(x => (x.id || x.className) + ': ' + x.innerText.replace(/\\s+/g, ' ').slice(0, 80)), cap: document.getElementById('captureRing')?.className, pace: document.getElementById('capPaceTxt')?.textContent, key: document.getElementById('triggerPad')?.textContent, window: RIFT_GAME.window, page: RIFT_GAME.page })`)); }
   // A card of the diner's story (story.js) comes in between: this is the quest, so it is skipped, as a player in a hurry would.
   if (s.story) { await js(`document.getElementById('storySkip').click()`); await sleep(300); told++; same = 0; continue; }
   if (!s.card && !s.talk && s.sets[set] >= SIZE[set]) {
@@ -32,6 +35,8 @@ for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   }
   // A rare find is luck: its card may come at any moment. Take it, as a player would, and look again.
   if (s.news) { await js(`document.querySelector('.ask-modal.open [data-ask="yes"]')?.click()`); await sleep(250); last = ''; continue; }
+  // A machine that stops for over a minute brings the card of what the diner did meanwhile (runClock). A player closes it.
+  if (await js(`(() => { const c = document.getElementById('awayCard'); if (!c || c.hidden) return false; document.getElementById('awayClose').click(); return true; })()`)) { console.log('   closed the away card'); await sleep(300); same = 0; continue; }
   if (s.talk) { await sleep(120); await shot(`${s.at}-talk-${s.talk.id}-${s.talk.i}`); console.log(`   “${s.talk.id} ${s.talk.i + 1}/${s.talk.n}: ${s.talk.text}”` + (s.ring ? '' : ' (no light)')); await js(`talkNext.click()`); await sleep(250); same = 0; continue; }
   const line = s.at + ' ' + s.bar + ' -> ' + s.aim;
   if (line !== last && s.bar) { console.log(((Date.now() - t0) / 1000).toFixed(0) + 's ' + line + (s.dark ? ' [dark]' : '')); last = line; same = 0; if (!s.card) { await sleep(300); const z = await js(look); if (z.aim === s.aim && z.ring && !z.news && !seen.has(z.at + z.aim)) { seen.add(z.at + z.aim); await shot(z.at + z.aim); if (z.cut > 5 + z.high * .08 && z.high < h * .5) bad.push(`${z.at} ${z.aim}: ${z.cut}px of ${z.high} cut off`); if (z.miss) bad.push(`${z.at} ${z.aim}: a press hits ${z.miss}`); } continue; } } else same++;
