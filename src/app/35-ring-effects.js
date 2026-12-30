@@ -197,14 +197,15 @@
     return 'calm';
   }
   let ringBannerTimer = null;
-  function showRingBanner(text, color = '#ffe066') {
+  function showRingBanner(text, color = '#ffe066', ms = 1400) {
     const el = $('ringBanner');
     if (!el) return;
+    el.classList?.remove?.('is-phase');
     el.textContent = text;
     el.style.borderColor = color;
     el.hidden = false;
     clearTimeout(ringBannerTimer);
-    ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, 1400);
+    if (ms > 0) ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, ms);
   }
   const SKILL_VFX = {
     quantum: 'slash', armor_break: 'slash', overcharge: 'slash', fry_drum: 'slash',

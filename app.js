@@ -2635,14 +2635,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return 'calm';
   }
   let ringBannerTimer = null;
-  function showRingBanner(text, color = '#ffe066') {
+  function showRingBanner(text, color = '#ffe066', ms = 1400) {
     const el = $('ringBanner');
     if (!el) return;
+    el.classList?.remove?.('is-phase');
     el.textContent = text;
     el.style.borderColor = color;
     el.hidden = false;
     clearTimeout(ringBannerTimer);
-    ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, 1400);
+    if (ms > 0) ringBannerTimer = setTimeout(() => { if ($('ringBanner')) $('ringBanner').hidden = true; }, ms);
   }
   const SKILL_VFX = {
     quantum: 'slash', armor_break: 'slash', overcharge: 'slash', fry_drum: 'slash',
@@ -2865,7 +2866,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
-    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack', 'phase-rush', 'phase-3'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe', 'fun-rush', 'fun-breath');
+    $('ringBanner').classList.remove('is-phase');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
@@ -3041,7 +3043,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
       drainFoe(hpPct);
     }
-    changeText($('enemyPhase'), rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
+    changeText($('enemyPhase'), rush
+      ? (rush.phase > 1 && boss && !boss.endless ? _t`跨阶破防 · ${boss.phases[rush.phase - 1]}` : _t('破防连打'))
+      : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
@@ -3069,8 +3073,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
+    const rushLabel = rush?.phase > 1 ? _t('跨阶连打') : _t('破防连打');
     const comboHtml = rush
-      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${rushLabel}</small>`
       : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
@@ -3091,7 +3096,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      if (boss && phase > 1 && !activeTarget.breakNow && !rush?.phase) {
+        showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      }
     }
   }
   // Battle numbers sit on the ring band beside the pointer, so they stay off the score in the middle and on the screen.
@@ -3235,11 +3242,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cue('upgrade');
   }
   // One frame loop owns the timer, including when a drawer pauses a rush.
-  function beginRush(target, finish) {
-    const duration = finish ? 1800 : 2200;
-    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush };
+  function beginRush(target, finish, phase = 0) {
+    const duration = finish ? 1800 : 2200, isPhase = !finish && phase > 1 && target.boss && !target.boss.endless;
+    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush ? D.RING.rush + (isPhase ? 250 : 0) : 0, phase };
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
+    $('captureRing').classList.toggle('phase-rush', isPhase);
+    $('captureRing').classList.toggle('phase-3', isPhase && phase >= 3);
     if (target.arena) {
       $('arenaScene')?.classList?.add?.('rushing-foe');
       $('triggerPad').classList.remove('favored');
@@ -3247,6 +3256,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (isPhase) {
+      showRingBanner(target.boss.shouts[phase - 1] + ' · ' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')), phase >= 3 ? '#ff4d7a' : '#ff7849', 0);
+      $('ringBanner')?.classList?.add?.('is-phase');
+    }
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
@@ -3256,7 +3269,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
     if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
-    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    if (isPhase) {
+      showIntro(_t('跨阶段！'), target.boss.phases[phase - 1] + '<br>' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')));
+    } else {
+      showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    }
     cue('loot');
   }
   function rushPress(target) {
@@ -3392,9 +3409,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (r.left > 0) return;
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
+    if (r.phase > 1 && $('ringBanner')) { clearTimeout(ringBannerTimer); $('ringBanner').classList.remove('is-phase'); $('ringBanner').hidden = true; }
     if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6 && !target.boss?.endless) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
-    $('captureRing').classList.remove('rushing');
+    $('captureRing').classList.remove('rushing', 'phase-rush', 'phase-3');
     $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('triggerPad').innerHTML = attackLabel(false);
     $('rightPad').innerHTML = attackLabel(true);
@@ -3600,7 +3618,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
-            beginRush(target, cleared);
+            const breakPhase = !cleared ? (target.breakPhase || 0) : 0;
+            target.breakPhase = 0;
+            beginRush(target, cleared, breakPhase);
             capRaf = requestAnimationFrame(loop);
             return;
           }
@@ -3751,7 +3771,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       r.dealt = b.dealt;
     }
-    if (activeTarget.boss && bossPhase(b) !== phase) activeTarget.breakNow = true;
+    if (activeTarget.boss && bossPhase(b) !== phase) {
+      activeTarget.breakNow = true;
+      if (!activeTarget.boss.endless) activeTarget.breakPhase = bossPhase(b);
+    }
     b.fired = r.fired;
     // Only freeze the judged frame. Skill names and damage outlive hit stop.
     const isCrit = !!(r.crit || sharp);
