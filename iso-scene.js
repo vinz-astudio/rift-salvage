@@ -73,6 +73,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const LIFT_CELL = 240, HANDS = [[-6,-152],[-1,-173],[-2,-164],[-2,-152],[-2,-167],[-1,-175],[0,-124],[0,-177],[-4,-180],[-4,-175],[-4,-166],[-5,-150],[-4,-163],[-4,-176],[-1,-127],[-6,-176],[-2,-170],[-2,-177],[-2,-176],[-4,-141],[-3,-169],[-1,-178],[-2,-161],[-2,-169],[2,-172],[-4,-180],[2,-182],[0,-173],[-4,-176],[-4,-184],[-3,-179],[0,-181]];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
   const SIT_LOOKS = [7, 8, 9, 11, 13, 15];            // column order of sit-looks.webp: the looks a player can choose (D.BOSS_LOOKS)
+  // Seen from behind, the feet are on the far side of the stool, so its legs stand before them. Per person: the left edge of the boots in the
+  // cell of 200. Right of it and below the hips (BOOT_TOP) the legs of the stool are drawn over the picture. 14 has none: her skirt hides the stool.
+  const BOOTS = { 1: 96, 2: 113, 3: 98, 4: 103, 5: 93, 7: 104, 8: 102, 9: 97, 11: 99, 13: 104, 15: 98, 17: 96 }, BOOT_TOP = 185;
+  const STOOL_BACK = [5, 2.5];                        // the stool stands under the hips, this far behind the middle of the person, along the grid
   // A table's stool side by rotation, and how the guest on it is drawn: [dx, dy, back view, mirrored].
   const SEATS = [[0, -1, false, true], [-1, 0, false, false], [0, 1, true, false], [1, 0, true, true]];
 
@@ -1128,14 +1132,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.beginPath(); c.ellipse(x + Math.sin(age * 5 + k) * 7, y - age * 46, 5 + age * 9, 4 + age * 7, 0, 0, Math.PI * 2); c.fill();
       c.globalAlpha = 1;
     }
-    function stool(x, y) {
-      shadow(x, y + 3, 20);
+    function stool(x, y, legsOnly = false) {
+      if (!legsOnly) shadow(x, y + 3, 20);
       c.strokeStyle = '#4a2c22'; c.lineCap = 'round';
       for (const [dx, dy] of [[-11, -2], [11, -2], [0, 5]]) {
         for (const [color, w] of [['#4a2c22', 7], ['#8b9296', 3.5]]) { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(x + dx * .7, y - 20); c.lineTo(x + dx, y + dy); c.stroke(); }
       }
       c.strokeStyle = '#4a2c22'; c.lineWidth = 2.5;
-      for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
+      if (!legsOnly) for (const [up, color] of [[20, '#a8503f'], [25, '#d9705a']]) { c.beginPath(); c.ellipse(x, y - up, 18, 9, 0, 0, Math.PI * 2); c.fillStyle = color; c.fill(); c.stroke(); }
       c.lineCap = 'butt';
     }
     // Off-duty gestures share the same planted feet for kitchen and floor staff.
@@ -1166,6 +1170,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const beat = (t * .75 + a.id * .37) % 1, bite = act && beat < .5, chew = act && !bite ? Math.abs(Math.sin(t * 11)) * 2.2 : 0;
         const [img, col, row] = look >= 0 ? [images.sitLooks, look, bite ? 2 : 0] : bite ? [images.act, guest + 1, 0] : [images.sit, guest, 0];
         c.drawImage(img, col * CELL, (row + (a.back ? 1 : 0)) * CELL, CELL, CELL, -100, -CELL - 3 - bob + chew, CELL, CELL);
+        const boots = a.back && BOOTS[a.id];
+        if (boots) {
+          c.beginPath(); c.rect(boots - 100, BOOT_TOP - CELL - 3, CELL, CELL); c.clip();
+          c.scale(1 / SIZE, 1 / SIZE); stool(-STOOL_BACK[0], STOOL_BACK[1] - 4, true);
+        }
         c.restore();
         return;
       }
@@ -1545,8 +1554,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const [dx, dy] = tb.seat;
         tb.spot = { x: tb.gx + .5 + dx * (freeSide ? .58 : 0), y: tb.gy + .5 + dy * (freeSide ? .58 : 0) };
         if (!freeSide) continue;
-        const p = px(tb.spot.x, tb.spot.y);
-        objects.push({ z: tb.spot.x + tb.spot.y - .02, draw: () => stool(p.x, p.y) });
+        const p = px(tb.spot.x, tb.spot.y), sx = p.x + (tb.seat[3] ? 1 : -1) * STOOL_BACK[0], sy = p.y + (tb.seat[2] ? 1 : -1) * STOOL_BACK[1];
+        objects.push({ z: tb.spot.x + tb.spot.y - .02, draw: () => stool(sx, sy) });
       }
       // Free tile beside a target, so nobody walks through furniture.
       function beside(gx, gy, avoid) {
