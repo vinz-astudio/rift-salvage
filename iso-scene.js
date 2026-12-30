@@ -217,11 +217,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const chef = { id: CHEF, x: 1.5, y: 1.5, path: [], back: false, flip: false, goal: '' };
 
     // Camera: zoom in on a small diner, and let the player drag one that is larger than the view.
-    // While building, two fingers (or the mouse wheel) change the zoom between `least` and MOST. `fit` is the zoom of the diner at work.
+    // Two fingers (or the mouse wheel) change the zoom between MOST and `least` while building, or `fit` otherwise. `fit` is the zoom of the diner at work.
+    // The zoom only changes what is seen, never what the people do.
     const MOST = 2.6;
-    let fit = 1, least = 1, pinch = null, held = null, told = false;
-    const touches = new Map();                           // the fingers on the picture while building
+    let fit = 1, least = 1, pinch = null, held = null, told = false, building = false, shownFor = '';
+    const touches = new Map();                           // the fingers on the picture
     let zoom = 1, drag = null, layer = null, glows = [], sizeKey = '', wallKey = '';
+    // Zoomed in, the ground is painted again once the fingers rest, as sharp as the pixel budget allows. 8M pixels (a 2830 square) stay well
+    // below the canvas area iOS allows (16.7M) with the picture and the plain layer also held; the plain layer comes back at the whole diner.
+    const SHARP_PIXELS = 8e6, SHARP_WAIT = 250;
+    let sharp = null, calm = 0, ground = null;
     const pan = { x: 0, y: 0 }, limit = { x0: 0, x1: 0, y0: 0, y1: 0 }, edge = { left: 0, right: 0 };
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
     const toWorld = (x, y) => [(x - CX - pan.x) / zoom + CX, (y - CY - pan.y) / zoom + CY];
@@ -251,16 +256,31 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function panTo(x, y) { pan.x = clamp(x, limit.x0, limit.x1); pan.y = clamp(y, limit.y0, limit.y1); }
     // Zoom with one point of the world kept under one point of the view.
     function zoomTo(z, [vx, vy], [wx, wy]) {
-      zoom = clamp(z, least, MOST);
+      zoom = clamp(z, getState().editMode ? least : fit, MOST);
       Object.assign(limit, reach(zoom));
       panTo(vx - CX - (wx - CX) * zoom, vy - CY - (wy - CY) * zoom);
+      calm = Date.now() + SHARP_WAIT;
+    }
+    function dropSharp() { if (sharp) sharp.el.width = sharp.el.height = 0; sharp = null; calm = 0; }
+    // The ground again at the zoom now, over the same part of the world as the plain layer.
+    function sharpen() {
+      if (!ground || zoom <= fit * 1.1) return;
+      const k = Math.min(SCALE * zoom, Math.sqrt(SHARP_PIXELS / (layer.w * layer.h)));
+      if (k < SCALE * fit * 1.15 || sharp && Math.abs(sharp.k / k - 1) < .05) return;
+      dropSharp();
+      const el = document.createElement('canvas'), g = el.getContext('2d');
+      el.width = Math.ceil(layer.w * k); el.height = Math.ceil(layer.h * k);
+      g.imageSmoothingQuality = 'high'; g.lineJoin = 'round';
+      g.setTransform(k, 0, 0, k, -layer.x * k, -layer.y * k);
+      paintWorld(g, ...ground);
+      sharp = { el, k };
     }
     function spread() {
       const [a, b] = [...touches.values()], at = onView((a.x + b.x) / 2, (a.y + b.y) / 2);
       return { apart: Math.max(40, Math.hypot(a.x - b.x, a.y - b.y)), at };
     }
     // Once each time the player builds: the picture was clearly made larger or smaller.
-    function tellZoom() { if (!told && Math.abs(zoom / fit - 1) > .15) { told = true; on.zoomed?.(); } }
+    function tellZoom() { if (!told && getState().editMode && Math.abs(zoom / fit - 1) > .15) { told = true; on.zoomed?.(); } }
     // The second finger is down: whatever the first one was about to do is off.
     function startPinch() {
       clearTimeout(drag?.timer);
@@ -275,15 +295,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [id, p] of touches) drag = { id, x: p.x, y: p.y, px: pan.x, py: pan.y, moved: true, hold: null, at: pointer({ clientX: p.x, clientY: p.y }), own: false };
     }
     function wheel(e) {
-      if (!getState().editMode) return;
       e.preventDefault?.();
       if (drag || pinch || air) return;
       const at = onView(e.clientX, e.clientY), step = e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? .01 : .0016);
       zoomTo(zoom * Math.exp(-clamp(step, -.4, .4)), at, toWorld(...at)); tellZoom();
     }
-    // The diner at work has one zoom only.
+    // Building starts and ends at the zoom of the diner at work, and so does another diner.
     function backToFit() {
-      pinch = null; touches.clear();
+      pinch = null; touches.clear(); dropSharp();
       const k = fit / zoom;
       zoom = fit; Object.assign(limit, reach(zoom)); panTo(pan.x * k, pan.y * k);
     }
@@ -365,7 +384,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const st = getState();
       if (e.isPrimary !== false) { touches.clear(); pinch = null; }
       // A second finger zooms, but not once a piece is well in the air.
-      else if (!st.editMode || touches.size !== 1 || (drag?.hold && Date.now() - drag.since > 260)) return;
+      else if (touches.size !== 1 || (drag?.hold && Date.now() - drag.since > 260)) return;
       touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (e.isPrimary === false) { startPinch(); if (e.target === canvas) canvas.setPointerCapture?.(e.pointerId); return; }
       if (beside) return;
@@ -524,8 +543,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const was = zoom / fit;
       fit = Math.min(clamp(W / ((cols + rows) * A + 110), 1, 1.3), Math.max(.6, H / (230 + (cols + rows + 6) * B)));
       least = Math.min(fit, W / ((cols + rows) * A + 120));          // a wide diner can be seen from wall to wall
-      zoom = clamp(fit * was, least, MOST);
+      zoom = clamp(fit * was, building ? least : fit, MOST);
       Object.assign(limit, reach(zoom)); panTo(pan.x, pan.y);
+      dropSharp(); ground = [walls, front, floorStyle]; calm = Date.now();          // a zoomed picture is made sharp again
       const near = sight(fit), far = building ? sight(least) : near;
       edge.left = near.x0 - 60; edge.right = near.x1 + 60;
       const x0 = Math.min(near.x0, far.x0), x1 = Math.max(near.x1, far.x1), y0 = Math.min(near.y0, far.y0), y1 = Math.max(near.y1, far.y1);
@@ -1408,7 +1428,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0; tags.length = 0;
       slideAlong(dt);
       const st = getState(), objects = [], labels = [], orders = [];
-      if (!st.editMode) { told = false; if (zoom !== fit) backToFit(); }
+      // Building starts and ends at the whole diner, and so does another diner (a visit, or back from one).
+      if (!st.editMode) told = false;
+      if (!!st.editMode !== building || (st.diner || '') !== shownFor) { building = !!st.editMode; shownFor = st.diner || ''; if (zoom !== fit) backToFit(); }
+      if (sharp && zoom <= fit * 1.02) dropSharp();
+      else if (calm && !pinch && !building && Date.now() >= calm) { calm = 0; sharpen(); }
       let loud = null, mySign = null;
       const plateOf = x => { const dish = x && st.dishOf?.(x); return dish ? { dish, methods: x.methods } : null; };
       // The picture takes the shape of the space it gets, so nothing is stretched or cut.
@@ -1443,7 +1467,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       halo(ox + 548 * grow, oy + 112 * grow, 105, '#7ef0e6', .16 + .1 * Math.sin(t * 1.6));
       const z = SCALE * zoom;
       c.setTransform(z, 0, 0, z, SCALE * (CX * (1 - zoom) + pan.x), SCALE * (CY * (1 - zoom) + pan.y));
-      c.drawImage(layer.el, layer.x, layer.y, layer.w, layer.h);
+      c.drawImage((sharp || layer).el, layer.x, layer.y, layer.w, layer.h);
       for (const g of glows) halo(g.x, g.y, g.r, g.color, g.neon ? .16 + .07 * Math.sin(t * 5) * Math.sin(t * 1.3) : g.a);
 
       const layout = st.layout || [], tables = [], blocked = new Set();
@@ -1714,7 +1738,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           } else if (task?.kind === 'door') {
             // Nothing to do inside: out on the pavement, clear of the door. The first stands beside it and looks after the queue, the second calls to the street in front of it.
             // A door near the end of its wall moves the first one closer, so nobody stands past the edge of the picture.
-            const off = WALK + (task.place ? .8 : .7), half = CX / zoom - 45, [far, room] = dg.side === 'R' ? [COLS, CX + half - TX] : [ROWS, TX - CX + half];
+            const off = WALK + (task.place ? .8 : .7), half = CX / fit - 45, [far, room] = dg.side === 'R' ? [COLS, CX + half - TX] : [ROWS, TX - CX + half];
             const first = clamp(far + WALK + .7 - room / A, dg.pos - .6, dg.pos + .6), along = task.place ? Math.max(dg.pos + .9, first + 1) : first;
             gTile = dg.side === 'R' ? [COLS + off, along] : [along, ROWS + off]; kind = 'door'; key = 'door';
           } else if (myPost) {
@@ -2238,7 +2262,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
-    return { get closeUp() { return zoom > fit * 1.15; }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
+    return { get closeUp() { return building && zoom > fit * 1.15; }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
       if (paused === !on) return;
       paused = !on;
       if (paused) { hush(); cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }

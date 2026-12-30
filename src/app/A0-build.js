@@ -614,8 +614,8 @@
   $('draftUndo').onclick = undoPlace;
   $('btnBuildDone').onclick = () => setBuildMode(false);
   for (const name of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) $('buildKeys').addEventListener?.(name, e => restRenderer?.beside(e));
-  // While building, two fingers zoom the diner, never the page (Safari asks here).
-  document.addEventListener('gesturestart', e => { if (editMode) e.preventDefault(); });
+  // While building, and on the picture of a diner at work or visited, two fingers zoom the diner, never the page (Safari asks here).
+  document.addEventListener('gesturestart', e => { if (editMode || e.target?.id === 'restCanvas') e.preventDefault(); });
   // The card of the tray is dragged into the diner. A piece that is let go where it does not fit is on the card again.
   const tray = $('buildTray');
   tray.onpointerdown = e => {
