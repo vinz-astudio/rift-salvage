@@ -132,6 +132,7 @@
         }
         if (emp.onDuty && !wantsDuty) {
           emp.onDuty = false;
+          emp.overworkCheer = 0;
           emp.restStartMin = m;
           emp.restNeedMin = 15 + Math.floor(Math.random() * 16);
           if (Math.floor(emp.lastPaidDay ?? -1) !== dayIdx) {
@@ -146,16 +147,22 @@
           }
           if (emp.unpaidDebt) emp.mood = Math.floor(emp.mood / 2);
           emp.onDuty = true;
+          emp.overworkCheer = 0;
           emp.restStartMin = null;
         } else if (!emp.onDuty) {
+          emp.overworkCheer = 0;
           if (emp.restStartMin !== null && (m - emp.restStartMin) >= (emp.restNeedMin || 20) && (emp.stamina < 100 || emp.mood < 100)) {
             emp.stamina = 100; emp.mood = 100;
           }
         }
         if (emp.onDuty && !(emp.perk === 'night' && shift === 'evening') && (!awayLong || m % D.AWAY.wear === 0)) {   // 夜班鬼手 never tires on the evening shift
           if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
-          else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
-          else emp.loyalty = Math.max(0, emp.loyalty - 1);
+          else if (emp.mood > 0) {
+            // Guest cheers can only slow mood loss when stamina is empty, never stop or reverse it.
+            const relief = Math.min(D.DARK.overworkCheerCap, emp.overworkCheer || 0);
+            emp.mood = Math.max(0, emp.mood - (5 - relief));
+          } else emp.loyalty = Math.max(0, emp.loyalty - 1);
+          emp.overworkCheer = 0;
           if (emp.loyalty <= 0) staffQuits(idx, _t`🚪 ${emp.name} 过劳且心情耗尽，忠诚归零已离职！`);
         }
       }

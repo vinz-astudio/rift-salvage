@@ -9,13 +9,13 @@ const boot = require('./scene.cjs');
   st.layout = f.D.FURNITURE.map((d,i)=>({uid:i,id:d.id,x:i%8,y:Math.floor(i/8)}));
   st.front.items = f.D.OUTDOOR_ITEMS.map((d,i)=>({uid:100+i,id:d.id,x:i,y:7}));
   const paired = all.filter(d=>d.pair!=null);
-  assert.equal(new Set(paired.map(d=>d.pair)).size,41);
+  assert.equal(new Set(paired.map(d=>d.pair)).size,48);
   for (const rot of [0,1,2,3]) {
     [...st.layout,...st.front.items].forEach(n=>n.rot=rot);
     f.frames(2);
     const cells = f.calls.filter(a=>a[0]==='details.webp').map(a=>(4*a[2]+a[1])/240);
-    const asymLeft = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13, f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19 };
-    const asymBack = { f_counter: 0, f_gas_range: 1, f_holo_menu: 2, f_water_fountain: 3, f_coffee: 4, f_wok: 5, f_aquarium: 6, f_neon_sign: 7, o_arrow: 9 };
+    const asymLeft = { f_counter: 0, f_rust_cat: 1, o_clock: 2, f_holo_menu: 3, o_menu: 4, o_sign: 5, f_coffee: 6, f_gas_range: 7, f_fridge_display: 8, f_aquarium: 9, f_neon_sign: 10, f_water_fountain: 11, f_barrel_stove: 12, o_postbox: 13, f_wok: 14, f_steamer: 15, f_fryer: 16, f_grill: 17, f_solar: 18, f_pulse: 19, f_specimen_jar: 20, f_incense_skull: 21, o_sludge_barrel: 22, o_toxic_sign: 23, o_purple_mist_sign: 24 };
+    const asymBack = { f_counter: 0, f_gas_range: 1, f_holo_menu: 2, f_water_fountain: 3, f_coffee: 4, f_wok: 5, f_aquarium: 6, f_neon_sign: 7, o_arrow: 9, f_specimen_jar: 10, f_incense_skull: 11, o_sludge_barrel: 12, o_toxic_sign: 13, o_purple_mist_sign: 14 };
     const backNative = { o_menu: 3, o_planter: 3, o_arrow: 3, f_water_fountain: 2 };
     const asymCells = f.calls.filter(a=>a[0]==='asym-left.webp').map(a=>(4*a[2]+a[1])/240);
     const asymBackCells = f.calls.filter(a=>a[0]==='asym-back.webp').map(a=>(4*a[2]+a[1])/240);

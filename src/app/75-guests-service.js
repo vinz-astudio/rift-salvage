@@ -58,10 +58,10 @@
     return state.guests.filter(g => g.waited && g.phase !== 'escort' && !outside(guestPos[g.uid])).length;
   }
   function newGuest() {
-    const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
+    const isDark = Math.random() < getDarkDecor().chance, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
     const cust = list[Math.floor(Math.random() * list.length)], uid = state.nextUid++;
     return { uid, spriteId: pickGuestSprite(!!cust.isDarkLover, uid), custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
-      patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false };
+      patienceMax: 100, patienceLeft: 100, patienceSec: Math.max(4, Math.round(D.getQueuePatienceSec(state.rep) * (cust.isDarkLover ? D.DARK.guestPatience : 1))), unhappy: false };
   }
   // ---- Special guests (D.SPECIAL_GUESTS, D.SPECIAL_GUEST_RULE): about 1 in 20 guests, one at a time, from the level each opens at (every kind in a save with everything open).
   // They are ordinary guests with a few more fields (special, sign, mate, want, spOk, swap) that every copy of a guest keeps (keepSpecial). Never while the player is away,
@@ -319,7 +319,9 @@
 
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     // Guests waiting inside for a table make everyone who is being served less patient.
-    const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus) * D.CROWD.rush(waitingInside());
+    // Dark decor drain stacks above the 0.25 decor-comfort floor.
+    const dk = getDarkDecor();
+    const calm = (Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus) + dk.drain) * D.CROWD.rush(waitingInside());
     let firstThinkIdx = -1, bestThinkSeq = Infinity;
     for (let j = 0; j < state.seats.length; j++) {
       const sj = state.seats[j];
@@ -337,7 +339,7 @@
         s.patienceSeconds ??= s.methods?.length
           ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
-        const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
+        const remaining = (s.patienceLeft ?? max) - max * calm * (s.isDark ? 1 / D.DARK.guestPatience : 1) / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
         if (s.patienceLeft <= max / 3) { s.unhappy = true; slip(s, 'food'); }
         if (!s.patienceLeft) {
@@ -429,7 +431,7 @@
     // 1c. Counter Checkout Queue (in live mode, wait until customer reaches Counter and Boss is at Counter)
     for (let k = state.checkoutQueue.length - 1; k >= 0; k--) {
       const c = state.checkoutQueue[k];
-      c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
+      c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm * (c.isDark ? 1 / D.DARK.guestPatience : 1) / Math.max(1, c.patienceSec)));
       if (c.patienceLeft <= c.patienceMax / 3) { c.unhappy = true; slip(c, 'bill'); }
       if (c.patienceLeft <= 0) {
         displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c, 'wait', mealStars(c));
@@ -450,18 +452,20 @@
         let poisoned = false;
         if (front.special === 'swap' && front.swap) paySwap(front);
         else if (front.isDark && front.darkStars >= 1) {
-          const pay = base * front.darkStars;
+          const mult = D.DARK.payMult[Math.min(5, front.darkStars)] || 1;
+          const pay = Math.round(base * mult);
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
+          noteGuide('dark_joy');
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
-          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`, _t`基础 ${base} × ${front.darkStars} 倍 = ${pay}`);
-        } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
+          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${mult}倍 → +${pay} 金币！`, _t`基础 ${base} × ${mult} 倍 = ${pay}`);
+        } else if (!front.isDark && front.darkStars >= 2 && !firstDay() && Math.random() < front.darkStars * D.DARK.poisonRate * (front.safeDark ? D.DARK.aduKeep : 1)) {
           poisoned = true;
-          const penalty = front.price * 2;
+          const penalty = Math.round(front.price * D.DARK.poisonFine);
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
           moveFame('ill', D.POISON_REP);
           receipt(front, _t`☠️ -${penalty} 金币`, '#eb6f7f');
-          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`, _t`菜价 ${front.price}，赔了两倍`);
+          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔医药费 -${penalty} 金币，名声 -${D.POISON_REP}`, _t`菜价 ${front.price}，赔了 ${D.DARK.poisonFine} 倍`);
         } else {
           let mult = 1;
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
@@ -479,8 +483,12 @@
         // Into the rating: the stars eaten, and how satisfied. A poisoned guest ate and is not satisfied (the 10 points were taken above).
         if (poisoned) rateGuest(mealStars(front), 0);
         else {
-          // A paid bill cheers the staff a little, a content guest more.
-          for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
+          // A paid bill cheers the staff a little, a content guest more. Exhausted staff only get capped overwork relief.
+          for (const emp of state.staff) if (emp.onDuty) {
+            const gain = front.unhappy ? 1 : 3;
+            if (emp.stamina > 0) emp.mood = Math.min(100, emp.mood + gain);
+            else if (emp.mood > 0) emp.overworkCheer = Math.min(D.DARK.overworkCheerCap, (emp.overworkCheer || 0) + gain);
+          }
           const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front), sick = front.tasteResult === 'broken';
           // 老舌头 who did not get what he wanted counts twice, not satisfied.
           const letDown = front.special === 'elder' && !(front.spOk && !sick);
@@ -522,16 +530,17 @@
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
     const portions = vesselCount ? affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0) : 0;
-    // 'shop': the boss, with no chef at work, closes the diner to go and buy food.
-    const shut = onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
+    // 'manual': closed by the player; 'shop': the boss, with no chef at work, closes the diner to go and buy food.
+    const shut = state.closed ? 'manual' : onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
     if (shut !== (state.shut || false)) {
       const shopped = shut === 'shop' || state.shut === 'shop' && !shut;
+      const manual = shut === 'manual' || state.shut === 'manual' && !shut;
       state.shut = shut;
-      if (onMenu && state.autoClose && !shopped) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
+      if (onMenu && state.autoClose && !shopped && !manual) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
       changed = true;
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
-    if (shut && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
+    if (shut && shut !== 'manual' && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
     doorOpen = onMenu && !shut;
     if (doorOpen) {
       stepGuests(live);

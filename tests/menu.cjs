@@ -306,7 +306,7 @@ function timedOrder(decor = 0) {
     guests:[],seats:Array(8).fill(null),vault:{rotten_beef:1,cracked_bowl:2},returnTrip:0,rep:60,autoGatherSec:-1e9,
     dishes:[{...dish,steps:3,methods:Array(3).fill('pan_sear')}],menu:{1:{active:true,price:10}} });
   Object.assign(state.upgrades,{chef:8,decor});
-  const s=untilSeated();s.wish=null;s.thinkDuration=0;
+  const s=untilSeated();s.wish=null;s.thinkDuration=0;s.isDark=false;
   tick();
   assert.equal(s.phase,'cooking');assert.equal(s.patienceLeft,100);
   assert.equal(s.cookDuration,3);assert.equal(s.patienceSeconds,14);

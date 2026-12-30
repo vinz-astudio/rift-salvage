@@ -84,6 +84,7 @@
     rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
     fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
+    closed: false,          // the player's manual switch: close the diner to new guests
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
@@ -153,11 +154,13 @@
   const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
   // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
   const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
-  const furnitureIcon = f => f?.rug != null ? rugIcon(f.rug) : f?.pair != null
-    ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
-    : f && f.id in outdoorIcons
-      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
-      : artIcon(D.FURNITURE.indexOf(f), true);
+  const furnitureIcon = f => {
+    return f?.rug != null ? rugIcon(f.rug) : f?.pair != null
+      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
+      : f && f.id in outdoorIcons
+        ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
+        : artIcon(D.FURNITURE.indexOf(f), true);
+  };
   const threats = [
     // Ring, life and rewards: the same beasts as in the hub (FOES, MIMIC in adventure.js). Here: what they take from the box.
     { name: _t('裂齿兽'), icon: artIcon(0), kind: _t('怪物'), loss: 2, cat: 'meat', loot: _t('肉类'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('叼走了') },
@@ -517,6 +520,7 @@
     if (!a || !save.cruiseActive || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
+    save.closed = !!save.closed;
     if (!save.equip || typeof save.equip !== 'object') save.equip = {};
     if (!Array.isArray(save.ownedEquip)) save.ownedEquip = [];
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.

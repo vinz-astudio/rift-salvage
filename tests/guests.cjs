@@ -36,7 +36,7 @@ function setup({ tables = 2, staff = [], beef = 99, bowls = 9, rep = 500 } = {})
   Object.assign(state.upgrades, { thrift: 0, decor: 0, chef: 5 });
   see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
 }
-const add = (over = {}) => { admit({ ...fresh(), ...over }); return state.guests.at(-1); };
+const add = (over = {}) => { let g = fresh(); while (g.isDark && !('isDark' in over)) g = fresh(); admit({ ...g, ...over }); return state.guests.at(-1); };
 const events = word => state.events.filter(e => e.includes(word)).length;
 
 { // Two guests, one empty table: the first to touch it sits. The other finds nothing free and waits on the spot.
@@ -165,7 +165,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.deepEqual(pay({ rep: 800, unhappy: true, tasteResult: 'broken' }), [-2, 100], 'unhappy without a named slip counts as one');
   assert.deepEqual(pay({ unhappy: true, slips: ['seat', 'food', 'taste', 'wish'], rep: 4000, edibleStars: 4 }), [-3, 110], 'two slips or more: not satisfied, 36 against 60');
   assert.deepEqual(pay({ darkStars: 3 }), [3, 100], 'nobody falls ill in the opening of the main quest'); state.guide.done = true;
-  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-11, -200], 'poison: 10 at once, and a guest who ate and was not satisfied (10 against 12.9)');
+  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-11, -220], 'poison: 10 at once, and a guest who ate and was not satisfied (10 against 12.9)');
   assert.equal(state.ratings, D.FAME.mark(1, 0));
   assert.deepEqual(pay({}), [3, 100], '40 against 14.2 at 100'); assert.deepEqual(pay({ perfect: true, linger: true }), [3, 110]);
   const { chance } = D.LINGER; assert.equal(chance(0), 0); assert.equal(chance(1000), .05); assert.equal(chance(10000), .5); assert.equal(chance(1e6), .5);
@@ -285,5 +285,28 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   state.menu = { 9: { active: true, price: D.getPriceLimit(state.dishes[0], state.rep) } };
   state.seats[0] = { uid: 99, spriteId: 1, phase: 'thinking', arrived: true, elapsed: 5, thinkDuration: 0, custName: 'z', slips: [] };
   tick(); assert.equal(state.seats[0].dishId, 9);
+}
+{ // Manual open/close toggle (state.closed): sets state.shut = 'manual', blocks new arrivals, clears queue/unordered guests without rep loss or lost orders, keeps eating guests, and reopens cleanly.
+  setup({ tables: 2 });
+  state.wasted = 0;
+  state.closed = true;
+  state.queue = [fresh()];
+  add({ uid: 801 });
+  state.seats[0] = { uid: 802, spriteId: 1, phase: 'thinking', arrived: true, elapsed: 0, thinkDuration: 30, custName: 'u', slips: [] };
+  state.seats[1] = eating(803);
+  const repBefore = state.rep;
+  D.FOOTFALL.perHour = () => 36000;
+  tick();
+  assert.equal(state.shut, 'manual', 'manual close sets state.shut to manual');
+  assert.equal(state.queue.length, 0, 'queue cleared on manual close');
+  assert.equal(state.guests.length, 0, 'walking guests cleared on manual close');
+  assert.equal(state.seats[0], null, 'unordered seated guest leaves without harm');
+  assert.equal(state.seats[1]?.uid, 803, 'eating guest stays to finish meal');
+  assert.equal(state.rep, repBefore, 'no reputation lost when closing manually');
+  assert.equal(state.wasted || 0, 0, 'manual close does not count lost orders');
+  state.closed = false;
+  tick();
+  assert.equal(state.shut, false, 'reopening clears manual shut state');
+  D.FOOTFALL.perHour = flow.perHour;
 }
 console.log('Guests passed: first touch, waiting inside, escorts, crowding, empty pantry, bowls, unhappy, poison, long meals, new dishes');

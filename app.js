@@ -187,6 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
     fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
+    closed: false,          // the player's manual switch: close the diner to new guests
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
@@ -256,11 +257,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
   // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
   const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
-  const furnitureIcon = f => f?.rug != null ? rugIcon(f.rug) : f?.pair != null
-    ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
-    : f && f.id in outdoorIcons
-      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
-      : artIcon(D.FURNITURE.indexOf(f), true);
+  const furnitureIcon = f => {
+    return f?.rug != null ? rugIcon(f.rug) : f?.pair != null
+      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
+      : f && f.id in outdoorIcons
+        ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
+        : artIcon(D.FURNITURE.indexOf(f), true);
+  };
   const threats = [
     // Ring, life and rewards: the same beasts as in the hub (FOES, MIMIC in adventure.js). Here: what they take from the box.
     { name: _t('裂齿兽'), icon: artIcon(0), kind: _t('怪物'), loss: 2, cat: 'meat', loot: _t('肉类'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('叼走了') },
@@ -620,6 +623,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!a || !save.cruiseActive || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
+    save.closed = !!save.closed;
     if (!save.equip || typeof save.equip !== 'object') save.equip = {};
     if (!Array.isArray(save.ownedEquip)) save.ownedEquip = [];
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.
@@ -4314,6 +4318,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_tireflower: [23, 52, 77, 99], f_kiln: [22, 35, 78, 99], f_lampjar: [35, 24, 65, 99], f_bench: [21, 36, 79, 99], f_piano: [18, 24, 82, 99],
     f_manhole: [23, 52, 77, 98], f_tyre: [22, 53, 78, 98], f_mosaic: [21, 52, 79, 99], f_roadsign: [21, 51, 79, 99], f_wok: [23, 33, 77, 99], f_steamer: [26, 27, 74, 99],
     f_starglobe: [25, 25, 75, 99], f_sakura: [12, 0, 87, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99],
+    f_dark_candles: [24, 29, 75, 96], f_specimen_jar: [23, 23, 76, 96], f_incense_skull: [27, 29, 72, 96], f_abyss_altar: [15, 12, 84, 96],
     // The rugs of rugs.webp (rows 2 and 3): a flat lozenge across the cell. Measure again once the picture is in.
     ...Object.fromEntries(D.FURNITURE.filter(f => f.rug != null).map(f => [f.id, [3, 22, 97, 80]])) };
   function furnPicHtml(id, w, h, unit) {
@@ -5298,6 +5303,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const ids = new Set(state.layout.map(n => n.id)), door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
     return D.FURNITURE.reduce((sum, f) => sum + (ids.has(f.id) ? f.repBonus || 0 : 0), 0) + (door?.repBonus || 0);
   }
+  // Dark cuisine placeables: unique across indoor, outdoor and wall; capped by D.DARK.
+  function getDarkDecor() {
+    const ids = new Set([
+      ...(state.layout || []).map(n => n.id),
+      ...(state.front?.items || []).map(n => n.id),
+      ...(state.walls?.items || []).map(n => n.id)
+    ]);
+    let rawLure = 0, rawDrain = 0;
+    for (const def of [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS]) {
+      if (!ids.has(def.id)) continue;
+      rawLure += def.darkLure || 0;
+      rawDrain += def.darkDrain || 0;
+    }
+    const lure = Math.min(D.DARK.maxBonus, rawLure);
+    const drain = Math.min(D.DARK.maxDrain, rawDrain);
+    return { lure, drain, rawLure, rawDrain, chance: D.DARK.baseChance + lure };
+  }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
   // The fastest stove for a method. With `load` (stoveLoad) the one that is done first, counting the orders each kind already has:
   // a kitchen of different stoves uses them all, instead of sending every order to the fastest one.
@@ -5485,7 +5507,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
     if (!ready.length) loseOrder(dishes);
-    if (!ready.length && state.autoClose) return false;   // closing: nobody is blamed
+    if (!ready.length && (state.autoClose || state.closed)) return false;   // closing: nobody is blamed
     if (!ready.length) {
       pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了`, s, 'none');
       return false;
@@ -5824,6 +5846,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         }
         if (emp.onDuty && !wantsDuty) {
           emp.onDuty = false;
+          emp.overworkCheer = 0;
           emp.restStartMin = m;
           emp.restNeedMin = 15 + Math.floor(Math.random() * 16);
           if (Math.floor(emp.lastPaidDay ?? -1) !== dayIdx) {
@@ -5838,16 +5861,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           }
           if (emp.unpaidDebt) emp.mood = Math.floor(emp.mood / 2);
           emp.onDuty = true;
+          emp.overworkCheer = 0;
           emp.restStartMin = null;
         } else if (!emp.onDuty) {
+          emp.overworkCheer = 0;
           if (emp.restStartMin !== null && (m - emp.restStartMin) >= (emp.restNeedMin || 20) && (emp.stamina < 100 || emp.mood < 100)) {
             emp.stamina = 100; emp.mood = 100;
           }
         }
         if (emp.onDuty && !(emp.perk === 'night' && shift === 'evening') && (!awayLong || m % D.AWAY.wear === 0)) {   // 夜班鬼手 never tires on the evening shift
           if (emp.stamina > 0) emp.stamina = Math.max(0, emp.stamina - 1);
-          else if (emp.mood > 0) emp.mood = Math.max(0, emp.mood - 5);
-          else emp.loyalty = Math.max(0, emp.loyalty - 1);
+          else if (emp.mood > 0) {
+            // Guest cheers can only slow mood loss when stamina is empty, never stop or reverse it.
+            const relief = Math.min(D.DARK.overworkCheerCap, emp.overworkCheer || 0);
+            emp.mood = Math.max(0, emp.mood - (5 - relief));
+          } else emp.loyalty = Math.max(0, emp.loyalty - 1);
+          emp.overworkCheer = 0;
           if (emp.loyalty <= 0) staffQuits(idx, _t`🚪 ${emp.name} 过劳且心情耗尽，忠诚归零已离职！`);
         }
       }
@@ -5918,10 +5947,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return state.guests.filter(g => g.waited && g.phase !== 'escort' && !outside(guestPos[g.uid])).length;
   }
   function newGuest() {
-    const isDark = Math.random() < 0.12, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
+    const isDark = Math.random() < getDarkDecor().chance, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
     const cust = list[Math.floor(Math.random() * list.length)], uid = state.nextUid++;
     return { uid, spriteId: pickGuestSprite(!!cust.isDarkLover, uid), custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
-      patienceMax: 100, patienceLeft: 100, patienceSec: D.getQueuePatienceSec(state.rep), unhappy: false };
+      patienceMax: 100, patienceLeft: 100, patienceSec: Math.max(4, Math.round(D.getQueuePatienceSec(state.rep) * (cust.isDarkLover ? D.DARK.guestPatience : 1))), unhappy: false };
   }
   // ---- Special guests (D.SPECIAL_GUESTS, D.SPECIAL_GUEST_RULE): about 1 in 20 guests, one at a time, from the level each opens at (every kind in a save with everything open).
   // They are ordinary guests with a few more fields (special, sign, mate, want, spOk, swap) that every copy of a guest keeps (keepSpecial). Never while the player is away,
@@ -6179,7 +6208,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     // 1. Advance existing seats (entering -> thinking -> cooking -> delivering -> eating)
     // Guests waiting inside for a table make everyone who is being served less patient.
-    const calm = Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus) * D.CROWD.rush(waitingInside());
+    // Dark decor drain stacks above the 0.25 decor-comfort floor.
+    const dk = getDarkDecor();
+    const calm = (Math.max(0.25, 1 - state.upgrades.decor * 0.10 - lb.patienceBonus) + dk.drain) * D.CROWD.rush(waitingInside());
     let firstThinkIdx = -1, bestThinkSeq = Infinity;
     for (let j = 0; j < state.seats.length; j++) {
       const sj = state.seats[j];
@@ -6197,7 +6228,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         s.patienceSeconds ??= s.methods?.length
           ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
-        const remaining = (s.patienceLeft ?? max) - max * calm / s.patienceSeconds;
+        const remaining = (s.patienceLeft ?? max) - max * calm * (s.isDark ? 1 / D.DARK.guestPatience : 1) / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;
         if (s.patienceLeft <= max / 3) { s.unhappy = true; slip(s, 'food'); }
         if (!s.patienceLeft) {
@@ -6289,7 +6320,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // 1c. Counter Checkout Queue (in live mode, wait until customer reaches Counter and Boss is at Counter)
     for (let k = state.checkoutQueue.length - 1; k >= 0; k--) {
       const c = state.checkoutQueue[k];
-      c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm / Math.max(1, c.patienceSec)));
+      c.patienceLeft = Math.max(0, c.patienceLeft - (100 * calm * (c.isDark ? 1 / D.DARK.guestPatience : 1) / Math.max(1, c.patienceSec)));
       if (c.patienceLeft <= c.patienceMax / 3) { c.unhappy = true; slip(c, 'bill'); }
       if (c.patienceLeft <= 0) {
         displease(_t`😠 ${c.custName} 结账等太久，生气逃单了！`, c, 'wait', mealStars(c));
@@ -6310,18 +6341,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         let poisoned = false;
         if (front.special === 'swap' && front.swap) paySwap(front);
         else if (front.isDark && front.darkStars >= 1) {
-          const pay = base * front.darkStars;
+          const mult = D.DARK.payMult[Math.min(5, front.darkStars)] || 1;
+          const pay = Math.round(base * mult);
           state.gold += pay; book('in', pay); dinerCue('coin');
           advanceDailyQuest('earn_gold', pay);
+          noteGuide('dark_joy');
           receipt(front, _t`+${pay} 金币 暗黑狂喜`, '#b08cff');
-          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${front.darkStars}倍 → +${pay} 金币！`, _t`基础 ${base} × ${front.darkStars} 倍 = ${pay}`);
-        } else if (!front.isDark && front.darkStars >= 2 && !front.safeDark && !firstDay() && Math.random() < front.darkStars * 0.10) {
+          pushEvent(_t`☠️ ${front.custName} 狂喜「${front.dishName}」(${front.darkStars}💀)，豪付 ${mult}倍 → +${pay} 金币！`, _t`基础 ${base} × ${mult} 倍 = ${pay}`);
+        } else if (!front.isDark && front.darkStars >= 2 && !firstDay() && Math.random() < front.darkStars * D.DARK.poisonRate * (front.safeDark ? D.DARK.aduKeep : 1)) {
           poisoned = true;
-          const penalty = front.price * 2;
+          const penalty = Math.round(front.price * D.DARK.poisonFine);
           book('fine', Math.min(state.gold, penalty)); state.gold = Math.max(0, state.gold - penalty);
           moveFame('ill', D.POISON_REP);
           receipt(front, _t`☠️ -${penalty} 金币`, '#eb6f7f');
-          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔双倍医药费 -${penalty} 金币，名声 -${D.POISON_REP}`, _t`菜价 ${front.price}，赔了两倍`);
+          pushEvent(_t`🤢 ${front.custName} 吃「${front.dishName}」中毒了！赔医药费 -${penalty} 金币，名声 -${D.POISON_REP}`, _t`菜价 ${front.price}，赔了 ${D.DARK.poisonFine} 倍`);
         } else {
           let mult = 1;
           const tipProb = front.edibleStars >= 3 ? Math.min(0.15, (front.edibleStars - 2) * 0.05) : 0;
@@ -6339,8 +6372,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // Into the rating: the stars eaten, and how satisfied. A poisoned guest ate and is not satisfied (the 10 points were taken above).
         if (poisoned) rateGuest(mealStars(front), 0);
         else {
-          // A paid bill cheers the staff a little, a content guest more.
-          for (const emp of state.staff) if (emp.onDuty) emp.mood = Math.min(100, emp.mood + (front.unhappy ? 1 : 3));
+          // A paid bill cheers the staff a little, a content guest more. Exhausted staff only get capped overwork relief.
+          for (const emp of state.staff) if (emp.onDuty) {
+            const gain = front.unhappy ? 1 : 3;
+            if (emp.stamina > 0) emp.mood = Math.min(100, emp.mood + gain);
+            else if (emp.mood > 0) emp.overworkCheer = Math.min(D.DARK.overworkCheerCap, (emp.overworkCheer || 0) + gain);
+          }
           const slips = (front.slips || []).length || (front.unhappy ? 1 : 0), stars = mealStars(front), sick = front.tasteResult === 'broken';
           // 老舌头 who did not get what he wanted counts twice, not satisfied.
           const letDown = front.special === 'elder' && !(front.spOk && !sick);
@@ -6382,16 +6419,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
     const portions = vesselCount ? affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0) : 0;
-    // 'shop': the boss, with no chef at work, closes the diner to go and buy food.
-    const shut = onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
+    // 'manual': closed by the player; 'shop': the boss, with no chef at work, closes the diner to go and buy food.
+    const shut = state.closed ? 'manual' : onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
     if (shut !== (state.shut || false)) {
       const shopped = shut === 'shop' || state.shut === 'shop' && !shut;
+      const manual = shut === 'manual' || state.shut === 'manual' && !shut;
       state.shut = shut;
-      if (onMenu && state.autoClose && !shopped) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
+      if (onMenu && state.autoClose && !shopped && !manual) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
       changed = true;
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
-    if (shut && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
+    if (shut && shut !== 'manual' && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
     doorOpen = onMenu && !shut;
     if (doorOpen) {
       stepGuests(live);
@@ -7145,7 +7183,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，还会扣名声。可以打开「缺料自动停业」` + `</div>`;
     }
     html += skipNote();
-    html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} <b>缺料自动停业</b><small>无菜时暂停接客，保住名声。补料后恢复。</small></span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
+    const autoShut = state.shut === true;
+    html += _t`<div class="rep-box" style="font-size:12px;"><span>${autoShut ? '🔒' : '🍽️'} <b>缺料自动停业</b><small>无菜时暂停接客，保住名声。补料后恢复。</small></span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (autoShut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; noteGuide('autoclose'); saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
       $('restMenuPane').querySelectorAll('canvas[data-plate]').forEach(cv => { cv.width = 0; });   // phones free the old picture at once
@@ -7258,7 +7297,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
     // A lost reason: how many times and how many points; only the points when part of the hour was saved without counts.
     const loss = (kind, name) => { const n = fame.hour.times[kind], p = fame.hour[kind]; return `<span class="${kind}">${name} <b>${n == null ? '−' + short(p) : _t`${n} 次 · ${p ? '−' + short(p) : '0'}`}</b></span>`; };
-    const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
+    const warn = state.closed ? _t('已手动打烊，不接待新客人') : vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
     // The rating (D.FAME): its score in three parts, what it deserves, and which way the reputation goes. Always the same rows, so the height stays.
     const r = readRating(), goal = D.FAME.deserved(r.score), drift = D.FAME.pull(state.rep, r.score), weak = D.FAME.weakest(r);
     const part = (name, n, most) => `<div class="rating-row"><span>${name}</span><div class="books-bar" aria-hidden="true"><i class="left" style="width:${100 * n / most}%"></i></div><b>${Math.round(n)}/${most}</b></div>`;
@@ -7267,7 +7306,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
         <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
-          <div><h3>${D.getRepTitle(state.rep)}</h3><p><i class="coin rep"></i><b>${D.money(state.rep)}</b></p><p>${_t('每单最多')} ${COIN}<b>${D.money(D.getMaxAcceptablePrice(state.rep))}</b></p></div></div>
+          <div><h3>${D.getRepTitle(state.rep)}</h3><p><i class="coin rep"></i><b>${D.money(state.rep)}</b></p><p>${_t('每单最多')} ${COIN}<b>${D.money(D.getMaxAcceptablePrice(state.rep))}</b></p></div>
+          <button class="pill-btn ${state.closed ? 'danger' : 'ok'}" id="btnToggleOpen" aria-pressed="${!state.closed}">${state.closed ? _t('已打烊') : _t('营业中')}</button></div>
         <div class="diner-books">
           <h4>${_t('金币')} · ${span(mins)}</h4>
           ${sums(_t('收入'), _t('开销'), hour.net < 0 ? _t('净亏') : _t('净赚'), COIN, [hour.in, hour.out])}
@@ -7287,9 +7327,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <p class="rating-way">${way}</p>
         </div>
         <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span>${duels ? `<span>${_t('踢馆')} <b class="${sign(duels)}">${net(duels)}</b></span>` : ''}</div>
-        <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
+        <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), state.closed ? 0 : D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
         <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : tip)}</p>
       </section>`;
+    const toggleBtn = $('btnToggleOpen');
+    if (toggleBtn) toggleBtn.onclick = () => {
+      state.closed = !state.closed;
+      state.shut = state.closed ? 'manual' : (state.shut === 'manual' ? false : state.shut);
+      pushEvent(state.closed ? _t('🔒 餐厅已打烊，暂停接待新客人') : _t('🔓 餐厅恢复营业'));
+      saveState(); updateHUD(); renderDinerInfo();
+    };
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {
@@ -8299,7 +8346,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y, rot: draft.rot || 0 } : { side, slot });
       if (restRenderer?.closeUp) noteGuide('zoom_move');
-      if (fresh) { if (kind === 'floor') advanceDailyQuest('place_furniture', 1); else noteGuide(kind === 'outdoor' ? 'outdoor' : 'hang'); }
+      if (fresh) {
+        if (kind === 'floor') advanceDailyQuest('place_furniture', 1); else noteGuide(kind === 'outdoor' ? 'outdoor' : 'hang');
+        const placedDef = [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(d => d.id === draft.id);
+        if (placedDef?.darkLure > 0) noteGuide('place_dark');
+      }
       cue('make'); saveState(); select(from); }
     else if (fresh) { cancelFresh(); toast(_t('没有放下，已收回')); }
     else { select(from); toast(_t('放不下，已放回原位')); }
@@ -8472,9 +8523,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
   // What all furniture brings together, and what is full: from there on, looks alone decide.
   function furnitureTotals() {
-    const lb = getLayoutBonuses(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
+    const lb = getLayoutBonuses(), dk = getDarkDecor(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
     return _t`全店合计：耐心消耗 -${pct(calm)}%` + top(decor + lb.patienceBonus >= .75 - 1e-9) + _t` · 出餐 +${pct(lb.speedBonus)}%` + top(D.chefSpeed(state.upgrades.chef) - lb.speedBonus <= .2 + 1e-9)
-      + _t` · 装潢 ${Math.min(40, decorSum())}/40` + top(decorSum() >= 40) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
+      + _t` · 装潢 ${Math.min(40, decorSum())}/40` + top(decorSum() >= 40) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9)
+      + (dk.rawLure > 0 ? _t` · 暗黑客 ${pct(dk.chance)}%` + top(dk.rawLure >= D.DARK.maxBonus - 1e-9) : '')
+      + (dk.drain > 0 ? _t` · 暗黑耐心消耗 +${pct(dk.drain)}%` + top(dk.rawDrain >= D.DARK.maxDrain - 1e-9) : '');
   }
   // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
@@ -8491,7 +8544,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
     const count = `<small class="tray-count">${_t`已放 ${placed}`}</small>`;
     const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
-    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
+    const wallDesc = _t`占 ${f.wide} 段墙` + (f.darkLure ? _t` · 暗黑客 +${Math.round(f.darkLure * 100)}%` : '') + (f.darkDrain ? _t` · 耐心消耗 +${Math.round(f.darkDrain * 100)}%` : '');
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? wallDesc : out ? f.desc : f.bonusText}</span>${
       ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
@@ -10819,6 +10873,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
     openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
+    getDarkDecor,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses, openTag,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.

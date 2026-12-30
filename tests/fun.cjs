@@ -226,7 +226,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
   // ---- The decoration of the puffer: a prize piece in WALL_ITEMS, given once by the first win, never bought, found or opened by a level.
   {
     const D = ctx.window.RIFT_DATA, item = D.WALL_ITEMS[12], t0 = F.startOf(F.SINCE) + 3600000;
-    assert.equal(D.WALL_ITEMS.length, 13); same([item.id, item.name, item.wide, item.cost, item.prize], ['w_puffer', '不需要换气的河豚', 1, 0, true]); assert(D.WALL_ITEMS.slice(0, 12).every(x => !x.prize));
+    assert.equal(D.WALL_ITEMS.length, 16); same([item.id, item.name, item.wide, item.cost, item.prize], ['w_puffer', '不需要换气的河豚', 1, 0, true]); assert(D.WALL_ITEMS.slice(0, 12).every(x => !x.prize));
     assert.equal(F.BOSSES[0].gift, 'w_puffer');
     assert(!D.OPEN_LOOKS.item.w_puffer, 'no level opens it'); assert(!Object.values(D.LEVEL_THINGS).some(k => k.includes('w_puffer')), 'no level gives it'); assert(!JSON.stringify(D.LEVEL_GIFTS).includes('w_puffer'));
     assert(!['patienceBonus', 'speedBonus', 'repBonus', 'lure', 'glow', 'desc'].some(k => item[k]), 'no bonus of any kind');
