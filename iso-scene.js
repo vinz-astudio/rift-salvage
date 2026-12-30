@@ -68,7 +68,159 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff', f_sakura: '#ff9ec0', f_dark_candles: '#b08cff', f_specimen_jar: '#6de88b', f_incense_skull: '#b08cff', f_abyss_altar: '#b08cff',
     f_dark_candles: '#b08cff', f_specimen_jar: '#6de88b', f_incense_skull: '#b08cff', f_abyss_altar: '#b08cff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
-  const LEG = 25;
+  const HEM_IDS = new Set([0, 2, 4, 5, 6, 9, 10, 12, 14, 16, 17]);
+  const personRigs = new Map();
+  function getPersonRig(img, ox, oy, big, isHem) {
+    if (!img?.complete || img.naturalWidth < big) return null;
+    const key = (img.src || img.file || '') + '|' + ox + '|' + oy + '|' + big + '|' + (isHem ? 1 : 0);
+    if (personRigs.has(key)) return personRigs.get(key);
+    const half = big / 2;
+    const srcCv = document.createElement('canvas'); srcCv.width = big; srcCv.height = big;
+    const sg = srcCv.getContext('2d', { willReadFrequently: true });
+    sg.drawImage(img, ox, oy, big, big, 0, 0, big, big);
+    const src = sg.getImageData(0, 0, big, big).data;
+
+    let yBottom = big - 5;
+    for (let y = big - 1; y >= Math.floor(big * 0.5); y--) {
+      let found = false;
+      for (let x = 0; x < big; x++) if (src[(y * big + x) * 4 + 3] > 60) { found = true; break; }
+      if (found) { yBottom = y; break; }
+    }
+
+    const gapRows = [];
+    for (let y = yBottom - 1; y >= Math.max(0, yBottom - 65); y--) {
+      const rx = [];
+      for (let x = 0; x < big; x++) if (src[(y * big + x) * 4 + 3] > 60) rx.push(x);
+      if (rx.length < 2) { if (gapRows.length) break; continue; }
+      const valid = [];
+      for (let i = 0; i < rx.length - 1; i++) {
+        if (rx[i + 1] - rx[i] > 1 && rx[i] > rx[0] + 4 && rx[i + 1] < rx[rx.length - 1] - 4) {
+          const mid = (rx[i] + rx[i + 1]) / 2;
+          if (mid >= half - 18 && mid <= half + 14) valid.push(mid);
+        }
+      }
+      if (valid.length) {
+        const ref = gapRows.length ? gapRows[gapRows.length - 1][1] : half - 2;
+        let best = valid[0];
+        for (const m of valid) if (Math.abs(m - ref) < Math.abs(best - ref)) best = m;
+        gapRows.push([y, best]);
+      } else {
+        if (gapRows.length >= 3) break;
+        if (gapRows.length) gapRows.length = 0;
+      }
+    }
+    const crotchY = gapRows.length ? gapRows[gapRows.length - 1][0] : yBottom - 26;
+    const splitX = gapRows.length ? Math.round(gapRows.map(r => r[1]).sort((a, b) => a - b)[Math.floor(gapRows.length / 2)]) : half - 2;
+
+    const mask = new Uint8Array(big * big); // 1 = legL, 2 = legR
+    const rowRuns = new Map();
+    for (let y = crotchY; y < big; y++) {
+      const runs = [];
+      let inRun = false, rStart = 0;
+      for (let x = 0; x < big; x++) {
+        const solid = src[(y * big + x) * 4 + 3] > 60;
+        if (solid && !inRun) { inRun = true; rStart = x; }
+        else if (!solid && inRun) { inRun = false; runs.push([rStart, x - 1]); }
+      }
+      if (inRun) runs.push([rStart, big - 1]);
+      let lRun = null, rRun = null;
+      for (const r of runs) {
+        if (r[1] <= splitX + 2 && r[1] >= splitX - 26) lRun = r;
+        if (!rRun && r[0] >= splitX - 2 && r[0] <= splitX + 26) rRun = r;
+      }
+      rowRuns.set(y, [lRun, rRun]);
+      if (lRun) for (let x = Math.max(0, lRun[0] - 1); x <= Math.min(big - 1, lRun[1] + 1); x++) {
+        if (src[(y * big + x) * 4 + 3] > 0) mask[y * big + x] = 1;
+      }
+      if (rRun) for (let x = Math.max(0, rRun[0] - 1); x <= Math.min(big - 1, rRun[1] + 1); x++) {
+        if (src[(y * big + x) * 4 + 3] > 0 && mask[y * big + x] === 0) mask[y * big + x] = 2;
+      }
+    }
+
+    const medCenter = (y0, y1, idx, fallback) => {
+      const vals = [];
+      for (let y = y0; y <= y1; y++) {
+        const r = rowRuns.get(y)?.[idx];
+        if (r) vals.push((r[0] + r[1]) / 2);
+      }
+      if (!vals.length) return fallback;
+      vals.sort((a, b) => a - b);
+      return Math.round(vals[Math.floor(vals.length / 2)]);
+    };
+    const footLX = medCenter(Math.max(crotchY, yBottom - 6), yBottom, 0, splitX - 10);
+    const footRX = medCenter(Math.max(crotchY, yBottom - 6), yBottom, 1, splitX + 10);
+    const hipLX = medCenter(crotchY, Math.min(yBottom, crotchY + 5), 0, footLX);
+    const hipRX = medCenter(crotchY, Math.min(yBottom, crotchY + 5), 1, footRX);
+    const hipY = Math.max(Math.round(big * 0.55), crotchY - 4);
+
+    function buildLeg(sideId, hipX, footX) {
+      const LW = 96, LH = 104, offX = hipX - 48, offY = hipY - 32;
+      const cv = document.createElement('canvas'); cv.width = LW; cv.height = LH;
+      const lg = cv.getContext('2d');
+      const out = lg.createImageData(LW, LH), od = out.data;
+      let topY = -1, xMin = big, xMax = -1;
+      for (let y = crotchY; y < big; y++) {
+        let count = 0, rMin = big, rMax = -1;
+        for (let x = 0; x < big; x++) {
+          if (mask[y * big + x] !== sideId) continue;
+          const si = (y * big + x) * 4, lx = x - offX, ly = y - offY;
+          if (lx >= 0 && lx < LW && ly >= 0 && ly < LH) {
+            const di = (ly * LW + lx) * 4;
+            od[di] = src[si]; od[di + 1] = src[si + 1]; od[di + 2] = src[si + 2]; od[di + 3] = src[si + 3];
+          }
+          if (src[si + 3] > 80) { count++; if (x < rMin) rMin = x; if (x > rMax) rMax = x; }
+        }
+        if (topY < 0 && count >= 4) { topY = y; xMin = rMin; xMax = rMax; }
+      }
+      if (topY >= 0 && xMax > xMin + 2) {
+        const capH = 15, cx = (xMin + xMax) / 2, half0 = (xMax - xMin) / 2;
+        for (let dy = 1; dy <= capH; dy++) {
+          const y = topY - dy, ly = y - offY;
+          if (ly < 0 || ly >= LH) continue;
+          const frac = dy / capH, hw = Math.max(1.5, half0 * Math.sqrt(Math.max(0, 1 - frac * frac * 0.88)));
+          const lx0 = Math.round(cx - hw), lx1 = Math.round(cx + hw), edgeFade = dy >= capH - 1 ? 0.55 : 1;
+          for (let x = lx0; x <= lx1; x++) {
+            const lx = x - offX;
+            if (lx < 0 || lx >= LW) continue;
+            const u = (x - (cx - hw)) / Math.max(1, lx1 - lx0);
+            const sampleX = Math.round(xMin + u * (xMax - xMin));
+            const si = (topY * big + sampleX) * 4, di = (ly * LW + lx) * 4;
+            if (src[si + 3] > 60) {
+              od[di] = src[si]; od[di + 1] = src[si + 1]; od[di + 2] = src[si + 2];
+              od[di + 3] = Math.round(src[si + 3] * edgeFade);
+            }
+          }
+        }
+      }
+      lg.putImageData(out, 0, 0);
+      return { cv, pivX: 48, pivY: 32, footPivX: 48 + (footX - hipX), footPivY: 32 + (yBottom - hipY) };
+    }
+
+    const legL = buildLeg(1, hipLX, footLX), legR = buildLeg(2, hipRX, footRX);
+    const bodyCv = document.createElement('canvas'); bodyCv.width = big; bodyCv.height = big;
+    const bg = bodyCv.getContext('2d');
+    const bodyImg = bg.createImageData(big, big);
+    bodyImg.data.set(src);
+    const bd = bodyImg.data;
+    for (let y = crotchY; y < big; y++) {
+      for (let x = 0; x < big; x++) {
+        if (!mask[y * big + x]) continue;
+        const i = (y * big + x) * 4;
+        if (isHem) { if (y >= crotchY + 1) bd[i + 3] = 0; }
+        else {
+          if (y >= crotchY + 2) bd[i + 3] = 0;
+          else if (y === crotchY + 1) bd[i + 3] = Math.round(bd[i + 3] * 0.12);
+          else if (y === crotchY) bd[i + 3] = Math.round(bd[i + 3] * 0.42);
+        }
+      }
+    }
+    bg.putImageData(bodyImg, 0, 0);
+    const hipMidX = Math.round((hipLX + hipRX) / 2);
+    const maxSwing = Math.max(0.18, Math.min(0.32, 0.14 + (yBottom - crotchY) * 0.0042));
+    const rig = { legL, legR, body: { cv: bodyCv, pivX: hipMidX, pivY: hipY }, hipLX, hipRX, hipY, hipMidX, footLX, footRX, yBottom, maxSwing };
+    personRigs.set(key, rig);
+    return rig;
+  }
   // lift.webp: the figures of people.png in the same order with both hands together above the head, feet on y = 236. HANDS: middle and top of the palms, from the foot point (tools/build-art.py prints them).
   const LIFT_CELL = 240, HANDS = [[-6,-152],[-1,-173],[-2,-164],[-2,-152],[-2,-167],[-1,-175],[0,-124],[0,-177],[-4,-180],[-4,-175],[-4,-166],[-5,-150],[-4,-163],[-4,-176],[-1,-127],[-6,-176],[-2,-170],[-2,-177],[-2,-176],[-4,-141],[-3,-169],[-1,-178],[-2,-161],[-2,-169],[2,-172],[-4,-180],[2,-182],[0,-173],[-4,-176],[-4,-184],[-3,-179],[0,-181]];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
@@ -1145,22 +1297,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const glance = Math.max(0, Math.sin(beat * .93)) ** 5;
       return { lean: .035 * Math.sin(beat * 2) + .07 * glance, lift: 2 * Math.sin(beat * 2.7) - 5 * glance };
     }
+    function drawPart(cv, pivX, pivY, x, y, rot = 0, sx = 1, sy = 1, skewX = 0) {
+      c.save();
+      c.translate(x, y);
+      if (skewX) c.transform(1, 0, skewX, 1, 0, 0);
+      if (rot) c.rotate(rot);
+      if (sx !== 1 || sy !== 1) c.scale(sx, sy);
+      c.drawImage(cv, -pivX, -pivY);
+      c.restore();
+    }
     function person(a, moving, seated = false, carry = false, act = false, idle = false, service = '') {
       const travelers = a.id === 16 || a.id === 17, guest = SIT.indexOf(a.id), look = SIT_LOOKS.indexOf(a.id);
       if (seated && guest < 0 && look < 0) seated = act = false;   // no sitting picture: better the right person standing than somebody else
       const sheet = travelers ? images.travelers : images.people;
       const p = px(a.x, a.y), sx = travelers ? ((a.id - 16) * 2 + Number(!!a.back)) * CELL : a.id % 8 * CELL;
       const sy = travelers ? 0 : (Math.floor(a.id / 8) * 2 + (a.back ? 1 : 0)) * CELL;
-      const phase = a.walk || 0, swing = moving ? Math.sin(phase) : 0;
-      const bob = moving ? Math.abs(Math.cos(phase)) * 5 : Math.sin(t * 2.4 + a.id) * 1.2;
+      const phase = a.walk || 0;
+      const bob = moving ? Math.abs(Math.cos(phase)) * 3.8 : Math.sin(t * 2.4 + a.id) * 1.2;
       if (service === 'clean') {          // one step up to the table, on the side the person faces
         p.x += a.flip ? -12 : 12; p.y += a.back ? -6 : 6;
       }
-      if (!seated) shadow(p.x, p.y, 27);
+      if (!seated) shadow(p.x, p.y, moving ? 27 - bob * .6 : 27);
       c.save();
       c.translate(p.x, p.y + 4);
       c.scale(a.flip ? -SIZE : SIZE, SIZE);
-      if (moving) c.rotate(Math.sin(phase) * .035);
       if (seated) {
         // Eating: a bite, a short chew with small nods, and again. Everybody keeps their own pace.
         const beat = (t * .75 + a.id * .37) % 1, bite = act && beat < .5, chew = act && !bite ? Math.abs(Math.sin(t * 11)) * 2.2 : 0;
@@ -1169,54 +1329,112 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.restore();
         return;
       }
+      if (act && a.id === CHEF) {
+        const toss = Math.sin(t * 7);
+        c.rotate(toss * .025);
+        c.drawImage(images.act, 0, a.back ? CELL : 0, CELL, CELL, -100, -CELL - Math.max(0, toss) * 3, CELL, CELL);
+        c.restore();
+        return;
+      }
       if (act) {
-        if (a.id === CHEF) {
-          const toss = Math.sin(t * 7);
-          c.rotate(toss * .025);
-          c.drawImage(images.act, 0, a.back ? CELL : 0, CELL, CELL, -100, -CELL - Math.max(0, toss) * 3, CELL, CELL);
-          c.restore();
-          return;
-        }
-        // Hired chefs keep their own sprite with a lively wok-toss cooking animation & sparks
-        const toss = Math.sin(t * 10 + a.id), hop = Math.abs(toss) * 5;
-        c.rotate(toss * .07);
-        const cutH = CELL - 4 - LEG;
-        for (const side of [0, 1]) c.drawImage(sheet, sx + side * 100, sy + cutH, 100, CELL - cutH, -100 + side * 100, -LEG - 4, 100, CELL - cutH);
-        c.drawImage(sheet, sx, sy, CELL, cutH + 3, -100, -CELL - hop, CELL, cutH + 3);
-        if(service==='greet'){
-          c.font='38px sans-serif'; c.fillStyle='#fff';      // solid: a see-through colour fades the hand too
-          c.fillText('👋',40+Math.sin(t*15)*20,-86-hop);
+        const rig = getPersonRig(sheet, sx, sy, CELL, HEM_IDS.has(a.id));
+        if (!rig) {
+          c.drawImage(sheet, sx, sy, CELL, CELL, -100, -CELL - bob, CELL, CELL);
+          if (service === 'greet') {
+            c.font = '38px sans-serif'; c.fillStyle = '#fff';
+            c.fillText('👋', 40 + Math.sin(t * 15) * 20, -86);
+            c.restore(); return;
+          }
+          food(a.plate, 38, -50, true);
           c.restore(); return;
         }
-        food(a.plate, 38, -50 - hop * 1.4, true);
+        const toss = Math.sin(t * 10 + a.id), hop = Math.max(0, Math.abs(toss) - .25) * 4.5, crouch = Math.max(0, .25 - Math.abs(toss)) * .16;
+        const legSX = 1 + crouch * .7, legSY = 1 - crouch, bodySX = 1 + crouch * .5, bodySY = 1 - crouch * .6;
+        const sL = hop > 0 ? .08 * Math.sign(toss) : 0, sR = -sL, hipY = rig.hipY - CELL, hipMidX = rig.hipMidX - 100;
+        drawPart(rig.legL.cv, rig.legL.pivX, rig.legL.pivY, rig.hipLX - 100, hipY - hop, sL, legSX, legSY);
+        drawPart(rig.legR.cv, rig.legR.pivX, rig.legR.pivY, rig.hipRX - 100, hipY - hop, sR, legSX, legSY);
+        c.save();
+        c.translate(hipMidX, hipY - hop + crouch * 4);
+        c.transform(1, 0, toss * .04, 1, 0, 0);
+        c.rotate(toss * .09);
+        c.scale(bodySX, bodySY);
+        c.drawImage(rig.body.cv, -rig.body.pivX, -rig.body.pivY);
+        if (service === 'greet') {
+          c.font = '38px sans-serif'; c.fillStyle = '#fff';
+          c.fillText('👋', 40 + Math.sin(t * 15) * 20 - hipMidX, -86 - hipY);
+          c.restore(); c.restore(); return;
+        }
+        food(a.plate, 38 - hipMidX, -50 - hipY - hop * .4, true);
         c.fillStyle = '#ffb648';
-        for (let k = 0; k < 2; k++) { c.beginPath(); c.arc(32 + Math.sin(t * 14 + k * 2) * 14, -84 - ((t * 40 + k * 14) % 24), 4, 0, Math.PI * 2); c.fill(); }
+        for (let k = 0; k < 2; k++) { c.beginPath(); c.arc(32 - hipMidX + Math.sin(t * 14 + k * 2) * 14, -84 - hipY - ((t * 40 + k * 14) % 24), 4, 0, Math.PI * 2); c.fill(); }
+        c.restore();
         c.restore();
         return;
       }
       // Whoever brings a dish holds it up on both palms, as big as on the table and never mirrored (Vinz). The palms are together under the middle,
       // because that is the only place where every vessel, from a jar to a platter, has a bottom. It sways a little behind the steps.
       const lift = carry && !travelers && images.lift, big = lift ? LIFT_CELL : CELL, half = big / 2, at = sx / CELL + sy / CELL * 8;
-      const pic = lift || sheet, ox = lift ? at % 8 * LIFT_CELL : sx, oy = lift ? Math.floor(at / 8) * LIFT_CELL : sy, cut = big - 4 - LEG;
-      const dish = () => {
+      const pic = lift || sheet, ox = lift ? at % 8 * LIFT_CELL : sx, oy = lift ? Math.floor(at / 8) * LIFT_CELL : sy;
+      const rig = getPersonRig(pic, ox, oy, big, HEM_IDS.has(a.id));
+      const dish = (dx = 0, dy = 0) => {
         const [hx, hy] = lift ? HANDS[at] : [0, -176];
-        c.save(); c.translate(hx, hy - bob + 5); c.rotate(moving ? Math.sin(phase - .9) * .05 : 0); c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
+        c.save(); c.translate(hx - dx, hy - dy + 5); c.rotate(moving ? Math.sin(phase - .9) * .05 : 0); c.scale(a.flip ? -1 / SIZE : 1 / SIZE, 1 / SIZE);
         food(a.plate, 0, 0); c.restore();
       };
-      for (const side of [0, 1]) {
-        const s = side ? swing : -swing;
-        c.drawImage(pic, ox + side * half, oy + cut, half, big - cut,
-          -half + side * half + s * 7, -LEG - 4 - Math.max(0, s) * 11, half, big - cut);
+      if (!rig) {
+        const cut = big - 4 - 25;
+        for (const side of [0, 1]) c.drawImage(pic, ox + side * half, oy + cut, half, big - cut, -half + side * half, -29, half, big - cut);
+        c.drawImage(pic, ox, oy, big, cut + 3, -half, -big - bob, big, cut + 3);
+        if (carry) dish(0, bob);
+        c.restore();
+        return;
       }
-      if (service === 'clean') c.rotate(.07 + Math.cos(t * 7) * .03);   // bent over the table, in time with the cloth
-      if (idle) {
-        const pose = idlePose(a);
-        c.translate(0, -LEG - pose.lift);
-        c.rotate(pose.lean);
-        c.translate(0, LEG);
+      const hipY = rig.hipY - big, hipMidX = rig.hipMidX - half;
+      if (moving) {
+        const sL = -Math.sin(phase), sR = Math.sin(phase), sq = (Math.abs(Math.sin(phase)) - .5) * .04;
+        const legs = [[rig.legL, rig.hipLX - half, sL], [rig.legR, rig.hipRX - half, sR]].sort((u, v) => u[2] - v[2]);
+        for (const [leg, hx, s] of legs) {
+          drawPart(leg.cv, leg.pivX, leg.pivY, hx, hipY - bob - Math.max(0, s) * 2.5, s * rig.maxSwing, 1, 1 - Math.max(0, s) * .09);
+        }
+        c.save();
+        c.translate(hipMidX, hipY - bob);
+        c.transform(1, 0, Math.sin(phase) * .025, 1, 0, 0);
+        c.rotate(Math.sin(phase) * .042);
+        c.scale(1 + sq, 1 - sq);
+        c.drawImage(rig.body.cv, -rig.body.pivX, -rig.body.pivY);
+        if (carry) dish(hipMidX, hipY);
+        c.restore();
+        c.restore();
+        return;
       }
-      c.drawImage(pic, ox, oy, big, cut + 3, -half, -big - bob, big, cut + 3);
-      if (carry) dish();
+      if (idle || service === 'clean') {
+        const pose = idle ? idlePose(a) : { lean: 0, lift: 0 };
+        const cleanLean = service === 'clean' ? (.07 + Math.cos(t * 7) * .03) : 0;
+        const totalLean = pose.lean + cleanLean, legTilt = totalLean * .42;
+        const legLen = rig.yBottom - rig.hipY;
+        const pelvisDX = legLen * Math.sin(legTilt), pelvisDY = legLen * (1 - Math.cos(legTilt));
+        drawPart(rig.legL.cv, rig.legL.footPivX, rig.legL.footPivY, rig.footLX - half, rig.yBottom - big, legTilt);
+        drawPart(rig.legR.cv, rig.legR.footPivX, rig.legR.footPivY, rig.footRX - half, rig.yBottom - big, legTilt);
+        c.save();
+        c.translate(hipMidX + pelvisDX, hipY + pelvisDY);
+        c.transform(1, 0, totalLean * .22, 1, 0, 0);
+        c.rotate(totalLean * .8);
+        c.scale(1 + pose.lift * .004, 1 - pose.lift * .006);
+        c.drawImage(rig.body.cv, -rig.body.pivX, -rig.body.pivY);
+        if (carry) dish(hipMidX, hipY);
+        c.restore();
+        c.restore();
+        return;
+      }
+      const breathe = Math.sin(t * 2.4 + a.id);
+      drawPart(rig.legL.cv, rig.legL.pivX, rig.legL.pivY, rig.hipLX - half, hipY);
+      drawPart(rig.legR.cv, rig.legR.pivX, rig.legR.pivY, rig.hipRX - half, hipY);
+      c.save();
+      c.translate(hipMidX, hipY);
+      c.scale(1 - breathe * .01, 1 + breathe * .014);
+      c.drawImage(rig.body.cv, -rig.body.pivX, -rig.body.pivY);
+      if (carry) dish(hipMidX, hipY);
+      c.restore();
       c.restore();
     }
 
