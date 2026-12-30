@@ -37,7 +37,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     const b = F.BOSSES[0];
     same([b.id, b.need, b.limit, b.span, b.lock, b.top, b.ramp, b.slow, b.breath, b.rush, b.icon], ['puffer', 3, 15, 8, 1, 1800, .12, [60, 160], [.5, 1.1], [.5, 1.6], ['fun', 0]]);
     assert(b.name && b.line && b.rule && b.board);
-    assert.equal(F.PLAYS, 20); assert.equal(F.PRESSES, 3);
+    assert.equal(F.BOSSES[0].plays, 7); assert(F.BOSSES.every(b => b.plays > 0)); assert.equal(F.PRESSES, 3);
   }
   // ---- Ordinary weeks keep their boss, rings and goals. A fun week only has its own view; eventOf stays what it was.
   {
@@ -109,10 +109,10 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     out = run({ end: 'won', hits: 3, last: 14980 }); assert(out.first && out.best); assert.equal(h.fun.won.puffer, t0); assert.equal(h.fun.best, 274980);
     const later = t0 + 1000; out = run({ end: 'won', hits: 3, last: 14990 }, later); assert(!out.first && out.best); assert.equal(h.fun.won.puffer, t0, 'only the first win is kept'); assert.equal(h.fun.best, 274990);
     out = run({ end: 'won', hits: 9, last: 99999 }, later); assert.equal(h.fun.best, F.score(3, 15000), 'hits and time are held to what a run can reach'); assert.equal(h.fun.plays, 6);
-    for (let i = h.fun.plays; i < 19; i++) { out = run({ hits: i % 3 }); assert(out.counted && !out.paid); }
-    assert.equal(h.fun.plays, 19); assert(!h.prizes?.length, '19 plays give nothing');
-    out = run({ hits: 2, last: 1000 }); assert(out.counted && out.paid && out.plays === 20); same(h.prizes, [{ week: W, mark: 3, pay: 123 }]); assert.equal(h.fun.paid, W);
-    out = run({}); assert(out.counted && !out.paid && out.plays === 21); assert.equal(h.prizes.length, 1, '21 plays: still one prize');
+    for (let i = h.fun.plays; i < 6; i++) { out = run({ hits: i % 3 }); assert(out.counted && !out.paid); }
+    assert.equal(h.fun.plays, 6); assert(!h.prizes?.length, '6 plays give nothing');
+    out = run({ hits: 2, last: 1000 }); assert(out.counted && out.paid && out.plays === 7); same(h.prizes, [{ week: W, mark: 3, pay: 123 }]); assert.equal(h.fun.paid, W);
+    out = run({}); assert(out.counted && !out.paid && out.plays === 8); assert.equal(h.prizes.length, 1, '8 plays: still one prize');
     h.prizes = []; for (let i = 0; i < 5; i++) run({}); assert.equal(h.prizes.length, 0, 'a prize that was claimed does not come back');
     const reload = JSON.parse(JSON.stringify(h)); st.honors = H.normalize(reload); for (let i = 0; i < 3; i++) E.funDone(st, { end: 'full', hits: 0, last: 0, presses: 3 }, t0, 1); assert.equal((st.honors.prizes || []).length, 0, 'not after a reload'); assert.equal(st.honors.fun.paid, W);
     // A clock set back changes nothing.
@@ -123,7 +123,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     out = E.funDone(st, { end: 'full', hits: 3, last: 1, presses: 9 }, F.startOf(W + 1) + 1000, 1); assert(!out.counted && !out.paid); assert.equal(st.honors.fun.plays, 0); assert.equal(st.honors.fun.paid, W); assert.equal(st.honors.fun.week, W + 1);
     clock = F.startOf(W + 1) + 1000; assert.equal(E.funPlays(st), 0);
     const W2 = fun[1], t2 = F.startOf(W2) + 1000; assert.equal(E.funPlays(st), 0);
-    for (let i = 0; i < 20; i++) E.funDone(st, { end: 'full', hits: 0, last: 0, presses: 3 }, t2, 77); same(st.honors.prizes, [{ week: W2, mark: 3, pay: 77 }]); assert.equal(st.honors.fun.paid, W2); assert(st.honors.fun.won.puffer, 'the first win stays for good');
+    for (let i = 0; i < 7; i++) E.funDone(st, { end: 'full', hits: 0, last: 0, presses: 3 }, t2, 77); same(st.honors.prizes, [{ week: W2, mark: 3, pay: 77 }]); assert.equal(st.honors.fun.paid, W2); assert(st.honors.fun.won.puffer, 'the first win stays for good');
     // The score belongs to the fun record in a fun week, to the ordinary one else.
     assert.equal(E.mineOf(st, t2), st.honors.fun); assert.equal(E.mineOf(st, F.startOf(W2 + 1) + 1000), st.honors.event);
   }

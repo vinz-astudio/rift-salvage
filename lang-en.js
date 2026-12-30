@@ -5229,7 +5229,7 @@ window.RIFT_EN = {
   "再来一场": "Again",
   "呛到水": "Choked!",
   "娱乐周 · 不限次数": "Fun Week · unlimited tries",
-  "每月第一个周一那周是「娱乐周」：疯狂的首领，15 秒打中 3 下，不限次数，玩满 20 场直接拿最高奖励。": "The week of the first Monday of each month is Fun Week: a crazy boss, 3 hits in 15 seconds, unlimited tries. Play 20 runs and get the top prize.",
+  "每月第一个周一那周是「娱乐周」：疯狂的首领，15 秒打中 3 下，不限次数，玩够场数直接拿最高奖励。": "The week of the first Monday of each month is Fun Week: a crazy boss, 3 hits in 15 seconds, unlimited tries. Play enough runs and get the top prize.",
   "🎉 v14.15 更新啦": "🎉 v14.15 is here",
   "🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。": "🟥 Rugs are here: lay them on the floor, and put tables and decorations on top.\n🏆 Reputation is now a restaurant rating, from your recent guests' dishes, their satisfaction and your decor. Your reputation stays as it is until 300 more guests are served.\n⭐ A dish of your own now has a chance of reaching 6 stars."
 };

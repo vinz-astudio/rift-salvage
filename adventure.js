@@ -1259,7 +1259,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const ev = E.viewOf(E.weekOf(Date.now())), met = E.met(api.state());      // the fun week (fun.js) has its boss and no marks: the foot counts its runs
       const shut = api.feature && !api.feature('event');      // closed: the card stays, quiet, and says what opens it (social.js tells it in a toast)
       const html = `${api.icon(ev.icon)}<small>${_t('🌀 本周活动')} · ${E.leftText(ev)}</small><b>${ev.title}</b><span>${shut ? '🔒 ' + api.featureNeed('event') : ev.fun ? _t('娱乐周 · 不限次数') : _t('打不死，比总伤害')}</span>`
-        + `<span class="event-foot"><em>${_t('进入')}</em>${ev.fun ? `<span class="raid-medals fun-count">🎁 ${E.funPlays(api.state())} / ${global.RIFT_FUN.PLAYS}</span>` : `<span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span>`}</span>`;
+        + `<span class="event-foot"><em>${_t('进入')}</em>${ev.fun ? `<span class="raid-medals fun-count">🎁 ${E.funPlays(api.state())} / ${ev.fun.plays}</span>` : `<span class="raid-medals">${ev.goals.map(g => `<i class="${met.includes(g.id) ? 'met' : ''}">${global.RIFT_HONORS.medal(g.id, 26)}</i>`).join('')}</span>`}</span>`;
       box.classList.toggle('shut', !!shut); box.setAttribute('aria-disabled', String(!!shut));
       if (html === eventShown) return;
       eventShown = html; box.dataset.boss = ev.boss.key; box.innerHTML = html;
