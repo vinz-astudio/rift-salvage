@@ -111,7 +111,7 @@
     guide: { v: 6, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
-    news: '14.15',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
+    news: '14.16',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
@@ -265,12 +265,18 @@
   }
   // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
-    if (save.news === '14.15') return;
-    save.news = '14.15';
+    const had = save.news;
+    if (had === '14.16') return;
+    save.news = '14.16';
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     social.mail = Array.isArray(social.mail) ? social.mail : [];
-    if (!social.mail.some(m => m.id === 'news-14.15') && !(social.gone || []).includes('news-14.15'))
-      social.mail.unshift({ id: 'news-14.15', tab: 'game', kind: 'notice', title: _t('🎉 v14.15 更新啦'), text: _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。'), at: Date.now(), read: false });
+    // Oldest first: each goes on top of the one before. A save that was told about a release gets only the later ones.
+    [['14.15', _t('🎉 v14.15 更新啦'), _t('🟥 地毯来了：铺在地上，桌子和摆设都能压在上面。\n🏆 名声改成餐厅评分：看最近客人吃的菜、满意度和店里装潢。老店先保留现在的名声，接待 300 位客人后开始变化。\n⭐ 自研菜现在有机会做到 6 星。')],
+      ['14.16', _t('🎉 v14.16 更新啦'), _t('🐡 疯狂娱乐周来了！每个月会有一周，活动首领换成一只怪家伙。1 月 4 日先登场的是「憋气河豚」，挑战不限次数，打赢能拿到纪念挂饰，还有它的一句借口。\n🍜 口感分里外了：每种手法只影响外层或里层，可以做出「外脆里糯」。同一层里相反的口感会互相抵消。\n✨ 奇珍可以下厨了：巡航找到过的奇珍，5 级工厂能复制，拿来做菜。\n🏭 高阶加工配方提早一级开放。')]
+    ].forEach(([v, title, text]) => {
+      if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
+      social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
+    });
   }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
   // (f9 is f8 now, f23 is f17). Such a save gets fill: story.js puts the scenes of the levels it has reached in the list, once, so they do not all play.
