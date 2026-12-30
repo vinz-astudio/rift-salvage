@@ -53,7 +53,9 @@
     if (!k.own) return [];
     // A like the player found by cooking carries a small mark; a new one also the new-tag, until the entry has been looked at.
     const mark = x => k.found.includes(x) ? ` <span class="found-mark" title="${_t('自己发现的')}">🔎</span>` + (k.fresh.includes(x) ? ` <i class="new-tag">${_t('新')}</i>` : '') : '';
-    const ways = t => _t`${D.TEXTURES[t]}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t)).map(m => m.name).join(_t('、'))}）` + mark(t);
+    // One of a pair is only right on its own side, so only the techniques of that side are named.
+    const pair = D.texPair(id), sided = t => t === pair[0] ? _t`外${D.TEXTURES[t]}` : t === pair[1] ? _t`里${D.TEXTURES[t]}` : D.TEXTURES[t];
+    const ways = t => _t`${sided(t)}（${Object.values(D.LAB_METHODS).filter(m => m.tex.includes(t) && D.texFits(id, m.out ? t.toUpperCase() : t)).map(m => m.name).join(_t('、'))}）` + mark(t);
     return [_t('✋ 本来口感：') + tasteWords(k.own, D.TEXTURES), traits, _t('🧂 建议调味：') + [...k.flav].map(f => D.FLAVORS[f] + mark(f)).join(_t('、')),
       _t('🍳 建议做法：') + [...k.tex].map(ways).join(_t('、')), k.hidden > 0 && _t`🔒 还有 ${k.hidden} 种合适的味道或口感，要自己试出来`];
   }

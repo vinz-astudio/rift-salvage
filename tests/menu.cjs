@@ -19,7 +19,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
     openWindow = 'menu'; pageOf.menu = 'price';
-    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, likeTags, flavTags, doneness, willCancel, showLab: () => { pageOf.menu = 'lab'; }, showPrice: () => { openWindow = 'menu'; pageOf.menu = 'price'; }, closeDrawer, drawWindow, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
+    globalThis.game = { state, D, normalizeExplore, grantStove, dishMethods, refitOrders, renderRestaurantMenu, renderMaterialMarket, runMethod, afterStep, goesOn, plateDish, likeTags, wayTip, texTags, beginStep, flavTags, doneness, willCancel, showLab: () => { pageOf.menu = 'lab'; }, showPrice: () => { openWindow = 'menu'; pageOf.menu = 'price'; }, closeDrawer, drawWindow, lab: () => lab, wip: () => wip(), tick: stepRestaurantTick };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
@@ -162,7 +162,9 @@ assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 2
       for (const it of pot) {
         assert.equal(doneness(it)[0] === 'burnt', !D.labFresh(it), 'the word and the rule');
         if (D.isSpice(it.id)) { const n = count(flavTags(it), 'flav'); assert.equal(n, D.labFresh(it) ? D.labFlavors(it).length : 0); if (n) [...D.labFlavors(it)].forEach(f => lit.add(f)); continue; }
-        const r = D.labRange(it, air); assert.equal(count(likeTags(it, air), 'yes'), r.good - r.secret, it.id + ': lit likes');
+        const r = D.labRange(it, air); const tags = likeTags(it, air), halves = tags.split('class="got"').length - 1;
+        // A pair is one tag, green when both halves are met; each half also lights up by itself.
+        assert.equal(count(tags, 'yes') - (halves === 2) + halves, r.good - r.secret, it.id + ': lit likes');
       }
       assert.equal([...lit].sort().join(), Object.keys(air.flav).sort().join(), 'lit flavours are the flavours of the pot');
       const back = normalizeExplore({ labDraft: JSON.parse(plain(wip())) }).labDraft; assert.equal(plain(D.evaluateDish(back.pot)), plain(D.evaluateDish(pot)), 'saved and loaded');
@@ -170,19 +172,35 @@ assert.equal(state.menu[made.id].price, D.calcSuggestedPrice(made.edibleStars, 2
   }
   state.labDraft = half; state.vault = had; state.unlockedUtensils = tools;
 }
+// Its own hardness is inside: the first boil takes it away, lighting the same fire again is a new step and makes it soft, and once more only goes on heating.
+{
+  const { wayTip, texTags, beginStep } = c.game, half = wip(), tools = state.unlockedUtensils, had = { ...state.vault }; state.unlockedUtensils = D.UTENSILS.map(u => u.id);
+  state.labDraft = { pot: [], steps: [], main: '', name: '', vessel: '' }; state.vault = { cracked_bowl: 1, mutant_rat: 2 }; pick('mutant_rat'); lab().method = 'boil'; const boil = D.LAB_METHODS.boil;
+  assert(texTags(boil).includes('+里软') && texTags(D.LAB_METHODS.kiln_bake).includes('+外硬'));
+  assert(wayTip(boil).includes('会抵消：硬 × 软')); beginStep(boil); assert.equal(wip().steps.join(), 'boil'); assert.equal(D.labTextures(wip().pot[0]).inn.join(''), 'w');
+  assert(!wayTip(boil).includes('会抵消')); beginStep(boil); assert.equal(wip().steps.join(), 'boil,boil'); assert.equal([...D.labTextures(wip().pot[0]).inn].sort().join(''), 'sw');
+  beginStep(boil); assert.equal(wip().steps.length, 2, 'the same fire goes on');
+  wip().pot = [{ ...D.labItem('mutant_rat'), s: [7] }]; D.labApply(wip().pot, 'boil'); wip().steps = Array(7).fill('freeze').concat('boil'); assert(goesOn('boil'), 'the last step can still be heated'); wip().steps = ['boil'];
+  // Quantum Cook never tells that a hidden like is left.
+  wip().pot = [D.labItem('mutant_rat')]; const Q = D.LAB_METHODS.quantum_cook; assert(texTags(Q).includes('补一种已知喜欢的口感')); for (let i = 0; i < 6; i++) D.labApply(wip().pot, Q.id); assert(texTags(Q).includes('没有已知的口感可补'));
+  // A pot saved before there were sides: each texture goes to the side where it counts, and what it drove out stays gone.
+  const old = (id, x) => normalizeExplore({ labDraft: { steps: ['boil'], pot: [{ id, n: 1, h: 9, k: 1, p: 1, a: 0, x }] } }).labDraft.pot[0];
+  assert.equal(JSON.stringify(old('mutant_rat', { s: 20, c: 10 })), JSON.stringify({ ...D.labItem('mutant_rat'), h: 9, s: [0], x: { s: 20, C: 10 }, gone: 'h' })); assert.equal(Object.keys(D.labGained(old('pure_wagyu', { r: 5, g: 5 }))).sort().join(''), 'gr');
+  state.labDraft = half; state.unlockedUtensils = tools; state.vault = had;
+}
 // Food set aside is left alone by a step: no char, no texture, no record of it. Everything joins unless it is set aside.
 {
   const [A, B] = ['rotten_beef', 'mutant_wagyu'], at = i => wip().pot[i]; state.unlockedUtensils = D.UTENSILS.map(u => u.id); state.vault = { cracked_bowl: 1, [A]: 9, [B]: 9 };
   lab().method = 'precision_bake'; lab().target = 100; pick(A); runMethod(); assert.equal(at(0).h, 100);
   const was = JSON.stringify(at(0)); lab().method = 'freeze'; afterStep(); assert.equal(JSON.stringify(at(0)), was, 'the forecast changes nothing');
   at(0).off = true; pick(B); const seen = afterStep(); assert.equal(seen[0].h, 100); runMethod();
-  const { off, ...rest } = at(0); assert(off); assert.equal(JSON.stringify(rest), was, 'set aside: untouched'); assert.equal(at(1).s.join(), '1'); assert(at(1).x.h && !at(0).x.h);
+  const { off, ...rest } = at(0); assert(off); assert.equal(JSON.stringify(rest), was, 'set aside: untouched'); assert.equal(at(1).s.join(), '1'); assert(!at(0).x.h && at(1).gone === 's' && at(0).gone === 'w');
   // Saved and loaded in the middle: who is set aside and who took which step stay.
   const back = normalizeExplore({ labDraft: JSON.parse(JSON.stringify(wip())) }).labDraft; assert.equal(back.pot[0].off, true); assert.equal(back.pot.map(x => x.s.join()).join('|'), '0|1');
   // A pot from before: all of it took every step.
   const older = normalizeExplore({ labDraft: { steps: ['flame', 'boil'], pot: [{ id: A, n: 1, h: 9 }, { id: B, n: 1, raw: true }] } }).labDraft; assert.equal(older.pot.map(x => x.s.join()).join('|'), '0,1|'); assert(!older.pot.some(x => x.off));
   // The same fire goes on only under the same food; other food is a new step.
-  delete at(0).off; wip().steps.push('flame'); at(0).s.push(2); at(1).s.push(2); assert(goesOn('flame')); at(1).off = true; assert(!goesOn('flame')); assert(!goesOn('boil')); at(0).off = true; assert(!goesOn('flame'));
+  delete at(0).off; D.labApply(wip().pot, 'flame'); wip().steps.push('flame'); at(0).s.push(2); at(1).s.push(2); assert(goesOn('flame')); at(1).off = true; assert(!goesOn('flame')); assert(!goesOn('boil')); at(0).off = true; assert(!goesOn('flame'));
   const n = wip().steps.length; lab().method = 'freeze'; runMethod(); assert.equal(wip().steps.length, n, 'nothing to work on: no step');
   plateDish(); const [dish] = state.dishes; assert.equal(JSON.stringify(dish.cooked.map(x => [x.id, x.s])), JSON.stringify([[A, [0, 2]], [B, [1, 2]]])); assert.equal(dish.methods.join(), 'precision_bake,freeze,flame');
 }

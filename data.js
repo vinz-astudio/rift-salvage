@@ -579,7 +579,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     },
     {
       id: 'quantum', name: _t('裂隙量子料理台'), ico: '⚛️', starter: false, goldCost: 1200,
-      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，污染降 30%，还会补上一种合适的口感！'),
+      desc: _t('旧电池×3+废旧铜丝团×2+碎玻璃×2：设定任意目标焦度，污染降 30%，还会补上一种已知喜欢的口感！'),
       cost: { old_battery: 3, copper_coil: 2, broken_glass: 2 },
       methods: [{ id: 'quantum_cook', name: _t('量子精控'), kind: 'target_heat', limitMult: 1.7, pollMult: 0.7, widen: 65 }]
     }
@@ -1227,12 +1227,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // `cancels` lets them meet (Vinz, 2026-12-26); lying in the same pot does nothing.
   const REMOVES = { P: 'p', M: 'm', N: 'nN', s: 'S', w: 'W', b: 'B', h: 'H', t: 'T', o: 'O' };
   const TEX_OPPOSITE = { h: 's', s: 'h', d: 'w', w: 'd', r: 'g', g: 'r' };
-  // Textures a technique gives. '?' brings out one liked texture the food does not have yet.
+  // Textures a technique gives. '?' brings out one texture the player knows the food likes and it does not have yet.
   const METHOD_TEX = {
     flame: 'c', coat: 'w', quick_cure: 'e', pan_sear: 'r', boil: 'sw', deep_fry: 'cr', precision_bake: 'd', freeze: 'h', grind: 'g', meld: '', deep_pickle: 's',
     smoke: 'dh', steam: 'gw', water_bath: 'se', pulse_heat: 'es', cryo_blast: 'hr', solar_roast: 'dc', purify_spin: 'd', kiln_bake: 'ch', quantum_cook: '?'
   };
-  const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, Object.assign(m, { tex: METHOD_TEX[m.id] })])));
+  // Where a technique works (Vinz, 2026-12-30): open fire, hot fat, smoke, a coat and a shock of cold reach the outside; the others the inside.
+  const OUTSIDE = ['flame', 'coat', 'pan_sear', 'deep_fry', 'smoke', 'solar_roast', 'kiln_bake', 'cryo_blast'];
+  const LAB_METHODS = Object.fromEntries(UTENSILS.flatMap(u => u.methods.map(m => [m.id, Object.assign(m, { tex: METHOD_TEX[m.id], out: OUTSIDE.includes(m.id) })])));
   const isSpice = id => !!ITEMS[id]?.isSeasoning;
   // Filled in items-extra.js. Better food has more suitable ways, and the codex always keeps 1 to 3 of them back.
   const TASTE = {}, NO_TASTE = { flav: '', tex: '', own: '', traits: '' }, HIDDEN_WAYS = [1, 1, 2, 2, 3, 3];
@@ -1256,11 +1258,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const t = tasteOf(id), hidden = t.tex ? HIDDEN_WAYS[ITEMS[id].tier] : 0, got = foundOf(id);
     return { ...t, hidden: hidden - got.f.length - got.t.length, tex: t.tex.slice(0, t.tex.length - Math.ceil(hidden / 2)) + got.t, flav: t.flav.slice(0, t.flav.length - Math.floor(hidden / 2)) + got.f, found: got.f + got.t, fresh: got.n };
   }
-  // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength).
+  // One entry of the pot: char h, char limit factor k, pollution factor p, pollution added a, textures gained x (letter: strength;
+  // a capital letter is outside, a small one inside), and which of its own textures are gone.
   // Cancelling changes its traits and a seasoning's flavours: then t and f say what they are now.
-  const labItem = (id, n = 1) => ({ id, n, h: 0, k: 1, p: 1, a: 0, x: {} });
+  const labItem = (id, n = 1) => ({ id, n, h: 0, k: 1, p: 1, a: 0, x: {}, gone: '' });
   const labLimit = it => Math.round(ITEMS[it.id].charLimit * it.k);
-  const labTextures = it => [...new Set([...tasteOf(it.id).own].filter(t => !it.x[TEX_OPPOSITE[t]]).concat(Object.keys(it.x)))];
+  // Some food likes one texture outside and its opposite inside: the first two letters of its row. Each counts only on its own side.
+  const texPair = id => { const [a, b] = tasteOf(id).tex; return a && TEX_OPPOSITE[a] === b ? a + b : ''; };
+  const texAt = (t, out) => out ? t.toUpperCase() : t.toLowerCase(), isOut = key => key !== key.toLowerCase();
+  const texFits = (id, key) => { const pair = texPair(id), t = key.toLowerCase(); return !pair.includes(t) || (pair[0] === t) === isOut(key); };
+  // The side a texture goes to when no technique says so.
+  const texHome = (id, t) => texAt(t, texPair(id).includes(t) ? texPair(id)[0] === t : 'crdhw'.includes(t));
+  // What the food has now: its own textures lie inside.
+  const labOwn = it => [...tasteOf(it.id).own].filter(t => !(it.gone || '').includes(t));
+  const labTextures = it => { const keys = Object.keys(it.x); return { out: keys.filter(isOut).map(k => k.toLowerCase()), inn: [...new Set([...labOwn(it), ...keys.filter(k => !isOut(k))])] }; };
+  // The textures gained that count for or against it, each once: { letter: strength }.
+  function labGained(it) {
+    const all = {};
+    for (const [key, size] of Object.entries(it.x)) if (texFits(it.id, key)) { const t = key.toLowerCase(); all[t] = Math.max(all[t] || 0, size); }
+    return all;
+  }
+  // The opposite that a texture would meet on its side, as a key of x or a letter of its own; '' if none.
+  function texFacing(it, key) {
+    const t = TEX_OPPOSITE[key.toLowerCase()], there = t && texAt(t, isOut(key));
+    return !t ? '' : it.x[there] || !isOut(key) && labOwn(it).includes(t) ? there : '';
+  }
+  // What a technique would give one item now, as keys of x. `?` adds a known like on the side where nothing stands against it.
+  function labGives(it, m) {
+    if (isSpice(it.id)) return [];
+    if (m.tex !== '?') return [...m.tex].map(t => texAt(t, m.out));
+    const has = labGained(it), t = [...knownTaste(it.id).tex].find(x => !has[x]);
+    if (!t) return [];
+    const home = texHome(it.id, t), other = texAt(t, !isOut(home));
+    return [texFacing(it, home) && !texPair(it.id).includes(t) && !texFacing(it, other) ? other : home];
+  }
+  // The opposites a technique would cancel in this step, once each: [taken away, by]. And whether it would still change any texture.
+  const labClash = (pot, methodId) => [...new Set(pot.flatMap(it => labGives(it, LAB_METHODS[methodId]).map(key => texFacing(it, key).toLowerCase() + key.toLowerCase())))].filter(x => x.length > 1).map(x => [...x]);
+  const labChanges = (pot, methodId) => pot.some(it => labGives(it, LAB_METHODS[methodId]).some(key => !it.x[key]));
   const labTraits = it => it.t ?? tasteOf(it.id).traits;
   const labFlavors = it => it.f ?? (isSpice(it.id) ? tasteOf(it.id).flav : '');
   // A seasoning or a remover works until it looks burnt: the same line as the word next to it, and like that word it moves with the char limit.
@@ -1290,17 +1324,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     it.h = Math.max(0, Math.min(top, it.h + char));
   }
   // Puts the pot through a technique. Char from a flame or a set temperature is added with labHeat.
-  // Char, char limit and cleaning add up step by step. The same texture twice counts once, and a new one drives out its opposite.
+  // Char, char limit and cleaning add up step by step. The same texture twice counts once. Opposites on the same side
+  // take each other away, the food's own texture too: hard food is not hard after one boil, and soft after the next.
   function labApply(pot, methodId) {
     const m = LAB_METHODS[methodId], pairs = m.cancels ? labCancel(pot) : [];
     pot.forEach((it, i) => {
       it.k *= m.limitMult || 1; it.p *= m.pollMult ?? 1; it.a *= m.pollMult ?? 1;
       if (!i) it.a += m.pollAdd || 0;
       if (m.kind === 'instant') labHeat(it, m.charDelta || 0);
-      const taste = tasteOf(it.id), gives = m.tex === '?' ? [...taste.tex].filter(t => !it.x[t]).slice(0, 1) : [...m.tex];
-      for (const t of isSpice(it.id) ? [] : gives) {
-        delete it.x[TEX_OPPOSITE[t]];
-        it.x[t] = Math.max(it.x[t] || 0, (m.widen || LAB.tex) / gives.length);
+      const gives = labGives(it, m);
+      for (const key of gives) {
+        const facing = texFacing(it, key);
+        if (it.x[facing]) delete it.x[facing];
+        else if (facing) it.gone = (it.gone || '') + facing;
+        else it.x[key] = Math.max(it.x[key] || 0, (m.widen || LAB.tex) / gives.length);
       }
     });
     return pairs;
@@ -1332,7 +1369,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // An item without a row in the table keeps its plain range: nothing is known to suit or spoil it.
     if (!isSpice(it.id) && taste !== NO_TASTE) {
       for (const [f, { good, bad }] of Object.entries(labMeets(it.id, air))) count(taste.flav, known.flav, f, good, bad);
-      for (const [t, size] of Object.entries(it.x)) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, size * LAB.wrong);
+      for (const [t, size] of Object.entries(labGained(it))) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, size * LAB.wrong);
       if (air.smelly.some(id => id !== it.id)) { wide -= LAB.smell; out.bad++; }
     }
     const [lo, hi] = def.edibleRange, best = def.ediblePeak;
@@ -1648,6 +1685,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, labTextures, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
+    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, texPair, texFits, texHome, labOwn, labTextures, labGained, labGives, labClash, labChanges, TEX_OPPOSITE, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);
