@@ -49,7 +49,9 @@
     return change;
   }
   const tableCount = () => getLayoutBonuses().tables;
-  const tableClear = i => i !== restRenderer?.visitorSeat && !state.seats[i] && !state.dirtyTables.includes(i);
+  // Only a visible visitor can occupy a stool. The renderer does not advance during offline simulation or editing.
+  const tableClear = i => !state.seats[i] && !state.dirtyTables.includes(i) &&
+    (away || editMode || visitScene || document.hidden || mainMode !== 'rest' || i !== restRenderer?.visitorSeat);
   const tableVacant = i => Number.isInteger(i) && i >= 0 && i < tableCount() && tableClear(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(tableClear);
   // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.

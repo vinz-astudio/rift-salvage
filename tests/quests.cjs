@@ -6,7 +6,7 @@ const boot = require('./scene.cjs');
 const json = x => JSON.parse(JSON.stringify(x)), HOUR = 3600000, noon = Date.parse('2027-01-05T04:00:00Z');   // 12:00 in UTC+8, the start of a six-hour slot
 
 const FILES = ['data', 'items-extra', 'recipes-ur', 'talk-people', 'talk-diner', 'talk-stories', 'talk', 'quests', 'iso-scene', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app'];
-const EXPOSE = 'tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
+const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
 let now = noon;
 function game(save, { db, extra } = {}) {
   const g = boot(save, null, { files: FILES, expose: EXPOSE, db, before: { data: c => { c.wall = () => now; }, quests: c => extra && Object.assign(c.window.RIFT_TALK_STORIES, extra) } });
@@ -161,6 +161,11 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     if (seat) {
       assert(!v.tableVacant(0), 'a seated visitor cannot share a stool with a paying guest');
       assert(!v.vacantTables().includes(0), 'new arrivals must bypass the visitor');
+      v.setView(true, false);
+      assert(v.tableVacant(0), 'a hidden visitor must not tie up a table during editing');
+      v.setView(false, true);
+      assert(v.tableVacant(0), 'offline calculations must not reserve a table for a frozen visitor');
+      v.setView(false, false);
     }
     const canvas = v.get('restCanvas'), tap = () => {
       const [x, y] = seen.at, m = seen.m, e = { pointerId: 1, isPrimary: true, button: 0, clientX: (m[0] * x + m[4]) * 390 / canvas.width, clientY: (m[3] * (y - 60) + m[5]) * 585 / canvas.height, target: canvas, preventDefault() {} };
