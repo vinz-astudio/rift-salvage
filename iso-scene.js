@@ -1030,6 +1030,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return Math.min(maxSize/ITEM_PX,(B*w-1.5)/rx,(B*h-1.5)/ry,reach);
     }
     // One size for all four directions, so a piece never grows or shrinks when it is turned.
+    // Rare pieces that are quietly alive: above a pivot on its own trunk the crown leans a hair and brightens, and a few
+    // of its painted petals come down. All numbers are pixels of the picture's cell. petal: cell, x, y, width, height of a
+    // petal drawn there. Nothing moves for people who ask for reduced motion.
+    const LIVE = { f_sakura: { pivot: 140, sway: .014, glow: .09, floor: 228, petal: [74, 52, 114, 15, 13], from: [[62, 78], [178, 70], [104, 100], [150, 92]] } };
+    function living(l, img, sx, sy, seed) {
+      const N = ITEM_PX, P = l.pivot, crown = () => c.drawImage(img, sx, sy, N, P + 1, 0, 0, N, P + 1);
+      c.drawImage(img, sx, sy + P, N, N - P, 0, P, N, N - P);
+      c.save();
+      c.translate(0, P); c.transform(1, 0, l.sway * Math.sin(t * 1.1 + seed), 1, 0, 0); c.translate(0, -P);
+      crown();
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha *= l.glow * (.5 + .5 * Math.sin(t * 1.6 + seed));
+      crown();
+      c.restore();
+      const [cell, px, py, w, h] = l.petal;
+      l.from.forEach(([x, y], i) => {
+        // Each falls for the first two thirds of its own seven seconds, then waits, so only a few are ever in the air.
+        const u = ((t / 7 + i * .29 + seed) % 1) * 1.5;
+        if (u >= 1) return;
+        c.save();
+        c.globalAlpha *= Math.min(1, u * 6, (1 - u) * 4);
+        c.translate(x + Math.sin(u * 8 + i) * 12 + (i % 2 ? 22 : -22) * u, y + (l.floor - y) * u);
+        c.rotate(Math.sin(u * 6 + i * 2) * 1.2);
+        c.drawImage(img, cell % 4 * N + px, Math.floor(cell / 4) * N + py, w, h, -w / 2, -h / 2, w, h);
+        c.restore();
+      });
+    }
     function grounded(id,rot,x,y,alpha) {
       const [img,cols,idx,mirror]=picture(id,rot), b=artBase(id,img,cols,idx);
       const rx=mirror?b.ry:b.rx, ry=mirror?b.rx:b.ry;
@@ -1045,7 +1071,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         c.beginPath(); c.ellipse(0,0,rx*k,ry*k,0,0,Math.PI*2); c.fill(); c.restore();
       }
       if (mirror) { c.translate(x,0); c.scale(-1,1); x=0; }
-      c.drawImage(img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,ITEM_PX,ITEM_PX,
+      if (LIVE[id] && !reduced) {
+        c.translate(x-b.cx*k,y-b.cy*k); c.scale(k,k);
+        living(LIVE[id],img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,(x+y*3)*.0137%1);
+      } else c.drawImage(img,idx%cols*ITEM_PX,Math.floor(idx/cols)*ITEM_PX,ITEM_PX,ITEM_PX,
         x-b.cx*k,y-b.cy*k,ITEM_PX*k,ITEM_PX*k);
       c.restore();
     }
