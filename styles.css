@@ -3817,7 +3817,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .excuse-item { display:grid; justify-items:center; align-content:start; gap:3px; min-width:0; }
 .excuse-card { container-type:inline-size; position:relative; display:block; width:100%; aspect-ratio:300 / 510; box-sizing:border-box; margin:0; padding:0; border:0; background:url('./art/excuse-cards.webp') calc(var(--cell,0) * 100% / (var(--cells,2) - 1)) 0 / calc(var(--cells,2) * 100%) 100% no-repeat; image-rendering:auto; color:#4a2620; font:inherit; text-align:center; -webkit-tap-highlight-color:transparent; }
 button.excuse-card { cursor:pointer; } button.excuse-card:active { transform:scale(.97); }
-.excuse-words { position:absolute; left:13%; right:24%; top:64%; bottom:7%; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:9.4cqw; font-weight:900; line-height:1.25; text-wrap:balance; overflow-wrap:anywhere; }   /* the paper field: the tassel hangs at the right, so the body is left of the middle */
+.excuse-words { position:absolute; left:11%; right:28%; top:65%; bottom:13%; display:flex; align-items:center; justify-content:center; overflow:hidden; font-size:8.8cqw; font-weight:900; line-height:1.25; text-wrap:balance; overflow-wrap:anywhere; }   /* the paper field: the fork hangs at the right, so the body is left of the middle */
 html[lang="en"] .excuse-words { font-size:7.4cqw; line-height:1.2; }
 .excuse-card.back .excuse-words { font-size:8.6cqw; font-weight:800; color:#fff0cf; text-shadow:0 1px 0 #123b40, 0 0 4px #123b40, 0 0 4px #123b40; }
 html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
@@ -3833,19 +3833,19 @@ html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
 .excuse-shelf { display:flex; flex-wrap:wrap; justify-content:center; gap:14px 12px; }
 .excuse-shelf > .excuse-item { flex:none; width:min(146px, 46%); }
 .key-wrap:has(> .pause-book), .excuse-item > .key-wrap { display:block; width:100%; }
-.me-mark .excuse-words, .fun-first .excuse-words { font-size:0 !important; } .me-mark .excuse-words::after, .fun-first .excuse-card:not(.back) .excuse-words::after { content:"……！"; font-size:21cqw; }   /* too small for the sentence: the tap opens the book */
+.me-mark .excuse-words, .bar-tag .excuse-words, .friend-tag .excuse-words, .fun-first .excuse-words { font-size:0 !important; } .me-mark .excuse-words::after, .bar-tag .excuse-words::after, .friend-tag .excuse-words::after, .fun-first .excuse-card:not(.back) .excuse-words::after { content:"……！"; font-size:17cqw; white-space:nowrap; letter-spacing:-.06em; }   /* too small for the sentence: the tap opens the book */
 .pause-book { display:block; box-sizing:border-box; width:100%; min-height:48px; margin:0 0 10px; padding:4px; font-size:16px; font-weight:900; background:#f6e3b8; color:#4a2c22; border-color:#4a2c22; }
 /* The corner of the avatar: only the tail of a red ribbon peeks out under the lower right of the portrait, behind it, like a bookmark in a book. It takes no touch. */
 .me-key > .face { position:relative; z-index:1; }
 .me-ribbon { position:absolute; z-index:0; right:6px; top:calc(100% - 13px); width:13px; height:26px; background:url('./art/excuse-ribbon.webp') center top / 100% 100% no-repeat; image-rendering:auto; pointer-events:none; }
 /* The player's page: the bookmark on the lips hangs over the top right edge of the pass (which clips its own corners, so it stands on the wrap), turned by 4 degrees. The name keeps its room. */
 .me-pass-wrap { position:relative; flex:none; }
-.me-mark { position:absolute; z-index:3; top:-8px; right:12px; width:60px; pointer-events:auto; }   /* 8 px above the pass, hanging inside the banner: no room is made for it above the pass */
+.me-mark { position:absolute; z-index:3; top:-22px; right:12px; width:60px; pointer-events:auto; }   /* 22 px over the top edge of the pass; the wrap makes the room (see the end of the fun week block) */
 .me-mark .excuse-card { pointer-events:auto; } .me-mark .excuse-words { pointer-events:none; }
 #socialBody .me-pass-wrap.marked .me-face { padding-right:82px; min-height:104px; }                   /* 60 + 12 + 10: the name keeps clear of the bookmark */
 #socialBody .me-pass-wrap.marked .me-head-text b { font-size:16px; white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow-wrap:anywhere; }
 #socialBody .me-pass-wrap.marked .me-head-text > span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-@media (max-width:350px) { .me-mark { width:46px; right:8px; } #socialBody .me-pass-wrap.marked .me-face { gap:8px; padding-left:8px; padding-right:58px; min-height:92px; } }   /* the ID stays whole on a small phone */
+@media (max-width:350px) { #socialBody .me-actions .pill-btn { white-space:normal; line-height:1.15; padding-left:4px; padding-right:4px; } .me-mark { width:46px; right:8px; } #socialBody .me-pass-wrap.marked .me-face { gap:8px; padding-left:8px; padding-right:58px; min-height:92px; } }   /* the ID stays whole on a small phone */
 /* A lost fight says the excuse on the lips, in a speech bubble next to the face. */
 .excuse-say { display:flex; align-items:center; gap:10px; margin:2px 0 8px; text-align:left; }
 .excuse-face { flex:none; display:block; width:40px; height:40px; }
@@ -3913,6 +3913,32 @@ html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
 .fun-first-pics { display:flex; align-items:center; gap:10px; } .fun-first-pics > * { display:flex; align-items:center; justify-content:center; } .fun-first .fun-deco .game-sprite { --icon:72px; } .fun-first .excuse-card { width:calc(72px * 300 / 510); }
 /* The places of a fun week stand on a line of their own. */
 .engraved.fun { color:#9fd9f5 !important; }
+/* The excuse tag of the owner on the public pages. On the own page it sticks out 22 px over the pass; the room for that is a margin, only while a tag hangs there (the scroller would cut it off). */
+.me-pass-wrap.marked { margin-top:24px; }
+.me-mark .excuse-card.on { filter:drop-shadow(0 0 2px #ffd34e); }          /* a wide glow would be cut off at the top of the scroller */
+/* The visit bar: 46 px wide, 78 px high, 40 % of it (31 px) over the top edge of the bar, at the upper right. The row of face, name and medals keeps 54 px free on that side; the row of words and the keys are below the tag. */
+.visit-bar .bar-tag { position:absolute; z-index:4; top:-31px; right:8px; width:46px; }
+.bar-tag .excuse-card { pointer-events:auto; } .bar-tag .excuse-words { pointer-events:none; }
+.visit-bar.tagged .visit-who { padding-right:54px; gap:8px; }
+.visit-open { display:flex; align-items:center; gap:10px; flex:1 1 0; min-width:0; margin:0; padding:0; border:0; border-radius:10px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.visit-open .visit-name { display:block; flex:1; min-width:0; }
+.key-wrap:has(> .visit-open) { display:grid; flex:1 1 0; min-width:0; }
+/* The page of another player: the tag at full size (110 px wide) beside the sentence in quotes and the medals, inside the pass. */
+#socialBody .me-paper.with-tag { display:grid; grid-template-columns:minmax(0,1fr) 110px; align-items:center; gap:10px; padding:10px 12px; }
+.pass-side { display:grid; gap:8px; justify-items:center; align-content:center; min-width:0; }
+.pass-from { max-width:100%; font-size:12px; font-weight:700; text-wrap:balance; line-height:1.4; text-align:center; overflow-wrap:anywhere; color:#482b23; }
+#socialBody .me-paper.with-tag .me-medals { min-height:0; padding:0; max-width:100%; }
+#socialBody .me-paper.with-tag .medals { flex-wrap:wrap; justify-content:center; max-width:100%; }
+.excuse-item.pass-tag { width:110px; }
+#socialBody .me-stats.c1, #socialBody .me-stats.c2 { grid-template-columns:repeat(2,minmax(0,1fr)); }
+/* The friends list: a tap on the face opens the pass; the tag is small (30 px) at the right of the name. */
+.friend-face { display:block; flex:none; margin:0; padding:0; border:0; border-radius:50%; background:none; line-height:0; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.key-wrap:has(> .friend-face) { display:block; flex:none; }
+.friend-who { position:relative; }
+.friend-who:has(.friend-tag) { min-height:52px; padding-right:36px; }
+#socialBody .friend-card:has(.friend-tag) .friend-who { flex:1 1 60%; } #socialBody .friend-card:has(.friend-tag) .friend-keys { flex:1 0 100%; justify-content:flex-end; }   /* the keys on a row of their own, so that the name keeps its room */
+.friend-who:has(.friend-tag) .medals { flex-wrap:wrap; max-width:100%; }
+.friend-who .friend-tag { position:absolute; top:0; right:0; width:30px; }
 
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).

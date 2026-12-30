@@ -52,7 +52,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       walls: { base: w.base, paper: w.paper, color: w.color, items: w.items },
       front: { door: f.door, doorSide: f.doorSide === 'L' ? 'L' : 'R', style: f.style, styleId: f.styleId, color: f.color, items: f.items },
       staff: (st.staff || []).map(e => ({ uid: e.uid, role: e.role, onDuty: !!e.onDuty, am: e.shiftMorning, pm: e.shiftEvening, spriteId: e.spriteId })),
-      menu, diner: st.dinerName || ''
+      menu, diner: st.dinerName || '',
+      excuse: window.RIFT_FUN?.lips(st) || ''      // the excuse on the lips (fun.js): only its id, the words stay in the game
     };
     return { code: codeOf(u.uid), name: myName(), rep: st.rep || 0, cardJson: JSON.stringify(body) };
   }
@@ -100,7 +101,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     [clip(doc.name, 20), diner, ...menu.filter(d => !d.recipe.isUR).map(d => d.name)].forEach(n => _t.own?.(n));
     const floorStyle = D.FLOOR_STYLES?.some(f => f.id === body.floorStyle) ? body.floorStyle : 'checker';
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
+    // The excuse on the lips: an id of a boss of ours whose week may have come, never the words of the card. Older cards have none.
+    const F = window.RIFT_FUN, excuse = F && F.lineOf(body.excuse) && F.came(body.excuse) ? body.excuse : '';
+    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), excuse, layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -132,6 +135,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       front: shop.front, frontLure: 0,
       staff: shop.staff, hasFullStaff: shop.staff.some(e => e.onDuty && e.role === 'chef') && shop.staff.some(e => e.onDuty && e.role === 'waiter'),
       walls: shop.walls,
+      hostExcuse: () => window.RIFT_FUN?.lineOf(shop.excuse)?.line || '',      // what the owner's character may say when tapped (talk.js)
       get dayPhase() { return (Date.now() % 3600000) / 900000 - .5; }
     };
     return Object.defineProperties(still, Object.getOwnPropertyDescriptors(life.scene));      // getters: the view reads them every frame
@@ -320,7 +324,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a diner is called: its own name, or that of its owner.
   const called = shop => shop.diner || _t`${shop.name} 的餐厅`;
-  function seenFriend(f, shop) { f.name = shop.name; f.diner = shop.diner; f.rep = shop.rep; f.look = shop.bossSprite; f.badge = shop.badge; }
+  function seenFriend(f, shop) { f.name = shop.name; f.diner = shop.diner; f.rep = shop.rep; f.look = shop.bossSprite; f.badge = shop.badge; f.excuse = shop.excuse || ''; f.floor = shop.floor; }
   // Friends never visited have no face yet. Each is asked for once per session, a few at a time.
   const asked = new Set();
   async function meetFriends() {
@@ -373,8 +377,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!visiting) { bar.hidden = true; return; }
     const s = S(), v = visiting, friend = s.friends.some(f => f.uid === v.uid), asked = s.sent.includes(v.uid);
     bar.hidden = false;
-    bar.innerHTML = _t`<div class="visit-who">${H.face(v.bossSprite, v.badge?.frame, 46)}<div class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · ID ${esc(v.code)}</small></div>${medalRow(v.badge?.medals, 26)}</div>
-      <div class="visit-news" id="visitNews">${visitNews()}</div>
+    // The owner's excuse hangs at the upper right edge of the bar (46 px wide, 40 % of it over the top edge). A tap on it, the face or the name opens the pass.
+    const line = window.RIFT_FUN?.lineOf(v.excuse), tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, cls: 'bar-tag', attr: `data-pass aria-label="${_t('店长名片')}"` }) : '';
+    bar.classList.toggle('tagged', !!line);
+    const who = `<div class="visit-who"><button type="button" class="visit-open" data-pass aria-label="${_t('店长名片')}">${H.face(v.bossSprite, v.badge?.frame, 46)}<span class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · <span class="nowrap">ID ${esc(v.code)}</span></small></span></button>${medalRow(v.badge?.medals, line ? 22 : 26)}</div>`;
+    bar.innerHTML = tag + who + _t`<div class="visit-news" id="visitNews">${visitNews()}</div>
       <div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
         ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
@@ -382,6 +389,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}
         <button class="pill-btn amber" id="visitHome">回自己店</button>
       </div>`;
+    document.querySelectorAll('[data-pass]').forEach(b => { b.onclick = () => openPass(passOfShop(v)); });
     $('visitOrder').onclick = () => openView('menu');
     if ($('visitAdd')) $('visitAdd').onclick = () => requestFriend(v);
     if ($('visitNext')) $('visitNext').onclick = stroll;
@@ -552,7 +560,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Boards and the claims open at diner level 4 (D.FEATURE_LEVEL.rank), the weekly event after three bosses, duels at level 5, strolling and friends at level 3.
   // Before that, a key says what opens it in one toast (featureShut), and the pages say it too.
   const closedNote = text => `<div class="account-card me-closed"><b>🔒 ${G.featureNeed('rank')}</b><small>${text}</small></div>`;
-  let view = null, mailTab = 'official', reviewing = null;
+  let view = null, mailTab = 'official', reviewing = null, passing = null;       // passing: whose pass is open (the page of another player)
   function openWindow(name) {
     events.leave(); if (view === 'duel' && name !== 'duel') duel.gone();
     view = name;
@@ -573,7 +581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (name === 'friends') meetFriends();
     if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
   }
-  function closeModal() { G.closeDishPic?.(); duel.gone(); $('socialModal').classList.remove('open'); view = null; reviewing = null; paintBadges(); }
+  function closeModal() { G.closeDishPic?.(); duel.gone(); $('socialModal').classList.remove('open'); view = null; reviewing = null; passing = null; paintBadges(); }
 
   // ---- Features that need an account. Guests see their keys too: a page shows what is behind, leads to Google and brings them back.
   // The way back is kept outside the save: signing in may load the page again, or put another save in place.
@@ -631,6 +639,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     else if (view === 'menu') renderMenu();
     else if (view === 'duel') duel.draw();
     else if (view === 'me') renderMe();
+    else if (view === 'pass') renderPass();
     else if (view === 'marks') renderMarks();
     else if (view === 'board' || view === 'event') {
       if (view === 'board' && !ranks) meTabs(view);
@@ -671,6 +680,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-mdel]').forEach(b => b.onclick = () => { removeMail(b.dataset.mdel); G.save(); renderMail(); paintBadges(); });
   }
 
+  // The tag of a friend, small (30 px) at the right of the name; the id was checked when it was saved, and is looked up again here.
+  const friendFace = f => `<button type="button" class="friend-face" data-fpass="${esc(f.uid)}" aria-label="${_t('店长名片')}">${H.face(f.look, H.readBadge(f.badge).frame, 46)}</button>`;
+  const friendTag = f => { const l = window.RIFT_FUN?.lineOf(f.excuse); return l ? window.RIFT_FUN.excuseCard(l, { small: true, attr: '', cls: 'friend-tag' }) : ''; };
   function renderFriends() {
     const s = S();
     meTabs('friends');
@@ -685,7 +697,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="friend-keys"><button class="pill-btn ok" data-fyes="${esc(r.uid)}">同意</button><button class="pill-btn" data-fno="${esc(r.uid)}">拒绝</button></div></div>`).join('') : ''}
       <div class="social-sub">${_t`我的好友（${s.friends.length}）`}</div>
       ${s.friends.length ? s.friends.map(f => _t`
-        <div class="friend-card">${H.face(f.look, H.readBadge(f.badge).frame, 46)}<div class="friend-who"><b>${raw(f.name)}</b>${D.DINER_NAME.read(f.diner) ? `<small>🏪 ${raw(D.DINER_NAME.read(f.diner))}</small>` : ''}<small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26)}</div>
+        <div class="friend-card">${friendFace(f)}<div class="friend-who"><b>${raw(f.name)}</b>${D.DINER_NAME.read(f.diner) ? `<small>🏪 ${raw(D.DINER_NAME.read(f.diner))}</small>` : ''}<small>ID ${esc(f.code)}${f.rep !== undefined ? ` · <span class="nowrap"><i class="coin rep"></i>${f.rep}</span>` : ''}</small>${medalRow(H.readBadge(f.badge).medals, 26) + friendTag(f)}</div>
           <div class="friend-keys"><button class="pill-btn ok" data-fgo="${esc(f.uid)}">拜访餐厅</button><button class="pill-btn danger" data-fdel="${esc(f.uid)}">删除</button></div></div>`).join('')
         : _t('<div class="social-empty">还没有好友。输入 ID 申请，或在逛街时向店主申请。</div>')}
       ${s.sent.length ? _t`<div class="social-note">已送出 ${s.sent.length} 个申请，等待对方同意。</div>` : ''}`;
@@ -698,6 +710,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     document.querySelectorAll('[data-fyes]').forEach(b => b.onclick = () => answer(b.dataset.fyes, true));
     document.querySelectorAll('[data-fno]').forEach(b => b.onclick = () => answer(b.dataset.fno, false));
     document.querySelectorAll('[data-fgo]').forEach(b => b.onclick = () => visitFriend(b.dataset.fgo));
+    document.querySelectorAll('[data-fpass]').forEach(b => b.onclick = () => { const f = S().friends.find(x => x.uid === b.dataset.fpass); if (f) openPass(passOfFriend(f)); });
     document.querySelectorAll('[data-fdel]').forEach(b => b.onclick = () => unfriend(b.dataset.fdel));
   }
 
@@ -747,28 +760,50 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- The player's card: face, frame, three medals and how far the game has come ----
   const amount = (m, n) => m.low ? _t`${Number(n).toFixed(1)} 秒` : Math.floor(n).toLocaleString('en-US');
   const faceOf = (frame, size) => H.face(myLook(), frame, size);
+  // One drawing of the pass for the own page and for the page of another player, so that they cannot drift apart.
+  // face: the picture; name, diner, code: plain text (shown as typed); medals: html; facts: [[label, value]]; actions: the keys of the own page;
+  // hang: a tag that hangs over the top edge (own page); line: a line of fun.js, shown in full beside the medals, its words readable on it, with the boss it was won from (the page of another player).
+  function passHtml({ face, name, diner = '', code = '', medals = '', facts = [], actions = '', hang = '', line = null }) {
+    const tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, attr: '', cls: 'pass-tag' }) : '';
+    return `<div class="me-pass-wrap${hang ? ' marked' : ''}">${hang}
+      <div class="me-pass">
+        <div class="me-face">${face}<div class="me-head-text"><b>${raw(name)}</b>${diner ? `<span class="me-diner">🏪 ${raw(diner)}</span>` : ''}${code ? `<span class="me-id">ID ${esc(code)}</span>` : ''}</div></div>
+        <div class="me-paper${line ? ' with-tag' : ''}">${line ? `<div class="pass-side"><div class="me-medals">${medals}</div><small class="pass-from">${_t`打赢${line.name}，才说得出口`}</small></div>${tag}` : `<div class="me-medals">${medals}</div>`}${actions}</div>
+        ${facts.length ? `<div class="me-stats c${Math.min(facts.length, 3)}">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>` : ''}
+      </div></div>`;
+  }
+  // What the page of another player needs, from a diner we stand in or from a friend of the list.
+  const passOfShop = v => ({ name: v.name, diner: v.diner, code: v.code, rep: v.rep, floor: v.floor, look: v.bossSprite, badge: v.badge, excuse: v.excuse });
+  const passOfFriend = f => ({ name: f.name, diner: D.DINER_NAME.read(f.diner), code: f.code, rep: f.rep, floor: f.floor, look: f.look, badge: f.badge, excuse: f.excuse });
+  function openPass(who) { passing = who; openView('pass'); }
+  function renderPass() {
+    const p = passing;
+    if (!p) { closeModal(); return; }
+    const badge = H.readBadge(p.badge), line = window.RIFT_FUN?.lineOf(p.excuse);
+    $('socialTitle').textContent = _t('👤 店长名片');
+    $('socialTabs').innerHTML = '';
+    const facts = [];
+    if (Number.isFinite(p.rep)) facts.push([_t('名声'), Math.floor(p.rep).toLocaleString('en-US')]);
+    if (Number.isInteger(p.floor)) facts.push([_t('餐厅扩建'), `${p.floor} / ${D.FLOORS.length - 1}`]);
+    $('socialBody').innerHTML = passHtml({ face: H.face(p.look ?? 8, badge.frame, 76), name: p.name, diner: p.diner, code: p.code, medals: medalRow(badge.medals, 34), facts, line });
+  }
   function renderMe() {
     const st = G.state, book = G.codexBook(true), frames = H.look(st, book).filter(m => m.frame), h = H.of(st);
     const facts = [[_t('名声'), Math.floor(st.rep || 0).toLocaleString('en-US')], [_t('图鉴'), `${book.got} / ${book.total}`], [_t('餐厅扩建'), `${st.floor} / ${D.FLOORS.length - 1}`],
       [_t('探索等级'), 'Lv.' + st.exploreLv], [_t('战斗等级'), 'Lv.' + window.RIFT_ADVENTURE.combatLevelInfo(st.adv?.bxp).lv], [_t('成就'), `${Object.keys(h.got).length} / ${H.MARKS.length}`]];
-    // The bookmark of the excuse on the lips (借口录, fun.js) hangs over the top right edge of the pass, slightly turned. A tap opens the book. Nothing while none is owned.
+    // The bookmark of the excuse on the lips (借口录, fun.js) hangs over the top right edge of the pass, sticking out 22 px (the page makes that room by a margin). A tap opens the book. Nothing while none is owned.
     const lines = window.RIFT_FUN?.book(st).lines || [], lips = lines.find(l => l.on) || lines[0];
     const mark = lips ? window.RIFT_FUN.excuseCard(lips, { on: true, small: true, cls: 'me-mark', attr: `data-book aria-label="${_t('借口录')}"` }) : '';
     meTabs('me');
-    $('socialBody').innerHTML = `
-      <div class="me-pass-wrap${lips ? ' marked' : ''}">${mark}
-      <div class="me-pass">
-        <div class="me-face">${faceOf(h.frame, 76)}<div class="me-head-text"><b>${raw(myName())}</b>${st.dinerName ? `<span class="me-diner">🏪 ${raw(st.dinerName)}</span>` : ''}${signedIn() ? `<span class="me-id">ID ${esc(myCode())}</span>` : ''}</div></div>
-        <div class="me-paper">
-          <div class="me-medals">${medalRow(h.show, 34) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`}</div>
-          <div class="me-actions"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>
-        </div>
-        <div class="me-stats">${facts.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('')}</div>
-      </div></div>
+    $('socialBody').innerHTML = passHtml({
+      face: faceOf(h.frame, 76), name: myName(), diner: st.dinerName || '', code: signedIn() ? myCode() : '', hang: mark, facts,
+      medals: medalRow(h.show, 34) || `<small>${_t('领取勋章后，会展示在这里。')}</small>`,
+      actions: `<div class="me-actions"><button class="pill-btn" id="meLook">${_t('更换造型')}</button><button class="pill-btn" id="meDiner">${st.dinerName ? _t('改餐馆名') : _t('起餐馆名')}</button><button class="pill-btn" id="meAccount">${_t('昵称与账户')}</button></div>`
+    }) + `
       <div class="social-sub">${_t`头像框 ${frames.filter(m => m.got).length} / ${frames.length}`}</div>
       <div class="frame-grid"><button class="frame-pick ${h.frame ? '' : 'on'}" data-frame="" aria-pressed="${!h.frame}">${faceOf('', 56)}<small>${_t('不戴框')}</small></button>${frames.map(m =>
         `<button class="frame-pick ${h.frame === m.id ? 'on' : ''} ${m.got ? '' : 'locked'}" data-frame="${m.id}" aria-pressed="${h.frame === m.id}">${faceOf(m.id, 56)}<small>${m.name}</small></button>`).join('')}</div>
-      <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}</div>`;
+      <div class="social-note">${_t('好友列表、排行和来访的玩家会看到这张名片。头像就是老板造型。头像框和勋章不影响任何数值，得到后永久保留。')}${lips ? ' ' + _t('挂在嘴边的借口，来访的玩家和好友也看得到。') : ''}</div>`;
     $('meLook').onclick = () => { closeModal(); G.openLook(); };
     $('meDiner').onclick = () => G.nameDiner();
     $('meAccount').onclick = () => { closeModal(); G.openAccount('account'); };
@@ -901,7 +936,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, get returning() { return !!back; }, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, get visiting() { return visiting; }, get life() { return life; } }
+      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderPass, openPass, passOfShop, passOfFriend, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, get visiting() { return visiting; }, get life() { return life; } }
   };
   G.paintGM?.();
 })();

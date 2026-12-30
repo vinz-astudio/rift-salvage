@@ -196,7 +196,15 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
       assert(F.choose(st, 'duck')); assert.equal(st.honors.fun.say, 'duck'); assert.equal(F.saying(st), '嘎，风太大了！'); same(Array.from(F.book(st).lines, l => [l.id, l.on]), [['puffer', false], ['duck', true]]); assert.equal(F.book(st).left, 1);
       assert(!F.choose(st, 'owl'), 'not owned'); assert(!F.choose(st, 'nobody')); assert.equal(st.honors.fun.say, 'duck'); assert(F.choose(st, 'puffer')); assert.equal(F.saying(st), F.BOSSES[0].line);
       st.honors.fun.say = 'duck'; assert.equal(H.normalize(JSON.parse(JSON.stringify(st.honors))).fun.say, 'duck', 'what is on the lips survives a reload');
+      // The id on the lips, for the public card: the chosen one, else the first won, '' without any. A boss "came" from the first month of his turn on.
+      assert.equal(F.lips(st), 'duck'); st.honors.fun.say = ''; assert.equal(F.lips(st), 'puffer', 'none chosen: the first one won'); st.honors.fun.say = 'owl'; assert.equal(F.lips(st), 'puffer', 'one that is not owned is not on the lips'); st.honors.fun.say = 'duck';
+      const jan = F.startOf(F.SINCE) + 3600000, feb = Date.UTC(2027, 1, 8), mar = Date.UTC(2027, 2, 8);
+      assert(F.came('puffer', jan) && !F.came('duck', jan) && F.came('duck', feb) && !F.came('owl', feb) && F.came('owl', mar) && F.came('puffer', mar), 'one boss for each month of the turn');
     } finally { F.BOSSES.length = 1; }
+    assert.equal(F.lips(st), 'puffer', 'a boss that is no more is not on the lips'); assert.equal(F.lips({}), ''); assert.equal(F.lips(null), ''); assert.equal(F.lips(mk()), '');
+    same(F.lineOf('puffer'), { id: 'puffer', line: F.BOSSES[0].line, name: F.BOSSES[0].name, card: F.BOSSES[0].card }); assert(F.excuseCard(F.lineOf('puffer'), { small: true, attr: '' }).includes('--cell:1'), 'the line object is what excuseCard needs');
+    for (const bad of ['duck', 'nobody', '', 'constructor', '__proto__', null, undefined, 7, {}, ['puffer']]) assert.equal(F.lineOf(bad), null, 'unknown: ' + String(bad));
+    assert(F.came('puffer', F.startOf(F.SINCE)) && !F.came('puffer', F.startOf(F.SINCE) - 2 * 86400000), 'not before the first fun week'); for (const bad of ['nobody', 'constructor', null, 7]) assert(!F.came(bad, Date.UTC(2030, 0, 1)));
     assert.equal(H.normalize(JSON.parse(JSON.stringify(st.honors))).fun.say, '', 'an excuse of a boss that is no more is not on the lips');
     // The second win changes nothing on the lips.
     run({ end: 'won', hits: 3, last: 9000 }); st.honors.fun.say = 'puffer'; run({ end: 'won', hits: 3, last: 9500 }); assert.equal(st.honors.fun.say, 'puffer');
@@ -284,10 +292,14 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     for (const sel of ['.excuse-card', '.me-ribbon', '.fun-dial', '.fun-duck']) assert(new RegExp('(^|\\n|\\} )' + sel.replace('.', '\\.') + ' \\{[^}]*image-rendering:auto').test(css), sel + ' is smooth');
     assert(/\.ft-art, \.ft-head, \.ft-head > i \{[^}]*image-rendering:auto/.test(css), 'tubes and heads are smooth');
     assert(/\.game-sprite\.wallart\.soft \{ image-rendering:auto/.test(css) && read('src/app/55-kitchen-walls.js').includes("f.id === 'w_puffer' ? ' soft'"));
-    // The player's page: the bookmark is 60 px wide, 8 px above the pass, hangs in the banner; the name keeps clear of it (the rules that win by the id), and a tap on it opens the book.
-    assert(/\.me-mark \{[^}]*top:-8px[^}]*width:60px[^}]*pointer-events:auto/.test(css) && !/\.me-pass-wrap\.marked \{ margin-top/.test(css) && /#socialBody \.me-pass-wrap\.marked \.me-face \{ padding-right:82px/.test(css));
+    // The player's page: the bookmark is 60 px wide and sticks out 22 px over the top of the pass; the page makes that room by a margin of 24 px (22 and the 2 px glow), only while a tag hangs there; the name keeps clear of it (the rules that win by the id), and a tap on it opens the book.
+    assert(/\.me-mark \{[^}]*top:-22px[^}]*width:60px[^}]*pointer-events:auto/.test(css) && /\.me-pass-wrap\.marked \{ margin-top:24px; \}/.test(css) && !/(^|\n)\.me-pass-wrap \{[^}]*margin-top/.test(css) && /#socialBody \.me-pass-wrap\.marked \.me-face \{ padding-right:82px/.test(css));
+    // The tags on the public pages: 46 px in the visit bar (40 % of 78 px = 31 px over its top edge), 30 px in the friends list, 110 px on the page of another player; the keys of the bar and list have their key-wrap rules; the new rules stand before "No page is dragged sideways".
+    assert(/\.visit-bar \.bar-tag \{[^}]*top:-31px[^}]*width:46px/.test(css) && /\.friend-who \.friend-tag \{[^}]*width:30px/.test(css) && /\.excuse-item\.pass-tag \{ width:110px; \}/.test(css), 'the sizes of the tags');
+    assert(css.includes('.key-wrap:has(> .visit-open)') && css.includes('.key-wrap:has(> .friend-face)'), 'the touch layer wraps these keys');
+    for (const sel of ['.visit-bar .bar-tag', '.pass-from', '.friend-face']) assert(css.indexOf(sel) > 0 && css.indexOf(sel) < css.indexOf('/* No page is dragged sideways'), sel + ' stands before the block at the end');
     assert(/\.fun-gifts \{[^}]*align-items:stretch/.test(css));
-    assert(/\.excuse-card \{[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.excuse-words \{[^}]*left:13%; right:24%; top:64%; bottom:7%/.test(css) && /\.excuse-words \{[^}]*cqw/.test(css) && /\.excuse-words \{[^}]*text-wrap:balance/.test(css));
+    assert(/\.excuse-card \{[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.excuse-words \{[^}]*left:11%; right:28%; top:65%; bottom:13%/.test(css) && /\.excuse-words \{[^}]*cqw/.test(css) && /\.excuse-words \{[^}]*text-wrap:balance/.test(css));
     // The bookmark itself, and the lines of the fight.
     {
       const l = F.book({ honors: H.normalize({ fun: { won: { puffer: 5 } } }) }).lines[0], card = F.excuseCard(l, { on: true }), small = F.excuseCard(l, { small: true, attr: '' }), back = F.excuseCard(null, { back: true, text: '下一句，等下一只怪家伙' });

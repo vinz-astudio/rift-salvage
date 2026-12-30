@@ -130,12 +130,17 @@ for (const lang of ['zh', 'en']) {
 function T_STORY_END(T, text) { return T._test.STORIES.some(s => s.parts.at(-1) === text); }
 const stories = zh._test.STORIES;
 for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id === id));
-// 7. The player's own character, tapped in the own diner, says the excuse on the lips about one time in three; with none on the lips, or in another diner, never.
+// 7. The player's own character, tapped in the own diner, says the excuse on the lips about one time in three; with none on the lips, or from a scene that only has `excuse` but no `talk`, never. In another player's diner it is `hostExcuse` (below).
 {
   const { T, D } = boot('zh'), count = st => { let n = 0; for (let i = 0; i < 900; i++) if (T.say({ id: 8, role: 'boss' }, {}, st).text === '嘎，风太大了！') n++; return n; };
   const n = count(sceneOf(D, { talk: home, excuse: () => '嘎，风太大了！' }));
   assert(n > 220 && n < 380, 'about one time in three: ' + n);
   assert.equal(count(sceneOf(D, { talk: home, excuse: () => '' })), 0); assert.equal(count(sceneOf(D, { talk: home })), 0); assert.equal(count(sceneOf(D, { excuse: () => '嘎，风太大了！' })), 0);
   assert.equal(T.say({ id: 1, role: 'pass' }, {}, sceneOf(D, { talk: home, excuse: () => '嘎，风太大了！' })).text === '嘎，风太大了！', false, 'a guest never says it');
+  // In the diner of another player (social.js gives that scene hostExcuse): their character says theirs, one time in three; nobody else does.
+  const host = count(sceneOf(D, { hostExcuse: () => '嘎，风太大了！' }));
+  assert(host > 220 && host < 380, 'about one time in three in their diner: ' + host);
+  assert.equal(count(sceneOf(D, { hostExcuse: () => '' })), 0);
+  assert.equal(T.say({ id: 1, role: 'pass' }, {}, sceneOf(D, { hostExcuse: () => '嘎，风太大了！' })).text === '嘎，风太大了！', false, 'a guest in their diner never says it');
 }
 console.log(`Talk passed: ${texts.length} lines, ${zh._test.pairs.length} exchanges, ${stories.length} stories`);

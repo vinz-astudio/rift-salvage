@@ -102,11 +102,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // saying: its words, for the card of a lost fight. book: what the sheet shows, in the order they were won; left: bosses whose line has not been heard (never the line itself).
   const saying = st => { const l = linesOf(st), id = st?.honors?.fun?.say; return l.find(x => x.id === id)?.line || ''; };
   const book = st => { const l = linesOf(st), id = st?.honors?.fun?.say; return { lines: l.sort((a, b) => a.when - b.when).map(x => ({ ...x, on: x.id === id })), left: BOSSES.length - l.length }; };
+  // The id of the excuse on the lips, for the public card: the one chosen, else the first one won; '' when none is owned (the same one the own page hangs up).
+  const lips = st => { const l = linesOf(st).sort((a, b) => a.when - b.when), id = st?.honors?.fun?.say; return l.some(x => x.id === id) ? id : l[0]?.id || ''; };
+  // What excuseCard needs for an id read from somebody else's card or a friend: a plain lookup among our own bosses, never the words that came with it. null for anything else.
+  const lineOf = id => { const b = typeof id === 'string' ? BOSSES.find(x => x.id === id) : null; return b ? { id: b.id, line: b.line, name: b.name, card: b.card } : null; };
+  // Whether the week of that boss may already have come (a day of slack for a clock that is off): a card cannot show an excuse that nobody can have won yet.
+  const came = (id, now = Date.now()) => { const i = BOSSES.findIndex(b => b.id === id); for (let w = SINCE, last = weekOf(now + DAY); i >= 0 && w <= last; w++) if (isFun(w) && turnOf(w) % BOSSES.length === i) return true; return false; };
   function choose(st, id) {
     const f = st?.honors?.fun;
     if (!f || !linesOf(st).some(x => x.id === id)) return false;
     f.say = id; return true;
   }
 
-  global.RIFT_FUN = { BOSSES, PLAYS, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard };
+  global.RIFT_FUN = { BOSSES, PLAYS, PRESSES, AHEAD, BASE, STEP, MOST, SINCE, weekOf, startOf, isFun, bossOf, tide, foe, score, readScore, text, chase, excuse, joke, linesOf, normalize, saying, book, choose, say, excuseCard, lips, lineOf, came };
 })(typeof window !== 'undefined' ? window : globalThis);
