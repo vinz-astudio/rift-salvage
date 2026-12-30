@@ -36,4 +36,4 @@ try {
   assert(/\d/.test(all) && !after.left && after.hub && after.sum && after.top === 0 && after.wide <= 0, 'claim all: ' + JSON.stringify({ all, after }));
   assert.deepEqual(p.logs, []);
   console.log('Claim keeps the place passed', JSON.stringify({ daily, lesson }));
-} finally { p.close(); }
+} finally { await p.close(); }

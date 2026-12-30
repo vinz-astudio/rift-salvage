@@ -44,7 +44,7 @@ try {
   assert(await p.js('!__RIFT_TEST__.getState().adv.route && !__RIFT_TEST__.adventure().busy()'));
   assert.equal(p.logs.length,0);
   console.log('All five events passed');
-} finally { p.close(); }
+} finally { await p.close(); }
 
 async function play() {
   const el = id => document.getElementById(id);

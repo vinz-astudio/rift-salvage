@@ -4,15 +4,28 @@ export const sleep = ms => new Promise(r => setTimeout(r, ms));
 // The story of the diner (story.js): the card that is open is closed, and every scene counts as read.
 export const QUIET = `(() => { const t = window.RIFT_STORY?._test; if (!t) return false; if (t.cur) t.close(); t.skipAll(); return true; })()`;
 let portSeq = 9400 + Math.floor(Math.random() * 300);
+// A browser's profile takes tens of MB: it goes as soon as its browser is gone, or the temporary folder fills the disk.
+const running = new Map();   // profile folder -> its browser
+export const discard = dir => { try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); } catch (e) { console.warn('could not delete ' + dir + ': ' + e.message); } };
+// asked: the browser was told to close by itself (it then also removes its own folders in the temporary folder), so it gets 15 s before it is stopped.
+async function retire(profile, asked = false) {
+  const chrome = running.get(profile); if (!chrome) return;
+  if (chrome.pid && chrome.exitCode === null && chrome.signalCode === null) { const gone = new Promise(r => chrome.once('exit', r)), force = setTimeout(() => chrome.kill('SIGKILL'), 15000); if (!asked) chrome.kill(); await gone; clearTimeout(force); }
+  discard(profile); running.delete(profile);
+}
+// A tool that stops half way (an error, process.exit) still takes its profiles with it.
+process.on('exit', () => { for (const [profile, chrome] of running) { chrome.kill('SIGKILL'); discard(profile); } });
 export async function open({ out, lang = 'en', width = 390, height = 844, url = 'http://127.0.0.1:8765/', fresh = true, ios = false, args = [] }) {
   const port = portSeq++; fs.mkdirSync(out, { recursive: true });
   let ws, id = 0; const waits = new Map(); const logs = [], handlers = [];
   const send = (method, params = {}, sessionId) => { const n = ++id; ws.send(JSON.stringify({ id: n, method, params, sessionId })); return new Promise(r => waits.set(n, r)); };
   // On a busy CI machine Chrome sometimes never opens its debug port: start it again instead of failing the check.
-  let chrome, ver;
+  let chrome, profile, ver;
   for (let n = 0; n < 3 && !ver; n++) {
-    chrome?.kill();
-    chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [...(process.env.CHROME ? ['--no-sandbox'] : []), '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + out + '/prof-' + lang + '-' + port + '-' + n, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
+    if (profile) await retire(profile);
+    profile = out + '/prof-' + lang + '-' + port + '-' + n;
+    chrome = spawn(process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', [...(process.env.CHROME ? ['--no-sandbox'] : []), '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile, '--mute-audio', '--no-first-run', '--hide-scrollbars', ...args, 'about:blank'], { stdio: 'ignore' });
+    chrome.on('error', () => {}); running.set(profile, chrome);
     for (let i = 0; i < 100 && !ver; i++) { try { ver = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); } catch { await sleep(200); } }
   }
   if (!ver) throw new Error('Chrome did not open its debug port in three starts');
@@ -39,5 +52,5 @@ export async function open({ out, lang = 'en', width = 390, height = 844, url = 
   // The card of the diner's story (story.js) would lie over a tool that is not about the story: close it, and mark every scene as read.
   const quiet = () => js(QUIET);
   const enter = async () => { for (let i = 0; i < 12 && !await js(`!!document.getElementById('coverScreen')?.classList.contains('hidden')`); i++) await click('btnEnterGame', 2500); await quiet(); await click('closeBossLook', 500); await sleep(800); await quiet(); for (const k of ['guideGo', 'guideSkip', 'guideSkip']) await click(k, 900); await quiet(); };   // the opening card, then 'no guide' pressed twice
-  return { s, js, shot, click, enter, quiet, logs, on: f => handlers.push(f), close: () => { try { ws.close(); } catch {} chrome.kill(); } };
+  return { s, js, shot, click, enter, quiet, logs, on: f => handlers.push(f), close: async () => { let asked = false; try { send('Browser.close'); asked = true; } catch {} await retire(profile, asked); try { ws.close(); } catch {} } };
 }

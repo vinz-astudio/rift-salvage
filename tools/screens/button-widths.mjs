@@ -57,4 +57,4 @@ try{
   assert.equal(new Set(styles).size,3,'single buy, batch and active tab must remain distinct');
   assert.deepEqual(page.logs,[]);
   assert.deepEqual(failures,[]);
-} finally { console.log(lang,width,JSON.stringify(failures));page.close(); }
+} finally { console.log(lang,width,JSON.stringify(failures));await page.close(); }
