@@ -16,7 +16,9 @@ const home = () => ({ title: 'T', rep: 50, dishes: [{ name: 'Soup', price: 40 }]
 
 // 1. Every line has both languages, fits the bubble, and is there once.
 const { c, T: zh, D } = boot('zh');
-const texts = [...Object.values(c.RIFT_TALK_PEOPLE), ...Object.values(c.RIFT_TALK_DINER.DINER), c.RIFT_TALK_DINER.ANY, c.RIFT_TALK_DINER.MADE, ...Object.values(c.RIFT_TALK_DINER.LISTS), ...Object.values(c.RIFT_TALK_STORIES).map(s => s.text)].flatMap(t => t.trim().split('\n'));
+const texts = [...Object.values(c.RIFT_TALK_PEOPLE), ...Object.values(c.RIFT_TALK_DINER.DINER), c.RIFT_TALK_DINER.ANY, c.RIFT_TALK_DINER.MADE, ...Object.values(c.RIFT_TALK_DINER.LISTS), ...Object.values(c.RIFT_TALK_STORIES).map(s => s.text),
+  // every word of the cruise quests (quests.js): title, the line that starts one, ask, steps, thanks and memory
+  ...Object.values(c.RIFT_TALK_STORIES).filter(s => s.quest).flatMap(({ quest: q }) => [q.title, q.found, q.ask.text, ...q.steps.flatMap(x => [x.see, x.done]), q.thanks.text, ...Object.values(q.memory)]).filter(Boolean)].flatMap(t => t.trim().split('\n'));
 const seen = new Set(), slots = s => (s.match(/\{\w+\}/g) || []).sort().join();
 for (const line of texts) {
   const [a, b, more] = line.split(' | ');

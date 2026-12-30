@@ -19,7 +19,16 @@
   const OPEN_BEFORE = { 'furn:f_bookshelf': 6, 'furn:f_coffee': 7, 'furn:f_fridge_display': 8, 'furn:f_water_fountain': 9, 'furn:f_trophy_shelf': 11, 'furn:f_velvet_booth': 12, 'furn:f_piano': 13,
     'item:w_clock': 6, 'item:w_sunset': 8, 'item:w_neon': 10, 'front:rift': 12, 'outdoor:o_holo': 13 };
   const BOOK_KEYS =['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
+  const QU = window.RIFT_QUESTS || null;   // cruise quests (quests.js): their rules, and state.quests
+  // Stories this device heard to the end (talk.js), taken into the save once, by a save from before the quests.
+  function storiesTold() {
+    try {
+      const told = JSON.parse(localStorage.getItem('rift_talk_v1') || '{}').told || {}, all = window.RIFT_TALK_STORIES || {};
+      return Object.keys(told).filter(id => all[id] && told[id] >= all[id].text.trim().split('\n').length);
+    } catch { return []; }
+  }
   const defaultState = () => ({
+    ...(QU ? { quests: QU.fresh() } : {}),
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
     bagCols: BAG_START,
@@ -267,6 +276,15 @@
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // Up to v14.18 the pan of the five bosses could be unlocked and taken apart. Whoever lost it that way gets one back, once, with a letter. It works without an account.
+  function returnPan(save) {
+    const a = save.adv, id = 'star_pan';
+    if (save.panBack || !save.rares?.includes(id) || a.gearInv[id] || Object.values(a.equip || {}).includes(id)) return;
+    save.panBack = true;
+    window.RIFT_ADVENTURE.gainGear(a, id);
+    const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'game', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
+  }
   // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
@@ -357,6 +375,7 @@
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
     save.story = tidyStory(save.story);
+    if (QU) save.quests = QU.normalize(save.quests, save.quests ? [] : storiesTold());
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -433,6 +452,7 @@
     repayBelt(save);
     tellNews(save);
     save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
+    returnPan(save);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));

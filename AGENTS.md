@@ -22,6 +22,7 @@
 | `65` `70` `75` `80` | kitchen and orders; shifts, wages and books; guests and the diner's clock; buying food |
 | `85` `90` `92` `95` | staff pages; menu, info, upgrades and market pages; stock page; codex and daily page |
 | `A0` `A5` `B0` | layout mode; clock and top bar; factory |
+| `A7` | cruise quests on screen (rules in `quests.js`; a new quest is only written in `talk-stories.js`) |
 | `B5` `C0` `C5` `D0` `D5` | modes and windows; account and GM; cloud sync; looks and the live view; red dots and the interface for the other files |
 
 ## Art–Mechanics Decoupling & In-Place Pixel Replacement (v13.36+)

@@ -122,7 +122,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const OPEN_BEFORE = { 'furn:f_bookshelf': 6, 'furn:f_coffee': 7, 'furn:f_fridge_display': 8, 'furn:f_water_fountain': 9, 'furn:f_trophy_shelf': 11, 'furn:f_velvet_booth': 12, 'furn:f_piano': 13,
     'item:w_clock': 6, 'item:w_sunset': 8, 'item:w_neon': 10, 'front:rift': 12, 'outdoor:o_holo': 13 };
   const BOOK_KEYS =['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
+  const QU = window.RIFT_QUESTS || null;   // cruise quests (quests.js): their rules, and state.quests
+  // Stories this device heard to the end (talk.js), taken into the save once, by a save from before the quests.
+  function storiesTold() {
+    try {
+      const told = JSON.parse(localStorage.getItem('rift_talk_v1') || '{}').told || {}, all = window.RIFT_TALK_STORIES || {};
+      return Object.keys(told).filter(id => all[id] && told[id] >= all[id].text.trim().split('\n').length);
+    } catch { return []; }
+  }
   const defaultState = () => ({
+    ...(QU ? { quests: QU.fresh() } : {}),
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
     bagCols: BAG_START,
@@ -370,6 +379,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // Up to v14.18 the pan of the five bosses could be unlocked and taken apart. Whoever lost it that way gets one back, once, with a letter. It works without an account.
+  function returnPan(save) {
+    const a = save.adv, id = 'star_pan';
+    if (save.panBack || !save.rares?.includes(id) || a.gearInv[id] || Object.values(a.equip || {}).includes(id)) return;
+    save.panBack = true;
+    window.RIFT_ADVENTURE.gainGear(a, id);
+    const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'game', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
+  }
   // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
@@ -460,6 +478,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
     save.story = tidyStory(save.story);
+    if (QU) save.quests = QU.normalize(save.quests, save.quests ? [] : storiesTold());
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.
@@ -536,6 +555,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     repayBelt(save);
     tellNews(save);
     save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
+    returnPan(save);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
@@ -700,6 +720,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function winAmbush(target, taps = 0) {
     const A = window.RIFT_ADVENTURE, b = target.battle, lv = state.ambush.level;
+    const quest = state.ambush.quest, raider = state.ambush.enemy < 3;   // read before finishAmbush clears it
     const elapsedSec = Math.max(.1, (target.battle?.spent || 0) / 1000);
     const rating = A.rateBattle({ elapsedSec, maxCombo: b.maxCombo, hits: b.hits, level: lv, misses: b.misses, par: target.tInfo.par, flawless: !b.broken });
     const pays = A.fightXp(lv), xp = Math.max(2, Math.round(pays.explore * rating.mult));
@@ -742,6 +763,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       card.appendChild(drop);
       card.appendChild(dest);
     }
+    // The mimic in a chest is no raider: it brings no quest.
+    const questRow = quest || raider ? questDone('fight', quest) : '';
+    if (questRow) (card.querySelector?.('.loot-head') || card).insertAdjacentHTML?.('afterend', questRow);   // under the title: the loot list can be long
     if (overflowed) settleStaging();
     rollRare('fight');
   }
@@ -973,6 +997,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
       if (!('news' in saved)) delete parsed.news;   // a player from before this release: tellNews writes to the game mail
+      if (!saved.quests) delete parsed.quests;   // a save from before the quests: normalizeExplore takes over the stories heard on this device
       if (!('ratings' in saved)) delete parsed.ratings;   // written before the rating: normalizeExplore lets it collect its first guests
       if (!Array.isArray(parsed.boxes) || !parsed.boxes.length) parsed.boxes = [[]];
       if (!Array.isArray(parsed.seats) || parsed.seats.length < 8) parsed.seats = [null, null, null, null, null, null, null, null];
@@ -1058,14 +1083,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return last = new Promise(res => {
         const input = box.querySelector('.ask-field');
         done = v => { done = null; box.classList.remove('open'); box.innerHTML = ''; res(v); };
-        if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(null);
+        if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(o.choose ? false : null);
         box.querySelector('[data-ask="yes"]').onclick = () => done(input ? input.value : true);
         box.onclick = e => { if (e.target === box) done(null); };
         if (input) { input.focus(); input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && input.tagName === 'INPUT') done(input.value); }; }
       });
     }
     return {
-      sure: o => open(o).then(v => v === true),
+      sure: o => open(o).then(v => o.choose ? v : v === true),                 // choose: true, false (the no key) or null (shut)
       text: o => open(o, o.lines ? `<textarea class="ask-field" rows="4">${esc(o.value)}</textarea>` : `<input class="ask-field" type="text" maxlength="${o.max || 40}" value="${esc(o.value)}">`)
     };
   })();
@@ -2072,6 +2097,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       };
     });
 
+    markQuestHoles(riftHoles, { overdrive: isOverdrive, lesson, level, picked });
     lockedHoleId = null;
     saveState();
     updateHUD();
@@ -2110,7 +2136,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <path d="M40 13 L42 25 L48 31 L42 39 L47 49 L40 55 L39 66 M34 28 L39 36 L33 45" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72" stroke-linecap="round"/>
           </g>
         </svg>${h.portalType === 'chest' ? '<i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') : ''}
-        <span class="rift-portal-tag">${tag}</span>
+        <span class="rift-portal-tag">${h.quest ? questFace(questGiver(h.quest), 20) : ''}${tag}</span>
       </div>`;
     }).join('');
     layer.querySelectorAll('.rift-hole').forEach(el => {
@@ -2160,7 +2186,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       : hole.portalType === 'ruin'
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
       : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? D.rarityText(_t("共鸣 · IV 级以上 · 仅选一洞")) : _t("未知等级")}</span>`;
-    box.innerHTML = _t`
+    // A marked rift: its kind on the small line, and what the quest says about it in its place.
+    const marked = hole.quest && QU.stepOf(state, hole.quest);
+    box.innerHTML = marked ? `
+      <div class="hole-readout odd quest-mark" style="--rc:${hole.color}">
+        <div class="quest-kind">${marked.do === 'fight' ? _t('⚠ 有敌人的裂隙') : titleHtml}</div>
+        <div class="quest-see">${QU.t(marked.see)}</div>
+      </div>
+    ` : _t`
       <div class="hole-readout${hole.portalType !== 'rift' ? ' odd' : ''}" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
@@ -2215,9 +2248,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     };
   }
 
-  function startChest(level, dispTInfo) {
+  function startChest(level, dispTInfo, quest) {
     const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: '#ffd23f' };
-    startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
+    startCapture({ isChest: true, level, quest, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
   const MIMIC_ODDS = .25;                                                  // a chest that bites
@@ -2260,7 +2293,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (furnDrop.res.overflowed) overflowed = true;
       }
     }
-    const foundUR = rollURRecipe(Math.min(5, target.level + 1));
+    const foundUR = rollURRecipe(Math.min(5, target.level + 1)), questRow = questDone('chest', target.quest);
     const xpGain = 15 + target.level * 5;
     const goldGain = 15 + target.level * 12;
     state.boxGold = (state.boxGold || 0) + goldGain;
@@ -2278,7 +2311,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
         <div class="chest-won"><i class="chest-rays" aria-hidden="true"></i>${D.chestPic('open')}</div>
-        ${foundUR ? _t`<div class="ur-banner">🌟 宝箱发现收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : ''}
+        ${questRow + (foundUR ? _t`<div class="ur-banner">🌟 宝箱发现收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '')}
         ${drops.map(d => {
           const def = D.ITEMS[d.id];
           return `<div class="loot-row"><div class="ico">${itemIco(def)}</div><div class="info"><b>${D.rarity(d.tier)} · ${def.name} ×${d.qty}</b><div class="sub">${d.res.text}</div></div></div>`;
@@ -2299,9 +2332,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (mode!=='holes' || idx < 0) return;
     const hole = riftHoles[idx];
     riftHoles = [];
-    if (!hole.charged && !hole.sure && hole.portalType === 'rift') {
+    if (!hole.charged && !hole.sure && !hole.quest && hole.portalType === 'rift') {
       hole.kind = encounter(hole.level, Math.random());
     }
+    const step = hole.quest && QU.stepOf(state, hole.quest);
     if (!hole.charged && !hole.sure && hole.portalType !== 'merchant') tripDone();   // looking in at a trader is no trip
     saveState();
     lockedHoleId = null;
@@ -2317,19 +2351,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       mode = 'idle';
       noteGuide('ruin');
       setMainMode('hub');
-      adventure.startRuinRoute?.(hole.level);
+      adventure.startRuinRoute?.(hole.level, hole.quest);
     } else if (hole.kind === 'ambush') {
-      state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
+      state.ambush = { level: hole.level, enemy: step ? step.foe ?? Math.floor(Math.random() * 3) : Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3, ...(step ? { quest: hole.quest } : {}) };
       saveState();
       showAmbush();
       updateLensHud();
       cue('miss'); impact([40, 40, 60], true);
     } else if (hole.kind === 'merchant') {
-      hole.merchantTarget = {isMerchant:true, merchantType:D.MERCHANT_TYPES[Math.floor(Math.random()*D.MERCHANT_TYPES.length)], merchantLv:1+Math.floor(Math.random()*hole.level),tInfo:{color:'#f0a84b',name:_t('次元旅商')}};
+      hole.merchantTarget = {isMerchant:true, quest: hole.quest, merchantType:D.MERCHANT_TYPES[Math.floor(Math.random()*D.MERCHANT_TYPES.length)], merchantLv:1+Math.floor(Math.random()*hole.level),tInfo:{color:'#f0a84b',name:_t('次元旅商')}};
       showMerchantPrompt(hole);
     } else if (hole.kind === 'chest') {
       updateLensHud();
-      startChest(hole.level, hole.tierInfo);
+      startChest(hole.level, hole.tierInfo, hole.quest);
     } else {
       updateLensHud();
       startCapture(hole.itemTarget);
@@ -3986,7 +4020,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     const xpGain = 8 + target.tier * 6;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
-    const foundUR = rollURRecipe(target.level);
+    const foundUR = rollURRecipe(target.level), questRow = questDone('catch:' + def.cat, target.quest);
     advanceDailyQuest('capture', 1);
 
     saveState(); updateHUD();
@@ -4001,7 +4035,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="loot-title">${D.rarity(t.id)} · 捕获成功！ (+${xpGain} 探索经验)<br><span style="font-size:13px;color:${PACE[pace][1]}">${PACE[pace][0]}</span></div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
-        ${(foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '') + curioRow}
+        ${questRow + (foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '') + curioRow}
         <div class="loot-row">
           <div class="ico">${itemIco(def)}</div>
           <div class="info">
@@ -4065,7 +4099,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function openMerchant(target, candIdx, source = 'rift') {
     const mType = (target && target.merchantType) || D.MERCHANT_TYPES[0];
     const mLv = (target && target.merchantLv) || 1;
-    activeMerchant = { ...generateMerchantOffer(mType, mLv), candIdx, source };
+    // A trader out on a cruise: going in is the step of a quest, or what brings one.
+    const questRow = source === 'rift' ? questDone('trader', target?.quest) : '';
+    if (target) delete target.quest;
+    activeMerchant = { ...generateMerchantOffer(mType, mLv), candIdx, source, questRow };
     if (source === 'diner' && $('traderCall')) $('traderCall').hidden = true;
     if (!state.discoveredMerchants.includes(mType.id)) state.discoveredMerchants.push(mType.id);
     activeMerchantTab = 'buy';
@@ -4080,7 +4117,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!activeMerchant) return;
     const { type, lv, offer, furnOffer } = activeMerchant;
     if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} <span>${type.name} Lv.${lv}</span>`;
-    if ($('merchantDesc')) $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
+    if ($('merchantDesc')) { $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`; if (activeMerchant.questRow) $('merchantDesc').insertAdjacentHTML?.('beforeend', activeMerchant.questRow); }
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     for (const [id, tab] of [['btnBuyAll', 'buy'], ['btnSellAll', 'sell']]) if ($(id)) { $(id).style.display = activeMerchantTab === tab ? 'inline-flex' : 'none'; $(id).classList.toggle('hidden', activeMerchantTab !== tab); }
 
@@ -5938,8 +5975,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return change;
   }
   const tableCount = () => getLayoutBonuses().tables;
-  const tableVacant = i => Number.isInteger(i) && i < tableCount() && !state.seats[i] && !state.dirtyTables.includes(i);
-  const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(i => !state.seats[i] && !state.dirtyTables.includes(i));
+  const tableClear = i => i !== restRenderer?.visitorSeat && !state.seats[i] && !state.dirtyTables.includes(i);
+  const tableVacant = i => Number.isInteger(i) && i >= 0 && i < tableCount() && tableClear(i);
+  const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(tableClear);
   // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.
   function waitingInside() {
     const { cols, rows } = D.FLOORS[state.floor], watched = performance.now() - lastKitchenFrame < 1500;
@@ -8018,7 +8056,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderDaily() {
     ensureDailyQuests();
     const body = $('dailyBody');
-    body.innerHTML = (window.RIFT_GUIDE?.row() || '') + (window.RIFT_LESSONS?.row() || '') + _t`
+    body.innerHTML = questVisitsHtml() + _t`
       <div class="rep-box">
         <span>📋 每日任务 (${state.daily.date})</span>
         <span style="color:var(--muted);font-size:12px;">每日自动刷新</span>
@@ -8041,9 +8079,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           `;
         }).join('')}
       </div>
-    `;
-    if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
-    if ($('lessonRow')) $('lessonRow').onclick = () => window.RIFT_LESSONS.openHub();
+    ` + `<div class="rep-box energy-box"><span><i class="coin energy"></i>${_t('传送能源')} ${state.energy}/${D.ENERGY.most}</span><span>${_t`${refillTime()} 补 ${D.ENERGY.add} 点 · 最多存 ${D.ENERGY.most} 点`}</span></div>`;
+    bindQuestVisits(body);
     body.querySelectorAll('[data-dq]').forEach(b => {
       const task = state.daily.quests[Number(b.dataset.dq)];
       const row = b.closest('.card-row');
@@ -8899,6 +8936,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function updateHUD() {
     paintSign();
+    paintQuests();
     $('dayLabel').textContent=[_t('🌅 清晨'),_t('☀️ 白天'),_t('🌇 黄昏'),_t('🌙 黑夜')][Math.floor(Date.now()/900000)%4];
     for (const id of ['btnTeleBox', 'btnTeleBag']) $(id).classList.toggle('no-energy', state.energy < D.BOX_TELEPORT_COST);
     $('teleBadge').textContent = $('teleBagNum').textContent = `${state.energy}/${D.ENERGY.most}`;
@@ -8999,6 +9037,197 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
+  // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
+  // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
+  const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
+  const questName = who => QUEST_NAMES[who - 1] || '';
+  // The head of a picture: 1 to 15 stand in people.png, 16 and 17 in travelers.webp.
+  const questFace = (who, size = 34) => who > 15
+    ? `<span class="face far" aria-hidden="true" style="--s:${size}px;--c:${(who - 16) * 2};--r:0"><i></i></span>`
+    : `<span class="face" aria-hidden="true" style="--s:${size}px;--c:${who % 8};--r:${who < 8 ? 0 : 2}"><i></i></span>`;
+  const questTitle = id => QU.t(QU.byId[id].title), questGiver = id => QU.byId[id].ask.who;
+  const QUEST_CATS = { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植'), season: _t('调味'), junk: _t('杂物') };
+  function questNext(id) {
+    const s = QU.stepOf(state, id);
+    if (!s) return _t`等${questName(QU.byId[id].thanks.who)}上门`;
+    if (s.do === 'catch') return s.cat ? _t`捕获带标记的${QUEST_CATS[s.cat]}` : _t('捕获带标记的素材');
+    return { trader: _t('找带标记的旅商'), fight: _t('打赢带标记的遇袭'), chest: _t('撬开带标记的宝箱'), ruin: _t('走完带标记的遗迹') }[s.do];
+  }
+  function questNo(id) { const n = QU.byId[id].steps.length; return `${Math.min(state.quests.on[id].step + 1, n)}/${n}`; }
+  const questCruising = () => QU ? QU.cruising(state) : [];
+
+  // ---- The task bar: the one the player picked, else the one taken first (guide.js decides which of the three kinds shows).
+  const questBar = id => ({ id, title: questTitle(id), no: questNo(id), text: _t`下一步：${questNext(id)}` });
+  function pickQuest(id) {
+    if (!state.quests.on[id]) return;
+    state.quests.track = id; state.quests.barOff = false;
+    delete state.lessons.on;                                               // one place on the bar: the later pick takes it
+    saveState(); paintQuests(true);
+    if (QU.stepOf(state, id)) toast(_t`下一次扫描会出现${questMarkName(id)}`);
+  }
+  function questMarkName(id) {
+    const s = QU.stepOf(state, id);
+    return { trader: _t('带标记的旅商'), fight: _t('带标记的遇袭'), catch: _t('带标记的素材'), chest: _t('带标记的宝箱'), ruin: _t('带标记的遗迹') }[s.do];
+  }
+
+  // ---- Out on a cruise. A marked rift takes the place of an ordinary one and pays the same.
+  function markQuestHoles(holes, { overdrive, lesson, level, picked }) {
+    closeQuestList();
+    if (!QU || overdrive || lesson) return;
+    const id = QU.target(state), step = id && QU.stepOf(state, id);
+    if (!step) return;
+    // Never the first rift, and never the golden one of a chest.
+    const spare = holes.slice(1).find(h => h.portalType === 'rift') || (holes[0].portalType === 'rift' ? holes[0] : null);
+    let hole = step.do === 'trader' ? holes.find(h => h.portalType === 'merchant') : step.do === 'ruin' ? holes.find(h => h.portalType === 'ruin')
+      : step.do === 'chest' ? holes.find(h => h.portalType === 'chest') : null;
+    if (!hole) {
+      if (step.do === 'chest' || !spare) return;                            // no chest is added for a quest: the next one that comes
+      hole = spare;
+      if (step.do === 'trader') Object.assign(hole, { portalType: 'merchant', kind: 'merchant', color: '#ff9a5c' });
+      if (step.do === 'ruin') Object.assign(hole, { portalType: 'ruin', kind: 'ruin', color: '#c96bff' });
+      if (step.do === 'fight') hole.kind = 'ambush';
+      if (step.do === 'catch' && step.cat) {
+        const itemId = pickItemFromCat(step.cat, hole.itemTarget.tier, Math.floor(Math.random() * 1000000), picked), def = D.ITEMS[itemId];
+        hole.cat = def.cat;
+        hole.itemTarget = { isMerchant: false, level, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
+      }
+    }
+    hole.quest = id;
+    if (hole.itemTarget && step.do === 'catch') hole.itemTarget.quest = id;
+  }
+  // One thing was done. kind: 'fight' | 'trader' | 'ruin' | 'chest' | 'catch' | 'catch:sea'. id: the quest of the marked rift, or none.
+  // Returns the line for the result card, or ''.
+  function questDone(kind, id) {
+    if (!QU) return '';
+    if (id) {
+      const r = QU.advance(state, id, kind.split(':')[0]);
+      if (!r) return '';
+      saveState(); paintQuests(true);
+      return r.line ? `<div class="quest-banner"><p>${r.line}</p><small>${_t`第 ${r.step} 步完成，共 ${r.total} 步`}</small></div>`
+        : `<div class="quest-banner"><small>${_t`这一步 ${r.part}/${r.of}`}</small></div>`;
+    }
+    if (!state.cruiseActive) return '';
+    const begun = QU.cruise(state, kind, Date.now());
+    if (!begun) return '';
+    saveState();
+    const found = QU.byId[begun].found;
+    return found ? `<div class="quest-banner"><p>${QU.t(found)}</p></div>` : '';
+  }
+  const questTrip = () => { if (QU) state.quests.trip = false; closeQuestList(); };
+
+  // ---- The key above the lens and its list, and the block on the departure card.
+  const questLine = id => `${questFace(questGiver(id), 30)}<span><b>${questTitle(id)} <em>${questNo(id)}</em></b><small>${questNext(id)}</small></span>`;
+  let questPainted = '';
+  function paintQuests(force) {
+    if (!QU || !$('arQuestPill')) return;
+    const list = questCruising(), now = list.map(id => id + state.quests.on[id].step).join() + '|' + QU.target(state);
+    if (now === questPainted && !force) return;
+    questPainted = now;
+    $('arQuestPill').hidden = !list.length;
+    $('arQuestPill').textContent = _t`委托 ${list.length}`;
+    if (!list.length) closeQuestList();
+    else if (!$('arQuestList').hidden) drawQuestList();
+    const box = $('cruiseQuests');
+    box.hidden = !list.length;
+    box.innerHTML = list.length ? `<b>${_t`这趟可以办 ${list.length} 件事`}</b>` + list.slice(0, 4).map(id => `<div class="quest-line">${questLine(id)}</div>`).join('') : '';
+  }
+  function drawQuestList() {
+    $('arQuestList').innerHTML = questCruising().slice(0, 4).map(id => `<button class="quest-line ${QU.target(state) === id ? 'on' : ''}" data-qpick="${id}">${questLine(id)}</button>`).join('');
+    $('arQuestList').querySelectorAll('[data-qpick]').forEach(b => { b.onclick = () => { closeQuestList(); cue('tap'); pickQuest(b.dataset.qpick); }; });
+  }
+  function closeQuestList() { if ($('arQuestList')) { $('arQuestList').hidden = true; $('arQuestPill').setAttribute?.('aria-expanded', 'false'); } }
+  function openQuestList() {
+    if (!questCruising().length) return;
+    drawQuestList(); $('arQuestList').hidden = false; $('arQuestPill').setAttribute?.('aria-expanded', 'true');
+  }
+  if (QU && $('arQuestPill')) {
+    $('arQuestPill').onclick = () => { cue('tap'); if ($('arQuestList').hidden) openQuestList(); else closeQuestList(); };
+    document.addEventListener('pointerdown', e => { if (!$('arQuestList').hidden && !e.target?.closest?.('#arQuestList,#arQuestPill,#guideBar')) closeQuestList(); });
+  }
+
+  // ---- The 委托 tab of the task page (lessons.js draws the page round it).
+  function questPage() {
+    const q = state.quests, now = Date.now(), going = QU.taken(state), full = going.length + Object.keys(q.ask).length >= QU.MOST;
+    const waiting = q.wait.filter(id => QU.byId[id] && (full || q.later[id] > now)), done = q.done.filter(id => QU.byId[id]);
+    const block = (title, rows) => rows.length ? `<section class="quest-zone"><h3>${title}</h3>${rows.join('')}</section>` : '';
+    return (block(_t`进行中（最多 ${QU.MOST} 条）`, going.map(id => `<div class="quest-line">${questLine(id)}<button class="pill-btn ${q.track === id && !q.barOff ? 'ok' : 'amber'}" data-qtrack="${id}">${q.track === id && !q.barOff ? _t('追踪中') : _t('追踪')}</button></div>`))
+      + block(_t('等候'), waiting.map(id => `<div class="quest-line">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${full ? _t`身上满 ${QU.MOST} 条，空出来就来` : _t('过一阵子会再来')}</small></span></div>`))
+      + block(_t('已帮过'), done.map(id => `<button class="quest-line" data-qread="${id}">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${_t('点开重读')}</small></span></button>`)))
+      || `<p class="exp-note">${_t('现在没有人托你办事。在店里听客人讲故事，或出去巡航，会遇到。')}</p>`;
+  }
+  // Everything that was said about one that is done, to read again.
+  function questRecord(id) {
+    const q = QU.byId[id], part = (who, lines) => `<section class="quest-zone"><h3>${questFace(who, 26)} ${questName(who)}</h3>${lines.map(l => `<p>${QU.t(l)}</p>`).join('')}</section>`;
+    return part(q.ask.who, q.ask.lines) + `<section class="quest-zone">${q.steps.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` + part(q.thanks.who, q.thanks.lines);
+  }
+  function seeQuestNews() { if (QU && state.quests.news.length) { state.quests.news = []; saveState(); } }
+
+  // ---- 今日来访, on the daily page.
+  function questVisitsHtml() {
+    if (!QU) return '';
+    const list = QU.visits(state, Date.now());
+    if (!list.length) return '';
+    const here = visitorOn?.id;
+    return `<div class="rep-box"><span>${_t('今日来访')}</span></div><div class="visit-list">${list.map(v => `<button class="quest-line visit-row" data-visit="${v.id}">${questFace(v.who, 34)}<span><b>${questName(v.who)} · ${v.kind === 'thanks' ? _t('来道谢') : _t('有事相托')}</b><small>${here === v.id ? _t('正在门口') : _t('你在店里时会来')}</small></span></button>`).join('')}</div>`;
+  }
+  function bindQuestVisits(body) {
+    body.querySelectorAll('[data-visit]').forEach(b => { b.onclick = () => { visitorAway = 0; visitorFirst = b.dataset.visit; closeDrawer(); if (mainMode !== 'rest') setMainMode('rest'); }; });
+  }
+
+  // ---- The visitor of the live view, and the card with 「接下 / 以后再说」.
+  let visitorOn = null, visitorAway = 0, visitorFirst = '', offerSnooze = 0;
+  const VISIT_REST = 60000;   // gone home untapped: back after this long
+  function questVisitor() {
+    let v = null;
+    if (QU && !state.shut && !visitScene && Date.now() >= visitorAway) {
+      v = QU.visitor(state);
+      const asked = visitorFirst && QU.visits(state, Date.now()).find(x => x.id === visitorFirst);
+      if (asked) v = asked;
+    }
+    // Somebody of the same picture at a table or in the queue: the visit waits until they have left.
+    if (v && [...state.seats, ...state.queue, ...state.guests].some(x => x && x.spriteId === v.who)) v = null;
+    visitorOn = v;
+    // Who only has something to ask goes by, looks in and walks on: the player is left to notice. Who comes to say thanks comes in,
+    // and so does whoever a find on a cruise brought (they come on purpose).
+    return v && { uid: v.id + ':' + v.kind, who: v.who, quest: { id: v.id, kind: v.kind }, passing: v.kind === 'ask' && !QU.byId[v.id].start.cruise };
+  }
+  function visitorLeft() { visitorAway = Date.now() + VISIT_REST; visitorFirst = ''; }
+  // Heard to the last piece.
+  function questTold(id, kind) {
+    visitorFirst = '';
+    if (kind === 'ask') { if (state.quests.ask[id]) state.quests.ask[id].card = 1; }
+    else if (QU.thanked(state, id)) { cue('upgrade'); visitorAway = Date.now() + 8000; }
+    saveState(); paintQuests(true);
+  }
+  function questHeard(id, live) {
+    if (!QU) return;
+    QU.heard(state, id, Date.now(), live && !visitScene);
+    saveState();
+  }
+  function questSaid(key) { if (QU && !state.quests.said.includes(key)) { state.quests.said.push(key); saveState(); } }
+  // Nothing else is on the screen that the player has to answer.
+  const questCalm = () => $('coverScreen').classList.contains('hidden') && mainMode === 'rest' && !openWindow && !editMode && !visitScene && mode !== 'capture' && !adventure.busy()
+    && $('awayCard').hidden !== false && !document.querySelector('.merchant-modal.open,.ask-modal.open') && !window.RIFT_STORY?.busy() && !restRenderer?.telling;
+  function offerQuest() {
+    const id = Object.keys(state.quests.ask).find(x => QU.byId[x] && state.quests.ask[x].card);
+    if (!id || Date.now() < offerSnooze || !questCalm()) return;
+    const q = QU.byId[id];
+    cue('tap');
+    ASK.sure({ title: QU.t(q.title), html: true, choose: true, cls: 'quest-offer', icon: questFace(q.ask.who, 64), yes: _t('接下'), no: _t('以后再说'),
+      text: q.ask.lines.map(l => `<span class="quest-say">${QU.t(l)}</span>`).join('') }).then(answer => {
+      if (answer === true) { if (QU.accept(state, id, Date.now())) toast(_t`接下了「${QU.t(q.title)}」`); }
+      else if (answer === false) QU.postpone(state, id, Date.now());
+      else offerSnooze = Date.now() + 30000;                                // shut without an answer: asked again in a little while
+      saveState(); paintQuests(true);
+    });
+  }
+  function questTick() {
+    if (!QU || document.hidden || !$('coverScreen').classList.contains('hidden')) return;
+    if (QU.check(state, Date.now())) saveState();
+    paintQuests();
+    offerQuest();
+  }
+  if (QU) setInterval(questTick, 500);
   // The bosses of the fun week (art/fun-bosses.webp): cells of 400 in one row, in the order of RIFT_FUN.BOSSES. --cells: how many there are.
   const funIcon = i => { const n = window.RIFT_FUN.BOSSES.length; return `<span aria-hidden="true" class="game-sprite fun" style="--pos:${n > 1 ? i * 100 / (n - 1) : 0}% 0;--cells:${n}"></span>`; };
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
@@ -9020,7 +9249,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       saveState(); updateHUD();
     },
-    note: noteGuide,
+    note: noteGuide, ruinDone: quest => questDone('ruin', quest),
     icon: ([sheet, i]) => sheet === 'foes' ? artIcon(i) : sheet === 'bosses' ? `<span aria-hidden="true" class="game-sprite bosses" style="--pos:${i * 25}% 0"></span>` : sheet === 'book' ? D.bookSprite(i) : sheet === 'fun' ? funIcon(i) : sheet === 'undying' ? `<span aria-hidden="true" class="game-sprite undying" style="--pos:${i * 25}% 0"></span>` : sheet === 'advcamp' ? `<span aria-hidden="true" class="game-sprite advcamp" style="--pos:${i * 100 / 3}% 0"></span>` : `<span aria-hidden="true" class="game-sprite advfoe" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100}%"></span>`,
     fight(target, done) {
       if (mode === 'capture') { toast(_t('先完成 AR 探索里正在进行的捕获')); return false; }
@@ -9988,6 +10217,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
     state.cruiseActive = true;
+    questTrip();
     saveState(); updateHUD();
     setMainMode('ar');
     cue('upgrade');
@@ -10004,6 +10234,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Whatever was going on out there ends with the cruise: an attack, a capture, a card.
     state.cruiseActive = false;
     state.ambush = null;
+    questTrip();
     restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');
@@ -10311,6 +10542,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const { map, ...next } = full;
     if (next.story && state.story) next.story = window.RIFT_STORY?.merge(next.story, state.story) || next.story;   // what was read on either side stays read
     if (state.open) next.open = mergeOpen(next.open, state.open);   // what was opened on either side stays open
+    if (QU) next.quests = QU.merge(next.quests || QU.fresh(), state.quests);   // quests done or a step made on either side stay
     localStorage.setItem(SAVE_KEY, JSON.stringify(next));
     Object.assign(sync, note); keepSync();
     leaving = true;
@@ -10617,6 +10849,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           guest: id => { const r = state.regulars[id], d = r?.dish && state.dishes.find(x => x.id === r.dish); return r && { days: r.days, last: r.last, dish: d ? d.name.replace(_t('【UR】'), '') : null }; } }),   // what people on the street may mention
         excuse: () => window.RIFT_FUN?.saying(state) || '',      // the excuse on the lips (fun.js): the player's own character may say it when tapped (talk.js)
         trader: dinerTrader && { uid: dinerTrader.uid, ico: dinerTrader.type.ico },
+        visitor: questVisitor(),
         bossDirty: Object.entries(state.cleaners || {}).find(([, u]) => u === BOSS)?.[0],
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
@@ -10624,7 +10857,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         kitchenFrame, serveDish, staffFrame, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), putBack, zoomed: () => { noteGuide('zoom'); saveState(); }, follow: followDraft,
         doorTap: () => draft?.kind === 'door' ? deselect() : selectDoor(), blank: blankTap,
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
-        touchTable, escortDone, special: guestCard,
+        touchTable, escortDone, special: guestCard, visitorLeft,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
       }).map(([k, fn]) => [k, byDiner(k, fn)])));
     }
@@ -10779,10 +11012,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
-    if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
+    if (window.RIFT_LESSONS?.ready) add('[data-qtab="lessons"]', '#btnLessons', REST);
+    if (QU) {
+      if (state.quests.news.length) add('[data-qtab="quest"]', '#btnLessons', REST);
+      if (QU.visits(state, Date.now()).length) inWindow('.visit-row', 'daily');
+    }
     // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
     if (window.RIFT_STORY?.unread().length) {
-      add('#storyRow', '#btnLessons', REST); inWindow('#storyRow', 'daily'); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
+      add('#storyRow', '#btnLessons', REST); add('[data-qtab="main"]', '#btnLessons', REST); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
       for (const id of window.RIFT_STORY.unread()) add(`[data-story="${id}"]`);
     }
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
@@ -10860,7 +11097,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
+    D, COIN, toast, cue, book, pageTop,
+    // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
+    questHeard, questSaid, questTold,
+    quests: QU && { page: questPage, record: questRecord, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
+      get news() { return state.quests.news.length; },
+      picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,
+      auto: () => { const id = !state.quests.barOff && QU.taken(state)[0]; return id ? questBar(id) : null; },
+      drop() { if (state.quests.track) { state.quests.track = ''; saveState(); } },          // a tutorial task was picked instead
+      openList: openQuestList }, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

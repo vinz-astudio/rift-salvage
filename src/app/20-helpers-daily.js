@@ -42,14 +42,14 @@
       return last = new Promise(res => {
         const input = box.querySelector('.ask-field');
         done = v => { done = null; box.classList.remove('open'); box.innerHTML = ''; res(v); };
-        if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(null);
+        if (!o.only) box.querySelector('[data-ask="no"]').onclick = () => done(o.choose ? false : null);
         box.querySelector('[data-ask="yes"]').onclick = () => done(input ? input.value : true);
         box.onclick = e => { if (e.target === box) done(null); };
         if (input) { input.focus(); input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing && input.tagName === 'INPUT') done(input.value); }; }
       });
     }
     return {
-      sure: o => open(o).then(v => v === true),
+      sure: o => open(o).then(v => o.choose ? v : v === true),                 // choose: true, false (the no key) or null (shut)
       text: o => open(o, o.lines ? `<textarea class="ask-field" rows="4">${esc(o.value)}</textarea>` : `<input class="ask-field" type="text" maxlength="${o.max || 40}" value="${esc(o.value)}">`)
     };
   })();

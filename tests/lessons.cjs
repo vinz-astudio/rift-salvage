@@ -68,9 +68,10 @@ for (const guide of [undefined, { v: 4, at: [4, 9, 7, 7], seen: [], n: {}, done:
 }
 // Broken data does no harm.
 for (const bad of [null, 5, [], { got: 3, n: 4, on: 7 }, { got: [1, 'diner.talk', 'diner.talk'], n: { x: 'y', z: -1 }, on: 'nothing' }]) { const s = { ...plain(a.s), lessons: bad }, b = boot({ [KEY]: JSON.stringify(s) }); assert(Array.isArray(b.s.lessons.got)); assert.equal(b.L.current(), null); b.G.note('talk'); assert.equal(b.s.lessons.n.talk, 1); }
-// The way in: a key in the diner, a row on the daily page and in Settings, a key on every "?" page. None of them ever goes away.
+// The way in: a key in the diner (the 「任务」 page, tab 「教程」), a row in Settings, a key on every "?" page. None of them ever goes away.
 assert(/id="restKeys">\s*<button class="corner-key" id="btnLessons">/.test(html));
-assert(/RIFT_LESSONS\?\.row\(\)/.test(read('app.js')) && /RIFT_LESSONS\?\.row\(\)/.test(help) && /RIFT_LESSONS\?\.helpKey\(id\)/.test(help));
+assert(!/RIFT_(LESSONS|GUIDE)\?\.row\(\)/.test(read('app.js')), 'the daily page no longer leads there: that is the 「任务」 key');
+assert(/RIFT_LESSONS\?\.row\(\)/.test(help) && /RIFT_LESSONS\?\.helpKey\(id\)/.test(help));
 for (const id of topics) assert(a.L.helpKey(id).text);
 assert(html.indexOf('./lessons.js?v=') > html.indexOf('./guide.js?v=') && /'\.\/lessons\.js\?v=[\d.]+'/.test(read('sw.js')));
 console.log(`Lessons passed: ${ALL.length} tasks in ${TOPICS.length} features, ${gold} gold`);

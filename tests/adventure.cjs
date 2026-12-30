@@ -323,6 +323,10 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   assert(lk.includes('data-salvage="eq_b"') && /data-salvage="eq_a" disabled/.test(lk) && lk.includes('gear-lock on'), 'salvage in the list, but not for a locked piece');
   assert(T.salvageGear(T.spareGear())); assert.deepEqual(J(a.equipBag.map(x => x.uid)), ['eq_a']); assert.deepEqual(J(a.gearInv), { pot_vest: 2 }); assert.equal(a.equip.handR, 'iron_shovel');
   T.toggleLock('eq_a'); assert(!T.isLocked('eq_a')); a.equipBag = []; a.gearInv = {}; a.locked = [];
+  // The ultra-rare pan: never taken apart, never unlocked, and it takes none of the 99 places.
+  { a.gearInv = { star_pan: 1, iron_shovel: 1 }; assert.equal(T.gearCount(), 1, 'the pan takes no place');
+    assert.equal(T.toggleLock('star_pan'), true); assert(T.isLocked('star_pan'), 'it cannot be unlocked'); assert.equal(T.salvageGear([['star_pan', 1]]), null);
+    assert(!T.spareGear().some(([id]) => id === 'star_pan') && !T.uselessGear().some(([id]) => id === 'star_pan')); assert.equal(a.gearInv.star_pan, 1); a.gearInv = {}; }
   // The 新 tag: on what was just made, on both pages, until the piece is tapped, worn or gone; never on what an old save holds.
   { const N = y.g.window?.RIFT_ADVENTURE || A, gearPage = () => { T.gearPick = 'handR'; y.g.adventure.renderEquip(y.get('tabTrip'), 'gear'); T.gearPick = 'head'; return y.get('tabTrip').innerHTML; }, tags = h => h.split('new-tag').length - 1;
     a.gearInv = { iron_shovel: 1 }; assert.equal(tags(openStore('')), 0); assert.equal(tags(gearPage()), 0);

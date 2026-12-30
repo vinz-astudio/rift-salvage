@@ -557,11 +557,20 @@
   function tick() {
     if (document.hidden) return;
     // show must be a real true or false: it is compared with bar.hidden. A null here kept a stopped bar on screen.
-    const lesson = window.RIFT_LESSONS?.current(), on = active(), show = !!(on || lesson) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && !window.RIFT_STORY?.busy(), bar = $('guideBar');
-    $('app').classList.toggle('guide-calm', on && !lesson && here() === 0);
+    const lesson = window.RIFT_LESSONS?.current(), on = active();
+    // One bar: what the player picked (a tutorial task or a cruise quest), then the main quest, then the quest taken first.
+    const quest = G.quests?.picked() || (!lesson && !on && G.quests?.auto()) || null;
+    const show = !!(on || lesson || quest) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && !window.RIFT_STORY?.busy(), bar = $('guideBar');
+    $('app').classList.toggle('guide-calm', on && !lesson && !quest && here() === 0);
     if (bar.hidden === show) bar.hidden = !show;
     if (!show) { hush(false); hide(); return; }
     if (on) refill();
+    if (quest) {
+      hush(false); hide();
+      const line = `<span class="guide-no">${_t('委托')}</span><span class="guide-text"><b>${quest.title} ${quest.no}</b><small>${quest.text}</small></span><i>›</i><span class="guide-x" role="button" aria-label="${_t('取消追踪')}">✕</span>`;
+      if (line !== shown) { shown = line; bar.innerHTML = line; bar.classList.remove('ok'); }
+      return;
+    }
     const s = lesson || step(), ok = lesson ? window.RIFT_LESSONS.reached(s) : reached(s), [sel, text] = ok ? ['', ''] : s.next();
     const count = s.count && s.goal > 1 && !ok ? ` ${Math.max(0, Math.min(s.goal, Math.floor(s.count())))}/${s.goal}` : '', no = lesson ? _t('教程') : `${at(s.ch) + 1}/${SETS[s.ch].length}`;
     const html = `<span class="guide-no">${no}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i><span class="guide-x" role="button" aria-label="${_t('中断教程')}">✕</span>`;
@@ -706,6 +715,14 @@
     G.toast(_t('教程已中断，进度会保留。想继续时，到「任务」页或「设置 › 教程」再打开'));
   }
   $('guideBar').onclick = e => {
+    // A cruise quest on the bar: ✕ only stops following it. A tap opens its list out on a cruise, else its page.
+    const quest = G.quests?.picked() || (!window.RIFT_LESSONS?.current() && !active() && G.quests?.auto());
+    if (quest) {
+      if (e.target.closest?.('.guide-x')) { G.quests.unpick(); tick(); }
+      else if (G.mainMode === 'ar') G.quests.openList();
+      else window.RIFT_LESSONS?.openHub('', 'quest');
+      return;
+    }
     if (e.target.closest?.('.guide-x')) { askStop(); return; }
     const L = window.RIFT_LESSONS, lesson = L?.current();
     if (lesson) { if (L.reached(lesson)) L.claim(lesson); else L.openTopic(lesson.topic.id); return; }
