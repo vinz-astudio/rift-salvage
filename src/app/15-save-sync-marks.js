@@ -111,6 +111,8 @@
       parsed.layout.forEach((n, i) => { if (n.uid === undefined) n.uid = 'old' + i; });
       if (!parsed.daily || typeof parsed.daily !== 'object') parsed.daily = { date: '', quests: [] };
       if (!Array.isArray(parsed.events)) parsed.events = [];
+      parsed.events = parsed.events.filter(e => typeof e === 'string').slice(0, 12);
+      parsed.eventLog = Array.isArray(parsed.eventLog) ? parsed.eventLog.filter(e => Array.isArray(e) && Number.isFinite(e[0]) && typeof e[1] === 'string').slice(0, 12) : [];   // a save from before the log has no times: its lines show without one
       if (!parsed.market || typeof parsed.market !== 'object') parsed.market = defaultState().market;
       if (!Array.isArray(parsed.market.offers)) parsed.market.offers = [];
       return normalizeExplore(parsed);

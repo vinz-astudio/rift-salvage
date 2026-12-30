@@ -1121,7 +1121,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 }
 
 /* Build mode */
-.building .bottom-dock, .building #restKeys, .building .live-ticker, .build-panel[hidden] { display: none !important; }
+.building .bottom-dock, .building #restKeys, .building .live-ticker, .building .key-wrap:has(> .live-ticker), .build-panel[hidden] { display: none !important; }
 .corner-keys[hidden] { display: none; }
 /* The panel keeps its place in the page; only the sheet inside it rises over the diner while the player looks through the catalogue. */
 .build-panel { flex: none; position: relative; z-index: 6; height: clamp(230px, 36%, 330px); }
@@ -3794,6 +3794,24 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 .first-line.taken { opacity:.7; } .first-line b { color:#ffcf8a; }
 .perk-line { margin-top:2px; font-size:12px; font-weight:700; line-height:1.4; color:#ffd98a; overflow-wrap:anywhere; }
 .opens-pics > i.gift > .staff-sprite-thumb { width:40px; height:40px; border-radius:9px; }
+/* The line under the live view is a key: one line as before, a small mark at the right, and a tap opens the notes above it (D3-live-log.js). */
+button.live-ticker { display:block; width:100%; position:relative; padding-right:26px; font-family:inherit; text-align:left; cursor:pointer; }
+button.live-ticker::after { content:"▴"; position:absolute; right:10px; top:50%; translate:0 -50%; font-size:10px; opacity:.6; transition:rotate .15s; }
+button.live-ticker.open::after { rotate:180deg; }
+.key-wrap:has(> .live-ticker) { display:grid; width:100%; }
+.live-log { position:absolute; left:10px; right:10px; z-index:7; display:flex; flex-direction:column; min-height:0; border-radius:12px 12px 0 0; background:#271d2df5; border:1px solid #c38450; border-bottom:0; color:#ffe6b7; box-shadow:0 -6px 18px #0008; }
+.live-log[hidden] { display:none; }
+.live-log-list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; padding:4px 10px; }
+.live-log-list::-webkit-scrollbar { display:none; }
+.ll-row { display:flex; gap:8px; padding:6px 0; border-top:1px solid #c3845033; }
+.ll-row:first-child { border-top:0; }
+.ll-at { flex:none; min-width:3.4em; font-size:11px; line-height:16px; color:#d9c39a; font-variant-numeric:tabular-nums; }
+.ll-body { flex:1; min-width:0; }
+.ll-text { font-size:13px; line-height:18px; overflow-wrap:anywhere; }
+.ll-note { margin-top:1px; font-size:11px; line-height:16px; color:#d9c39a; overflow-wrap:anywhere; }
+.ll-empty { padding:14px 0; text-align:center; font-size:12px; color:#d9c39a; }
+.building .live-log { display:none !important; }
+
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
@@ -3801,7 +3819,7 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
    The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
    Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
 .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
-.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card {
+.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list {
   overflow-x:hidden; overscroll-behavior-x:none;
 }
 /* The fight screen and the pages of the stage hold no row that slides: only up and down. Not on the boxes above that have a sliding row inside (a touch-action
