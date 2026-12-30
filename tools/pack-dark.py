@@ -73,8 +73,9 @@ details, left, back = atlas('details.webp', 23), atlas('asym-left.webp', 7), atl
 
 # Symmetrical pieces: a front and a back, the game mirrors them for the other two directions.
 tl, tr, bl, br = [cut(q) for q in quarters('sheet-pair.png')]
-# The candelabra's painted back has its arms on the other diagonal; the piece is symmetrical, so its mirror picture is the true back.
-for pair, height, views in ((76, 168, (tl, bl.transpose(Image.FLIP_LEFT_RIGHT))), (82, 206, (tr, br))):
+# The candelabra's back is its own sheet: the same diagonal with the short candle at the other end, so no two turns look alike.
+candle = [cut(q) for q in quarters('sheet-candle3.png')]
+for pair, height, views in ((76, 168, (candle[0], candle[2])), (82, 206, (tr, br))):
     f, b = cells(views, height)
     put(details, pair, f)
     put(details, pair + 1, b)
@@ -83,7 +84,7 @@ altar_front = cells((tr, br), 206)[0]
 # Four real views. Sheet order: front down-right, front down-left, back (front up-right), back (front up-left).
 for sheet, pair, n_left, n_back, height in (('sample-b2.png', 78, 20, 10, 176), ('sheet-skull.png', 80, 21, 11, 168),
                                             ('sheet-barrel2.png', 84, 22, 12, 176), ('sheet-toxic.png', 86, 23, 13, 188),
-                                            ('sheet-mist2.png', 88, 24, 14, 218)):
+                                            ('sheet-mist3.png', 88, 24, 14, 218)):
     fr, fl, up_right, up_left = cells([cut(q) for q in quarters(sheet)], height)
     put(details, pair, fr)
     put(details, pair + 1, up_left)
