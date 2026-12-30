@@ -30,4 +30,4 @@ for (const [name, from] of [['a', 0], ['b', 21]]) {
   vessels.slice(${from},${from}+21).forEach((id,i)=>[2,3].forEach(j=>{const c=document.createElement('canvas');c.style.cssText='width:218px;height:218px';h.append(c);const d=make(id,j+i*2*5%5);d.materials=Object.fromEntries([...Array(j)].map(()=>[pick(food),1]).concat([[pick(spice),1]]));d.isLiquid=j===3&&!!D.ITEMS[id].holdsLiquid;d.methods=[];Plating.paint(c,Plating.describe(d,D),218)}));return 'ok'`);
   await sleep(300); await b.shot('plating-' + name);
 }
-console.log(b.logs); b.close();
+console.log(b.logs); await b.close();

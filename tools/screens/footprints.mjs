@@ -37,4 +37,4 @@ try {
     fs.writeFileSync(out+'/floor-'+group+'-'+rot+'.png',Buffer.from(canvas.split(',')[1],'base64'));
   }
   assert.deepEqual(p.logs,[]);
-}finally{p.close()}
+}finally{await p.close()}

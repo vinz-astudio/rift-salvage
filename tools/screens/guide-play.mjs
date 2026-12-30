@@ -3,7 +3,7 @@
 // It starts serve.mjs itself. tools/check.mjs runs it before every merge.
 // Helped along, so it ends in minutes: fights are won at once, gold is given where a step waits for it, crops ripen in seconds.
 // It fails when a target is cut off, when the light is not on what a press would hit, or when the quest stops.
-import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { open, sleep } from './cdp.mjs';
+import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { open, sleep, discard } from './cdp.mjs';
 const [out = fs.mkdtempSync(path.join(os.tmpdir(), 'rift-guide-')), lang = 'zh', size = '390x844', from = '0123'] = process.argv.slice(2), [w, h] = size.split('x').map(Number);
 const here = path.dirname(fileURLToPath(import.meta.url)), port = 9100 + process.pid % 800, url = `http://127.0.0.1:${port}/`, server = spawn(process.execPath, [here + '/serve.mjs', path.join(here, '../..'), here + '/mock-cloud.js', port]);
 process.on('exit', () => server.kill()); await sleep(700);
@@ -60,5 +60,6 @@ for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   await sleep(450);
   if (same > (s.at === 'guest' || s.at === 'daily' ? 200 : 25)) { bad.push('stuck at ' + line, await js(`'  on the page: ' + JSON.stringify({ hidden: document.hidden, open: [...document.querySelectorAll('.merchant-modal.open, .ask-modal.open, .loot-card, .adv-card')].filter(x => x.offsetParent).map(x => x.id || x.className), window: RIFT_GAME.window, page: RIFT_GAME.page })`)); await shot('stuck'); break; }
 }
-console.log(await js('JSON.stringify(RIFT_GAME.state.guide)'), told + ' story cards skipped'); bad.push(...p.logs.map(l => l.slice(0, 300))); p.close();
+console.log(await js('JSON.stringify(RIFT_GAME.state.guide)'), told + ' story cards skipped'); bad.push(...p.logs.map(l => l.slice(0, 300))); await p.close();
+if (!bad.length && !process.argv[2]) discard(out);   // pictures in a folder of our own making are only needed when something failed
 console.log(bad.length ? 'FAULTS\n' + bad.join('\n') : 'guide played through, no faults'); process.exit(bad.length ? 1 : 0);

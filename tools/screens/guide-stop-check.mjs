@@ -30,4 +30,4 @@ try {
   s = await p.js(bar); assert(s.shown && !s.off, 'the main quest can be taken up again: ' + JSON.stringify(s));
   assert.deepEqual(p.logs, []);
   console.log('Tutorial bar stop passed');
-} finally { p.close(); }
+} finally { await p.close(); }

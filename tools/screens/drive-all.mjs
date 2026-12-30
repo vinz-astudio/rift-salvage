@@ -60,4 +60,4 @@ try {
   await click('raid', 600); await shot('16-battle');
   console.log('done', lang);
 } catch (e) { console.log('ERR', e.message); }
-finally { fs.writeFileSync(out + '/' + lang + '-report.json', JSON.stringify(report, null, 1)); fs.writeFileSync(out + '/' + lang + '-geo.json', JSON.stringify(geo)); fs.writeFileSync(out + '/' + lang + '-spill.json', JSON.stringify(spill, null, 1)); console.log(p.logs.join('\n')); p.close(); }
+finally { fs.writeFileSync(out + '/' + lang + '-report.json', JSON.stringify(report, null, 1)); fs.writeFileSync(out + '/' + lang + '-geo.json', JSON.stringify(geo)); fs.writeFileSync(out + '/' + lang + '-spill.json', JSON.stringify(spill, null, 1)); console.log(p.logs.join('\n')); await p.close(); }
