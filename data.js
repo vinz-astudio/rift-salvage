@@ -188,9 +188,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'o_planter', name: _t('废桶苔藓盆栽'), ico: '🪴', cost: 420,  lure: 0.06, darkLure: 0.01, desc: _t('招客 +6% · 暗黑客 +1% · 街边绿植') },
     { id: 'o_arrow', pair: 30,   name: _t('发光指引路标'), ico: '🚦', cost: 700,  lure: 0.10, glow: '#ff8a5c', desc: _t('招客 +10% · 引导行人') },
     { id: 'o_holo',    name: _t('全息招客柱'),   ico: '✨', cost: 2200, lure: 0.14, glow: '#a97bff', desc: _t('招客 +14% · 高阶招徕') },
-    { id: 'o_sludge_barrel',    name: _t('渗漏酸液桶'),     artOf: 'o_planter', ico: '🛢️', cost: 420,  lure: 0, darkLure: 0.03, darkDrain: 0.04, glow: '#6de88b', desc: _t('暗黑客 +3% · 耐心消耗 +4% · 街边摆设') },
-    { id: 'o_toxic_sign',       name: _t('生锈毒气警示牌'), artOf: 'o_sign',    ico: '☣️', cost: 680,  lure: 0, darkLure: 0.05, darkDrain: 0.07, glow: '#88e05a', desc: _t('暗黑客 +5% · 耐心消耗 +7% · 街边摆设') },
-    { id: 'o_purple_mist_sign', name: _t('紫雾暗巷灯牌'),   artOf: 'o_holo',    ico: '🦇', cost: 1600, lure: 0, darkLure: 0.07, darkDrain: 0.10, glow: '#b08cff', desc: _t('暗黑客 +7% · 耐心消耗 +10% · 街边摆设') }
+    { id: 'o_sludge_barrel',    name: _t('渗漏酸液桶'),     pair: 84, ico: '🛢️', cost: 420,  lure: 0, darkLure: 0.03, darkDrain: 0.04, glow: '#6de88b', desc: _t('暗黑客 +3% · 耐心消耗 +4% · 街边摆设') },
+    { id: 'o_toxic_sign',       name: _t('生锈毒气警示牌'), pair: 86,    ico: '☣️', cost: 680,  lure: 0, darkLure: 0.05, darkDrain: 0.07, glow: '#88e05a', desc: _t('暗黑客 +5% · 耐心消耗 +7% · 街边摆设') },
+    { id: 'o_purple_mist_sign', name: _t('紫雾暗巷灯牌'),   pair: 88,    ico: '🦇', cost: 1600, lure: 0, darkLure: 0.07, darkDrain: 0.10, glow: '#b08cff', desc: _t('暗黑客 +7% · 耐心消耗 +10% · 街边摆设') }
   ];
   for (const x of OUTDOOR_ITEMS) x.craftCost = DECOR_MATS[x.id];
 
@@ -235,7 +235,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   ];
 
   // details.webp: 4 columns of cells. pair is the cell of the front; the back is the next one. Tables look alike from all sides and have one cell.
-  const PAIR_ROWS = 19;
+  const PAIR_ROWS = 23;
   // Every level of a value has at least two looks, so nobody has to furnish with one piece for the highest number (tests/furniture-values.cjs):
   // pieces of one level share their main value and are worth about the same in all (patience 1% = 1, speed 1% = 2, reputation 1 = 2), and differ in the rest.
   // A stove with fewer ways to cook brings more reputation.
@@ -285,13 +285,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_solar', name: _t('聚光日烤灶'), pair: 68, ico: '🌞', cat: 'stove', methods: ["solar_roast","precision_bake","water_bath"], goldCost: 400, craftCost: { j_wood_plank: 2, broken_glass: 2, j_steel_tray: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 2, color: '#d9a13b', does: _t('日烤、烘烤、水浴') },
     { id: 'f_pulse', name: _t('脉冲微波柜'), pair: 70, ico: '📡', cat: 'stove', methods: ["pulse_heat","precision_bake","quantum_cook"], goldCost: 540, craftCost: { j_circuit_board: 1, old_battery: 1, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 2, color: '#6a9c90', does: _t('微波、烘烤、量子') },
     // Dark cuisine decor (no decor score; shared DARK cap)
-    { id: 'f_dark_candles',  name: _t('黑焰蜡烛台'),     artOf: 'f_lampjar',   ico: '🕯️', cat: 'decor', goldCost: 240,  craftCost: { char_wood: 2, waste_oil: 1 },                      patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.03, darkDrain: 0.04, color: '#6b4c8a' },
-    { id: 'f_specimen_jar',  name: _t('幽绿实验标本罐'), artOf: 'f_aquarium',  ico: '🧪', cat: 'decor', goldCost: 420,  craftCost: { broken_glass: 2, acid_jelly: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.05, darkDrain: 0.07, color: '#4c8f68' },
-    { id: 'f_incense_skull', name: _t('骷髅怪味香炉'),   artOf: 'f_heater',    ico: '💀', cat: 'decor', goldCost: 520,  craftCost: { beast_pelvis: 1, char_wood: 2, rust_powder: 2 },  patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.06, darkDrain: 0.09, color: '#7a4b7d' },
+    { id: 'f_dark_candles',  name: _t('黑焰蜡烛台'),     pair: 76,   ico: '🕯️', cat: 'decor', goldCost: 240,  craftCost: { char_wood: 2, waste_oil: 1 },                      patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.03, darkDrain: 0.04, color: '#6b4c8a' },
+    { id: 'f_specimen_jar',  name: _t('幽绿实验标本罐'), pair: 78,  ico: '🧪', cat: 'decor', goldCost: 420,  craftCost: { broken_glass: 2, acid_jelly: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.05, darkDrain: 0.07, color: '#4c8f68' },
+    { id: 'f_incense_skull', name: _t('骷髅怪味香炉'),   pair: 80,    ico: '💀', cat: 'decor', goldCost: 520,  craftCost: { beast_pelvis: 1, char_wood: 2, rust_powder: 2 },  patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.06, darkDrain: 0.09, color: '#7a4b7d' },
     // Ultra-rare (RARES): never made or sold. One drawing for all four sides.
     { id: 'f_starglobe', name: _t('星空玻璃球'), rare: true, pair: 72, ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0.15, speedBonus: 0.01, repBonus: 3, color: '#4c4a8c' },
     { id: 'f_sakura', name: _t('末日最后一棵樱花'), rare: true, pair: 74, ico: '🌸', cat: 'decor', outdoor: true, lure: 0.14, goldCost: 3000, craftCost: {}, patienceBonus: 0.12, speedBonus: 0, repBonus: 5, color: '#e88f86' },
-    { id: 'f_abyss_altar', name: _t('渊底黑晶祭坛'), rare: true, artOf: 'f_starglobe', ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.08, darkDrain: 0.12, color: '#4b2d6b' },
+    { id: 'f_abyss_altar', name: _t('渊底黑晶祭坛'), rare: true, pair: 82, ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.08, darkDrain: 0.12, color: '#4b2d6b' },
     // Rugs lie under other furniture (isRug, roomFits), so they cost no floor and bring little: each design counts once (getLayoutBonuses).
     // size: [cells along x, cells along y] at rot 0; an odd rot swaps them. rug: the cell in art/rugs.webp (k: flat texture, 10 + k: the picture for cards).
     { id: 'f_rug_sack', name: _t('麻袋门垫'), ico: '🟫', cat: 'rug', size: [1, 1], rug: 0, goldCost: 60, craftCost: { old_cloth: 1, j_rope_coil: 1 }, patienceBonus: 0.02, speedBonus: 0, repBonus: 0, color: '#a8875a' },
@@ -1083,7 +1083,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Copies of the three curio foods (D.CURIOS, items-extra.js): the first one of each is only ever found, never made. Once it is found, copies drop: per catch on a cruise
   // of scan level `cruiseLevel`, and per win by hand at 地狱 rated SSS (`boss`). `count` pieces of one of the found ones, drawn evenly.
   const CURIO_DROP = { cruise: .01, cruiseLevel: 5, boss: .1, count: 10 };
-  const rarePic = id => { const target = FURNITURE.find(f => f.id === id)?.artOf || id; const i = RARES.findIndex(r => r.id === target); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
+  const rarePic = id => { const i = RARES.findIndex(r => r.id === id); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
   // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
   const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
     + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '

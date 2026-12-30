@@ -154,7 +154,6 @@
   // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
   const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
   const furnitureIcon = f => {
-    f = f?.artOf ? (D.FURNITURE.find(x => x.id === f.artOf) || D.OUTDOOR_ITEMS.find(x => x.id === f.artOf) || f) : f;
     return f?.rug != null ? rugIcon(f.rug) : f?.pair != null
       ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
       : f && f.id in outdoorIcons

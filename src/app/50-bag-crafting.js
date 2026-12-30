@@ -62,10 +62,11 @@
     f_tireflower: [23, 52, 77, 99], f_kiln: [22, 35, 78, 99], f_lampjar: [35, 24, 65, 99], f_bench: [21, 36, 79, 99], f_piano: [18, 24, 82, 99],
     f_manhole: [23, 52, 77, 98], f_tyre: [22, 53, 78, 98], f_mosaic: [21, 52, 79, 99], f_roadsign: [21, 51, 79, 99], f_wok: [23, 33, 77, 99], f_steamer: [26, 27, 74, 99],
     f_starglobe: [25, 25, 75, 99], f_sakura: [12, 0, 87, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99],
+    f_dark_candles: [24, 29, 75, 96], f_specimen_jar: [23, 23, 76, 96], f_incense_skull: [27, 29, 72, 96], f_abyss_altar: [15, 12, 84, 96],
     // The rugs of rugs.webp (rows 2 and 3): a flat lozenge across the cell. Measure again once the picture is in.
     ...Object.fromEntries(D.FURNITURE.filter(f => f.rug != null).map(f => [f.id, [3, 22, 97, 80]])) };
   function furnPicHtml(id, w, h, unit) {
-    const raw = D.FURNITURE.find(x => x.id === id), artId = raw?.artOf || id, f = D.FURNITURE.find(x => x.id === artId), [l, t, r, b] = FURN_BOX[artId].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
+    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
     const n = rug ? 10 + f.rug : paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4, sheet = rug ? 'rugs.webp' : paired ? 'details.webp' : 'furn-icons.png';
     const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
     return `<span class="item-pic furn" style="--u:${unit};width:${u(k * (r - l))};height:${u(k * (b - t))};background-image:url('./art/${sheet}');background-size:${u(cols * k)} ${u(rows * k)};background-position:${u(-(n % cols + l) * k)} ${u(-(Math.floor(n / cols) + t) * k)}" aria-hidden="true"></span>`;

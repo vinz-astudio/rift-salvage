@@ -392,7 +392,7 @@ if (require.main === module) (async () => {
   f.state.floor = 7;
   f.state.layout = f.D.FURNITURE.map((d, i) => ({ uid: i, id: d.id, x: i % 8, y: Math.floor(i / 8) }));
   f.frames(2);
-  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null && f.rug == null && !f.artOf).length);   // rugs of rugs.webp: tests/rugs.cjs; artOf pieces temporarily share existing sprites
+  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null && f.rug == null).length);   // rugs of rugs.webp: tests/rugs.cjs
   f.state.layout = []; f.state.furnitureInv = { f_scrap_table: 48 };
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');

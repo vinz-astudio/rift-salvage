@@ -32,14 +32,14 @@ for a in art['assets']:
         assert not al[0].any() and not al[:, 0].any() and not al[:, -1].any(), (name, 'touches the cell edge')
         assert name == ('wallart.png', 7) or ((r < 110) & (g < 85) & (b < 85) & solid).sum() > 60, (name, "no dark outline")
         key = (g - np.maximum(r, b) > 90) if a['key'] == 'green' else (np.minimum(r, b) - g > 90)
-        assert (key & (al > 60)).sum() < 12, (name, 'backdrop colour left', int((key & (al > 60)).sum()))
+        assert n in a.get('violet', []) or (key & (al > 60)).sum() < 12, (name, 'backdrop colour left', int((key & (al > 60)).sum()))   # violet: cells painted violet on purpose, on a white backdrop
         if a['file'] == 'people.png':
             foot = np.where(solid.any(1))[0].max()
             assert 192 <= foot <= 196, (name, 'feet off the ground line', foot)
         sig = c.tobytes()
         assert sig not in seen, (name, 'duplicate')
         seen.add(sig)
-assert total < 11_700_000, total   # raised for the painted medals and avatar frames (medals.webp, frames.webp, .8 MB), for the fun week (.25 MB), the three curio foods with their served pictures (.05 MB), the nine rugs of rugs.webp (flat textures and their pictures, up to .3 MB), for asym-back.webp true 4-direction sprites, the five sign boards of the diner (.11 MB), the cruise poster in layers (.16 MB), the chests (.15 MB), the show of the knife duels (.6 MB), the figures that hold a dish up (.26 MB), the pointer's faces, strikes and wreaths (.15 MB), the shards and the end letters of the fights (.43 MB), the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
+assert total < 11_950_000, total   # raised for the ten dark-cuisine decorations (.2 MB), for the painted medals and avatar frames (medals.webp, frames.webp, .8 MB), for the fun week (.25 MB), the three curio foods with their served pictures (.05 MB), the nine rugs of rugs.webp (flat textures and their pictures, up to .3 MB), for asym-back.webp true 4-direction sprites, the five sign boards of the diner (.11 MB), the cruise poster in layers (.16 MB), the chests (.15 MB), the show of the knife duels (.6 MB), the figures that hold a dish up (.26 MB), the pointer's faces, strikes and wreaths (.15 MB), the shards and the end letters of the fights (.43 MB), the stove fire of the fights (.1 MB), the plated foods and vessels (1.8 MB), the codex pictures and the entrances (.35 MB), ten pieces of furniture (.17 MB), the ultra-rares (.2 MB), eighteen fine materials with their served pictures and four pieces of gear (.25 MB)
 sheet = Image.open(root / 'art/plate.jpg').convert('RGBA').resize((1600, 2400))
 y = 0
 for f in ('people.png', 'furn.png', 'icons.png'):

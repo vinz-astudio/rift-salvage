@@ -257,7 +257,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
   const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
   const furnitureIcon = f => {
-    f = f?.artOf ? (D.FURNITURE.find(x => x.id === f.artOf) || D.OUTDOOR_ITEMS.find(x => x.id === f.artOf) || f) : f;
     return f?.rug != null ? rugIcon(f.rug) : f?.pair != null
       ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
       : f && f.id in outdoorIcons
@@ -4317,10 +4316,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_tireflower: [23, 52, 77, 99], f_kiln: [22, 35, 78, 99], f_lampjar: [35, 24, 65, 99], f_bench: [21, 36, 79, 99], f_piano: [18, 24, 82, 99],
     f_manhole: [23, 52, 77, 98], f_tyre: [22, 53, 78, 98], f_mosaic: [21, 52, 79, 99], f_roadsign: [21, 51, 79, 99], f_wok: [23, 33, 77, 99], f_steamer: [26, 27, 74, 99],
     f_starglobe: [25, 25, 75, 99], f_sakura: [12, 0, 87, 99], f_fryer: [23, 31, 77, 99], f_grill: [24, 19, 76, 99], f_solar: [26, 8, 74, 99], f_pulse: [32, 13, 68, 99],
+    f_dark_candles: [24, 29, 75, 96], f_specimen_jar: [23, 23, 76, 96], f_incense_skull: [27, 29, 72, 96], f_abyss_altar: [15, 12, 84, 96],
     // The rugs of rugs.webp (rows 2 and 3): a flat lozenge across the cell. Measure again once the picture is in.
     ...Object.fromEntries(D.FURNITURE.filter(f => f.rug != null).map(f => [f.id, [3, 22, 97, 80]])) };
   function furnPicHtml(id, w, h, unit) {
-    const raw = D.FURNITURE.find(x => x.id === id), artId = raw?.artOf || id, f = D.FURNITURE.find(x => x.id === artId), [l, t, r, b] = FURN_BOX[artId].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
+    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
     const n = rug ? 10 + f.rug : paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4, sheet = rug ? 'rugs.webp' : paired ? 'details.webp' : 'furn-icons.png';
     const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
     return `<span class="item-pic furn" style="--u:${unit};width:${u(k * (r - l))};height:${u(k * (b - t))};background-image:url('./art/${sheet}');background-size:${u(cols * k)} ${u(rows * k)};background-position:${u(-(n % cols + l) * k)} ${u(-(Math.floor(n / cols) + t) * k)}" aria-hidden="true"></span>`;
@@ -8501,7 +8501,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'rug', 'wall'];
   const LOOK_TABS = ['look', 'front'];
   const SHEET_TABS = [...FURNITURE_TABS, ...LOOK_TABS];
-  const buildPic = f => FURN_BOX[f.artOf || f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
+  const buildPic = f => FURN_BOX[f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
   function liftSheet(on) {
     const was = $('buildPanel').classList.contains('up');
     $('buildPanel').classList.toggle('up', on);
@@ -8531,9 +8531,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
     const count = `<small class="tray-count">${_t`已放 ${placed}`}</small>`;
-    const pic = !ready && FURN_BOX[f.artOf || f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
+    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
     const wallDesc = _t`占 ${f.wide} 段墙` + (f.darkLure ? _t` · 暗黑客 +${Math.round(f.darkLure * 100)}%` : '') + (f.darkDrain ? _t` · 耐心消耗 +${Math.round(f.darkDrain * 100)}%` : '');
-    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.artOf || f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? wallDesc : out ? f.desc : f.bonusText}</span>${
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? wallDesc : out ? f.desc : f.bonusText}</span>${
       ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
