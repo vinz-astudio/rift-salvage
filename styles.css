@@ -1427,7 +1427,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 /* The player's card: face, frames and medals (honors.js draws them, --s is their size) */
 .social-btn[hidden]{display:none}
 /* The player's face in the top bar. The key is larger than the picture, so a thumb hits it. */
-.me-box{flex:none;align-self:flex-start;width:var(--me,54px);height:var(--me,54px);margin:-2px 0 -20px -4px}
+.me-box{--fo:calc(var(--me,54px) * .155);flex:none;align-self:flex-start;width:var(--me,54px);height:var(--me,54px);margin:calc(var(--fo) - 2px) calc(var(--fo) * -.2) calc(-20px - var(--fo)) calc(var(--fo) - 4px)}   /* the frame hangs 15.5% over the face: the whole is moved down and in so its top stays on screen, and the row below does not move */
 .me-box .key-wrap{display:grid}
 .me-key{position:relative;display:block;width:100%;height:var(--me,54px);padding:0;background:none;border:0;cursor:pointer}
 .me-key:active{transform:scale(.95)}
@@ -1458,8 +1458,18 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .face i{position:absolute;inset:10%;border-radius:50%;background:#4a5a66 url('./art/people.png') no-repeat;background-size:calc(var(--s) * 9.6) calc(var(--s) * 4.8);background-position:calc(var(--s) * (-1.2 * var(--c) - .19)) calc(var(--s) * (-1.2 * var(--r) - .02))}
 .face svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .medal{height:calc(var(--s) * 1.18)}
-.medal svg{display:block;width:100%;height:100%}
-.medal em{position:absolute;left:0;right:0;top:calc(var(--s) * .72);transform:translateY(-50%);text-align:center;font-style:normal;line-height:1;font-size:calc(var(--s) * .4)}
+/* Painted sheets: art/frames.webp 6 x 4 (the hole is 55% of a cell, shown at 72% of --s, so the cell is 131% of --s and centred on the picture), art/medals.webp 8 x 4. */
+.frame-pic{position:absolute;inset:-15.45%;pointer-events:none;background:url('./art/frames.webp') calc(var(--x) * 100% / 5) calc(var(--y) * 100% / 3) / 600% 400% no-repeat}
+.medal-pic{position:absolute;inset:0;background:url('./art/medals.webp') calc(var(--x) * 100% / 7) calc(var(--y) * 100% / 3) / 800% 400% no-repeat}
+/* The frame reaches 15.5% of --s past the box: room for it where the picture sits close to an edge or to text. */
+.my-card .face,.frame-pick .face{margin:calc(var(--s) * .155)}
+.diner-face .face{margin:calc(var(--s) * .155) calc(var(--s) * .155) calc(var(--s) * .155) calc(var(--s) * .08)}
+.friend-card .face{margin-right:5px}
+.visit-who{padding:4px 5px}
+.rank-mine .face{margin-left:4px}
+.rank .face{margin-right:3px}
+.duel-vs-face{padding:8px}
+body:has(.me-box .frame-pic) .help-btn[data-help="@stage"]{position:relative;top:6px}   /* the longest frames hang a few pixels onto the row below */
 .medals{display:inline-flex;gap:6px;flex:none}
 .friend-card:has(.friend-who){flex-wrap:wrap}
 .friend-who{flex:1 1 120px;min-width:0;overflow-wrap:anywhere}
@@ -2528,11 +2538,11 @@ html.turned-left body { transform: translate(-50%, -50%) rotate(-90deg); }
 .podium-spot{display:flex;flex-direction:column;align-items:center;min-width:0;padding:0;border:0;background:none;color:#4a2620;font:inherit;text-align:center}
 button.podium-spot{cursor:pointer}button.podium-spot:active .podium-stand{transform:translateY(2px)}
 .podium-spot.p1{order:2}.podium-spot.p2{order:1}.podium-spot.p3{order:3}
-.podium-stand{position:relative;display:grid;justify-items:center;width:100%;height:92px;margin-bottom:-3px}
-.podium-stand .face{position:absolute;top:4px;--s:74px !important}
-.p1 .podium-stand{height:108px}.p1 .podium-stand .face{--s:88px !important}
+.podium-stand{position:relative;display:grid;justify-items:center;width:100%;height:100px;margin-bottom:-3px}
+.podium-stand .face{position:absolute;top:12px;--s:74px !important}
+.p1 .podium-stand{height:122px}.p1 .podium-stand .face{--s:88px !important;top:15px}
 .podium-stand .face i{background:#2b2230}
-.podium-man{--m:90px;position:absolute;bottom:0;width:var(--m);height:var(--m);background:url('./art/people.png') calc(var(--c) * 100% / 7) calc(var(--row) * 100% / 3)/800% 400% no-repeat;filter:drop-shadow(0 2px 0 #1a0f1a80)}
+.podium-man{--m:90px;position:absolute;bottom:0;width:var(--m);height:var(--m);background:url('./art/people.png') calc(var(--c) * 100% / 7) calc(var(--r) * 100% / 3)/800% 400% no-repeat;filter:drop-shadow(0 2px 0 #1a0f1a80)}
 .p1 .podium-man{--m:106px}
 .podium-block{display:flex;flex-direction:column;align-items:center;gap:2px;width:100%;height:92px;padding:5px 4px 0;border:3px solid #4a2c22;border-bottom:0;border-radius:10px 10px 0 0;background:linear-gradient(#f3f6fa 0 7px,#c3ccd8 7px)}
 .p1 .podium-block{height:108px;background:linear-gradient(#fff0b8 0 7px,#ffc95e 7px)}
@@ -2573,7 +2583,7 @@ button.rank{cursor:pointer}
 .rank-next{display:flex;flex:none;align-items:center;gap:10px;padding:8px 11px;border:2px solid #6b4a3a;border-radius:14px;background:#2b2a30}
 .rank-next > div{flex:1;min-width:0}
 .rank-next.ready{border-color:var(--green);background:#23382e}
-.rank-next:not(.ready) .medal svg{filter:grayscale(.6) brightness(.75)}
+.rank-next:not(.ready) .medal-pic{filter:grayscale(.6) brightness(.75)}
 .rank-next b{display:block;font-size:14px;color:#ffe7b8}.rank-next small{display:block;margin-top:2px;font-size:12px;line-height:1.35;color:#cdb79f}
 .rank-next .pill-btn{flex:none;min-height:44px;max-width:38%}
 @media(max-width:360px){.foes{gap:3px}.foes .rank-tab{padding-inline:0;font-size:11px;letter-spacing:-.2px}.podium{padding-inline:4px}.podium-block em{font-size:13.5px}.p1 .podium-block em{font-size:15px}.rank-mine{min-height:54px}}
@@ -2618,8 +2628,7 @@ html[lang="en"] .event-name b{font-size:min(28px,calc(7 * var(--vw)))}
 .event-goals::before,.event-goals::after{content:'';position:absolute;top:40px;left:12.5%;width:75%;height:5px;border-radius:3px;background:#120e17}
 .event-goals::after{width:calc(25% * max(0,var(--met) - 1));background:#c58bff}
 .event-goal{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;min-width:0;padding:0 4px;text-align:center}
-.event-goal:not(.got):not(.ready) .medal svg{filter:grayscale(.8) brightness(.6)}
-.event-goal:not(.got):not(.ready) .medal em{opacity:.45}
+.event-goal:not(.got):not(.ready) .medal-pic{filter:grayscale(.8) brightness(.6);opacity:.45}
 .event-goal b{margin-top:7px;font-size:15px;line-height:1.25;color:#ffe7b8}
 .event-goal small{font-size:12px;line-height:1.3;color:var(--muted)}
 .event-state{display:grid;align-content:end;justify-items:center;flex:1;width:100%;padding-top:6px;font-size:13px;font-weight:800;line-height:1.3}
