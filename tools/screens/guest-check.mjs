@@ -1,7 +1,7 @@
 // A guest sees every feature that needs an account, is led to Google, and comes back to that feature.
 //   node tools/screens/guest-check.mjs [outDir] [zh|en] [width] [height]      needs Chrome (another place: CHROME=/path/to/chrome)
 import assert from 'node:assert/strict'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { open, sleep } from './cdp.mjs';
+import { open, sleep, discard } from './cdp.mjs';
 const [out = fs.mkdtempSync(path.join(os.tmpdir(), 'rift-guest-')), lang = 'zh', width = 390, height = 844] = process.argv.slice(2);
 const here = path.dirname(fileURLToPath(import.meta.url)), port = 8200 + process.pid % 700, url = `http://127.0.0.1:${port}/`;
 const server = spawn(process.execPath, [here + '/serve.mjs', path.join(here, '../..'), here + '/mock-cloud.js', port]); process.on('exit', () => server.kill()); await sleep(700);
@@ -25,7 +25,7 @@ async function guest(kind, play) {
     await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 4321; s.open.all = true; if (s.social?.mail) s.social.mail = []; s.floor = RIFT_DATA.FLOORS.length - 1; s.rep = 50; document.dispatchEvent(new Event('pointerdown', { bubbles: true })); RIFT_GAME.save(); })()`);
     await p.quiet();   // the last floor has reached every scene of the diner's story: none of them may stand in the way
     await play(p); assert.deepEqual(p.logs, []);
-  } finally { p.close(); }
+  } finally { await p.close(); }
 }
 const PLACES = {
   stroll: { go: ['#btnStroll'], key: '#joinGo', there: seen('#visitBar') + ` && !${seen('#socialModal.open')}` },
@@ -63,4 +63,5 @@ const jobs = [
 const n = jobs.length, faults = [];
 await Promise.all([1, 2, 3].map(async () => { while (jobs.length) { const i = n - jobs.length, job = jobs.shift(); await job().catch(e => faults.push(`${i}: ${e.message}`)); } }));
 if (faults.length) { console.error(faults.join('\n')); process.exit(1); }
-console.log(`Guests passed: ${n} ways, pictures in ${out}`); process.exit(0);
+if (!process.argv[2]) discard(out);   // a folder of our own making: its pictures are only needed when something failed
+console.log(`Guests passed: ${n} ways` + (process.argv[2] ? `, pictures in ${out}` : '')); process.exit(0);

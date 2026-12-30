@@ -24,4 +24,4 @@ try {
   assert(done.was && done.name === '霓虹暖胃大锅 Neon Pot' && done.saved === done.name && done.shown && done.n === 1 && done.closed && done.over <= 0, JSON.stringify(done));
   assert.deepEqual(p.logs, []);
   console.log('Renaming passed', JSON.stringify(done));
-} finally { p.close(); }
+} finally { await p.close(); }

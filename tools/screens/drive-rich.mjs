@@ -25,4 +25,4 @@ try {
   await js(`document.getElementById('raidTry')?.click()`); await sleep(3500); await shot('battle');
   console.log('done rich', lang);
 } catch (e) { console.log('ERR', e.message); }
-finally { fs.writeFileSync(`${out}/${lang}-rich-report.json`, JSON.stringify(report, null, 1)); fs.writeFileSync(`${out}/${lang}-rich-geo.json`, JSON.stringify(geo)); fs.writeFileSync(`${out}/${lang}-rich-spill.json`, JSON.stringify(spill, null, 1)); console.log(p.logs.join('\n')); p.close(); }
+finally { fs.writeFileSync(`${out}/${lang}-rich-report.json`, JSON.stringify(report, null, 1)); fs.writeFileSync(`${out}/${lang}-rich-geo.json`, JSON.stringify(geo)); fs.writeFileSync(`${out}/${lang}-rich-spill.json`, JSON.stringify(spill, null, 1)); console.log(p.logs.join('\n')); await p.close(); }

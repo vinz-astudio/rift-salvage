@@ -31,4 +31,4 @@ try {
   await tap('btnModeMap'); await p.shot('routes');
   assert.equal(p.logs.length,0);
   console.log('Touch harvest, feed, planting, 4 repairs and stage change passed');
-} finally { console.log(p.logs); p.close(); }
+} finally { console.log(p.logs); await p.close(); }

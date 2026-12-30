@@ -3,7 +3,7 @@
 // 1. A new player: every page opened, one fight.
 // 2. Old saves (tests/saves, written by the versions they are named after): each loads, and nobody loses gold, fame, goods, dishes, staff or furniture.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
-import { open, sleep } from './screens/cdp.mjs';
+import { open, sleep, discard } from './screens/cdp.mjs';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), faults = [], absent = new Set();
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' };
 const server = http.createServer((q, r) => {
@@ -16,7 +16,8 @@ const game = async (name, play) => {
   const p = await open({ out, lang: 'zh', ios: true, url, args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
   const press = async (sel, ms = 350) => { const there = await p.js(`(() => { const k = document.getElementById(${JSON.stringify(sel)}) || document.querySelector(${JSON.stringify(sel)}); k?.click(); return !!k; })()`); if (!there) faults.push(`${name}: no key ${sel}`); await sleep(ms); };
   try { await play(p, press); } catch (e) { faults.push(`${name}: ${e.message}`); }
-  faults.push(...new Set(p.logs.map(l => `${name}: ${l.slice(0, 500)}`))); p.close(); console.log(name, 'done');
+  faults.push(...new Set(p.logs.map(l => `${name}: ${l.slice(0, 500)}`))); await p.close(); console.log(name, 'done');
+  if (fs.readdirSync(out).length) faults.push(`${name}: the browser left files in ${out}`);
 };
 await game('new player', async (p, press) => {
   await p.enter();
@@ -108,7 +109,7 @@ for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
     await p.enter(); await sleep(1500);
   });
 }
-server.close();
+server.close(); discard(out);
 for (const f of absent) faults.push('missing file ' + f);
 if (faults.length) { console.error('\n' + faults.join('\n')); process.exit(1); }
 console.log('smoke ok'); process.exit(0);
