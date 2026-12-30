@@ -1942,7 +1942,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           visitorActor = { ...way[0], uid: due.uid, id: due.who, quest: due.quest, passing: due.passing, walk: 0, path: way.slice(1), stage: 'come', waited: 0, flip: false, back: true };
         }
         if (visitorActor) {
-          const a = visitorActor, sits = SIT.includes(a.id) || SIT_LOOKS.includes(a.id), still = talking(a);
+          const a = visitorActor, sits = SIT.includes(a.id) || SIT_LOOKS.includes(a.id) || SIT_WALKERS.includes(a.id), still = talking(a);
           const free = sits ? tables.findIndex((tb, i) => !st.seats?.[i] && !dirtySet.has(i)) : -1, tb = tables[free];
           let arrived = still ? !a.path.length : advance(a, dt * 2.6);
           if (a.stage === 'come' && arrived && !still) { a.stage = 'look'; a.pause = 2; }
@@ -1971,6 +1971,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (walking) a.walk += dt * 12;
           meet(a, 'visitor');
           objects.push({ z: a.x + a.y, draw: () => person(a, walking && !reduced, sitting, false, false, !walking && !sitting) });
+          if (sitting && a.back) objects.push({ z: a.x + a.y - .03, draw: () => farFoot(a) });   // under the stool, as for a guest
           const vp = px(a.x, a.y);
           labels.push(() => glint(vp.x + 9, vp.y - (sitting ? 44 : 48)));
         }

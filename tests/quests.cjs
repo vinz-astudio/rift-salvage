@@ -135,21 +135,29 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert(fs.readFileSync('src/app/C0-account-gm.js', 'utf8').includes('QU.merge('), 'the account merges the quests');
   }
 
-  // ---- 9. The visit: it walks in, can be tapped, and counts only when read to the end. Without a sitting picture to the counter, with one at a table.
-  async function call(who, id) {
+  // ---- 9. The visit: it walks in, can be tapped, and counts only when read to the end. At a free table they sit; with none free they stand at the counter.
+  // turn: which way the tables stand; 2 puts the stool where the sitter is seen from behind.
+  async function call(who, id, { full = false, turn = 0 } = {}) {
     now = noon;
     const v = game(); ready(v); v.state.floor = 3;
     const Q = v.QU, lines = Q.byId[id].thanks.lines.map(l => l[0]);
     v.state.quests.on[id] = { step: Q.byId[id].steps.length, n: 0, at: 1 };
+    for (const n of v.state.layout) if (n.id === 'f_scrap_table') n.rot = turn;
+    if (full) v.state.dirtyTables = [0, 1, 2, 3, 4, 5, 6, 7];
     await v.open();
-    const sheet = who > 15 ? 'travelers.webp' : 'people.png', seat = who === 14;
+    // The sitting picture of each and its column: sit.png for the diner's guests, sit-walkers.webp for the people of the street.
+    const sheet = who > 15 ? 'travelers.webp' : 'people.png', seat = !full, [sitSheet, sitCol] = { 14: ['sit.png', 4], 5: ['sit-walkers.webp', 0], 17: ['sit-walkers.webp', 1] }[who];
+    let far = 0, sat = 0;
     let seen = null;
     for (let i = 0; i < 900; i++) {
       v.frames(1);
-      const hit = v.calls.filter(c => c.at?.[0] && (seat ? (c[0] === 'sit.png' && c[1] === 4 * 200) : (c[0] === sheet && (who > 15 ? c[1] === (who - 16) * 400 || c[1] === (who - 16) * 400 + 200 : c[1] === who % 8 * 200) && (who > 15 || Math.floor(c[2] / 400) === Math.floor(who / 8))))).at(-1);
+      if (v.calls.some(c => c[0] === sitSheet && c[1] === sitCol * 200)) { sat++; if (v.calls.some(c => c[0] === 'sit-feet.webp')) far++; }
+      const hit = v.calls.filter(c => c.at?.[0] && (seat ? (c[0] === sitSheet && c[1] === sitCol * 200) : (c[0] === sheet && (who > 15 ? c[1] === (who - 16) * 400 || c[1] === (who - 16) * 400 + 200 : c[1] === who % 8 * 200) && (who > 15 || Math.floor(c[2] / 400) === Math.floor(who / 8))))).at(-1);
       if (hit) seen = hit;
     }
     assert(seen, who + ': ' + (seat ? 'sits down' : 'is in the diner'));
+    assert(full ? !sat : sat, who + (full ? ': no free table, stands' : ': sits'));
+    assert.equal(far > 0, seat && turn === 2, who + ': the far foot from behind only');
     const canvas = v.get('restCanvas'), tap = () => {
       const [x, y] = seen.at, m = seen.m, e = { pointerId: 1, isPrimary: true, button: 0, clientX: (m[0] * x + m[4]) * 390 / canvas.width, clientY: (m[3] * (y - 60) + m[5]) * 585 / canvas.height, target: canvas, preventDefault() {} };
       canvas.on.pointerdown(e); canvas.on.pointerup(e); v.said.length = 0; v.frames(2);
@@ -162,9 +170,11 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert(v.state.quests.done.includes(id), who + ': read to the end'); assert(!v.state.quests.on[id]);
     return v;
   }
-  const counter = await call(5, 'sea');
+  const counter = await call(5, 'sea', { full: true });
+  await call(17, 'blank', { full: true });
   await call(14, 'penman');
-  await call(17, 'blank');
+  await call(5, 'sea'); await call(17, 'blank');
+  await call(5, 'sea', { turn: 2 }); await call(17, 'blank', { turn: 2 });
   // Afterwards they remember: the first tap is such a line, for the picture and for whoever is linked to it.
   {
     for (const who of [5, 2]) {
