@@ -187,7 +187,8 @@
     const way = toPage('rest', 'btnKitchen', 'kitchen', 'market', _t('后厨管理'), _t('食材市场'));
     if (way) return way;
     // This hour's market may hold none of what the menu needs. Then it is ordered.
-    if (has('#btnBuyOnce:not(:disabled)')) return ['#btnBuyOnce', _t('点「按菜谱采购一次」')];
+    // The key lies in a fold, which is closed at first: then the light is on its title.
+    if (has('#btnBuyOnce:not(:disabled)')) return has('[data-fold="market"]:not([open]) #btnBuyOnce') ? ['[data-fold="market"] summary', _t('点开「按菜谱采购」')] : ['#btnBuyOnce', _t('点「按菜谱采购一次」')];
     if (!has('[data-order-tab="1"].on')) return ['[data-order-tab="1"]', _t('这一轮没有要的，点「指定订货」')];
     if (!has('[data-order-cat="menu"].on')) return ['[data-order-cat="menu"]', _t('点「菜谱需要」')];
     return has('[data-order-id]:not(:disabled)') ? ['[data-order-id]:not(:disabled)', _t('订一样菜单要用的食材')] : ['', _t('金币不够，等客人结账再来')];

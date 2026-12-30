@@ -3579,6 +3579,7 @@ window.RIFT_EN = {
   "看完结果，点卡片上的按钮": "Read the result, then tap its button",
   "点「学会」或「升级」": "Tap to learn or upgrade",
   "点「按菜谱采购一次」": "Tap to buy by recipe once",
+  "点开「按菜谱采购」": "Tap \"Buy by recipe\"",
   "补满厨房的食材": "Stock up the kitchen",
   "缺料时客人点不到菜，会不高兴地离开，评分就会降。": "Without food, guests leave unhappy and your rating drops.",
   "连续两圈不出手会被打。先练习，不花能源。": "Two turns without a hit and it strikes. Practice is free.",
