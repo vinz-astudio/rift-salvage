@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict');
+(async()=>{
+ const {verify,plan,conflicts}=await import('../tools/impact.mjs');
+ assert.deepEqual(verify(),[]);
+ assert.equal(plan(['README.md']).mode,'docs');
+ assert.equal(plan(['README.md'],true).mode,'full');
+ for(const f of ['app.js','new.js','art/items.webp','src/app/A7-quests.js','sw.js','tests/quests.cjs'])
+   assert.equal(plan(['README.md',f]).mode,'full');
+ assert(plan(['quests.js']).affected.includes('src/app/A7-quests.js'));
+ assert(plan(['src/app/A7-quests.js']).first.includes('tests/quests.cjs'));
+ assert(conflicts(['app.js'],['app.js']).length);
+ assert(conflicts(['story.js'],['lessons.js']).length);
+ assert.deepEqual(conflicts(['README.md'],['story.js']),[]);
+ console.log('impact index ok');
+})().catch(e=>{console.error(e);process.exitCode=1});
