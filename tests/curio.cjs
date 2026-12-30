@@ -12,7 +12,7 @@ function boot(db = {}) {
     localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: f => (frames.set(++raf, f), raf), cancelAnimationFrame: id => frames.delete(id), wall: () => now });
   let seed = 7; c.dice = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   vm.runInContext('Date.now = () => wall(); Math.random = () => globalThis.__rnd ?? dice()', c);
-  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'events', 'duel', 'app']) {
+  for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, adventure, saveState, mode: setMainMode, make: workMaker, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, normalize: normalizeExplore, capture(t) { activeTarget = t; onCaptureSuccess(t); }, curioDrop, lose: loseOrder, swapDay: refreshSwaps, reroll: changeSwap, offer: generateMerchantOffer, market: refreshMaterialMarket, quote, orderIn, canOrder, ways: itemWays, CODEX, codexBook, stockRows, get target() { return activeTarget; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
