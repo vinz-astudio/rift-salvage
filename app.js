@@ -187,6 +187,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
     fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
+    closed: false,          // the player's manual switch: close the diner to new guests
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
@@ -622,6 +623,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!a || !save.cruiseActive || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
+    save.closed = !!save.closed;
     if (!save.equip || typeof save.equip !== 'object') save.equip = {};
     if (!Array.isArray(save.ownedEquip)) save.ownedEquip = [];
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.
@@ -5505,7 +5507,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
     if (!ready.length) loseOrder(dishes);
-    if (!ready.length && state.autoClose) return false;   // closing: nobody is blamed
+    if (!ready.length && (state.autoClose || state.closed)) return false;   // closing: nobody is blamed
     if (!ready.length) {
       pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了`, s, 'none');
       return false;
@@ -6417,16 +6419,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // With nothing on the menu the diner is closed. Missing stock keeps nobody away: guests find out at the table.
     const onMenu = affordableDishes.some(d => Object.keys(d.materials || {}).length);
     const portions = vesselCount ? affordableDishes.reduce((sum, d) => sum + portionsOf(d), 0) : 0;
-    // 'shop': the boss, with no chef at work, closes the diner to go and buy food.
-    const shut = onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
+    // 'manual': closed by the player; 'shop': the boss, with no chef at work, closes the diner to go and buy food.
+    const shut = state.closed ? 'manual' : onMenu && state.errand?.who === BOSS ? 'shop' : onMenu && state.autoClose && !portions;
     if (shut !== (state.shut || false)) {
       const shopped = shut === 'shop' || state.shut === 'shop' && !shut;
+      const manual = shut === 'manual' || state.shut === 'manual' && !shut;
       state.shut = shut;
-      if (onMenu && state.autoClose && !shopped) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
+      if (onMenu && state.autoClose && !shopped && !manual) pushEvent(shut ? _t('🔒 食材或器皿用完，自动停业') : _t('🔓 又有菜可做，恢复营业'));
       changed = true;
     }
     // Closed for lack of food: guests who would have come still count as lost orders, about as many as the tables could serve.
-    if (shut && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
+    if (shut && shut !== 'manual' && Math.random() < Math.min(guestsPerHour() / 3600, maxSeats / D.FOOTFALL.visitSec)) loseOrder(affordableDishes);
     doorOpen = onMenu && !shut;
     if (doorOpen) {
       stepGuests(live);
@@ -7180,7 +7183,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       html += `<div class="rec-desc" style="color:#ffbd6b;">` + _t`⚠️ 可售食材仅够 ${totalPortions} 份。客人点不到菜会离开，还会扣名声。可以打开「缺料自动停业」` + `</div>`;
     }
     html += skipNote();
-    html += _t`<div class="rep-box" style="font-size:12px;"><span>${state.shut ? '🔒' : '🍽️'} <b>缺料自动停业</b><small>无菜时暂停接客，保住名声。补料后恢复。</small></span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (state.shut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
+    const autoShut = state.shut === true;
+    html += _t`<div class="rep-box" style="font-size:12px;"><span>${autoShut ? '🔒' : '🍽️'} <b>缺料自动停业</b><small>无菜时暂停接客，保住名声。补料后恢复。</small></span><button class="pill-btn ${state.autoClose ? 'ok' : ''}" id="btnAutoClose" aria-pressed="${state.autoClose}">${state.autoClose ? (autoShut ? _t('停业中') : _t('已开启')) : _t('已关闭')}</button></div>`;
     const wireAutoClose = () => { if ($('btnAutoClose')) $('btnAutoClose').onclick = () => { state.autoClose = !state.autoClose; noteGuide('autoclose'); saveState(); renderRestaurantMenu(); }; };
     if (!state.dishes.length) {
       $('restMenuPane').querySelectorAll('canvas[data-plate]').forEach(cv => { cv.width = 0; });   // phones free the old picture at once
@@ -7293,7 +7297,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const fact = (name, n) => `<div><small>${name}</small><b>${n}</b></div>`, key = (kind, name, n) => `<span class="${kind}">${name} <b>${short(n)}</b></span>`;
     // A lost reason: how many times and how many points; only the points when part of the hour was saved without counts.
     const loss = (kind, name) => { const n = fame.hour.times[kind], p = fame.hour[kind]; return `<span class="${kind}">${name} <b>${n == null ? '−' + short(p) : _t`${n} 次 · ${p ? '−' + short(p) : '0'}`}</b></span>`; };
-    const warn = vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
+    const warn = state.closed ? _t('已手动打烊，不接待新客人') : vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
     // The rating (D.FAME): its score in three parts, what it deserves, and which way the reputation goes. Always the same rows, so the height stays.
     const r = readRating(), goal = D.FAME.deserved(r.score), drift = D.FAME.pull(state.rep, r.score), weak = D.FAME.weakest(r);
     const part = (name, n, most) => `<div class="rating-row"><span>${name}</span><div class="books-bar" aria-hidden="true"><i class="left" style="width:${100 * n / most}%"></i></div><b>${Math.round(n)}/${most}</b></div>`;
@@ -7302,7 +7306,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
         <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
-          <div><h3>${D.getRepTitle(state.rep)}</h3><p><i class="coin rep"></i><b>${D.money(state.rep)}</b></p><p>${_t('每单最多')} ${COIN}<b>${D.money(D.getMaxAcceptablePrice(state.rep))}</b></p></div></div>
+          <div><h3>${D.getRepTitle(state.rep)}</h3><p><i class="coin rep"></i><b>${D.money(state.rep)}</b></p><p>${_t('每单最多')} ${COIN}<b>${D.money(D.getMaxAcceptablePrice(state.rep))}</b></p></div>
+          <button class="pill-btn ${state.closed ? 'danger' : 'ok'}" id="btnToggleOpen" aria-pressed="${!state.closed}">${state.closed ? _t('已打烊') : _t('营业中')}</button></div>
         <div class="diner-books">
           <h4>${_t('金币')} · ${span(mins)}</h4>
           ${sums(_t('收入'), _t('开销'), hour.net < 0 ? _t('净亏') : _t('净赚'), COIN, [hour.in, hour.out])}
@@ -7322,9 +7327,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <p class="rating-way">${way}</p>
         </div>
         <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span>${duels ? `<span>${_t('踢馆')} <b class="${sign(duels)}">${net(duels)}</b></span>` : ''}</div>
-        <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
+        <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), state.closed ? 0 : D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
         <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : tip)}</p>
       </section>`;
+    const toggleBtn = $('btnToggleOpen');
+    if (toggleBtn) toggleBtn.onclick = () => {
+      state.closed = !state.closed;
+      state.shut = state.closed ? 'manual' : (state.shut === 'manual' ? false : state.shut);
+      pushEvent(state.closed ? _t('🔒 餐厅已打烊，暂停接待新客人') : _t('🔓 餐厅恢复营业'));
+      saveState(); updateHUD(); renderDinerInfo();
+    };
   }
   // What a big expansion asks for besides gold: [text, done]. One of them is enough.
   function floorDeeds(floor) {

@@ -224,7 +224,7 @@
   function takeOrder(i, dishes, lb, coords) {
     const s = state.seats[i], ready = getTotalVesselsInVault() ? dishes.filter(canCookDishFromVault) : [];
     if (!ready.length) loseOrder(dishes);
-    if (!ready.length && state.autoClose) return false;   // closing: nobody is blamed
+    if (!ready.length && (state.autoClose || state.closed)) return false;   // closing: nobody is blamed
     if (!ready.length) {
       pushSeatPopup(i, _t('卖完了…'), '#d9c39a'); displease(_t`😞 ${s.custName} 想点餐，但食材或器皿用完了，不满意地离开了`, s, 'none');
       return false;

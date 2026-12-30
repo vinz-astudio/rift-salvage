@@ -84,6 +84,7 @@
     rateHold: 0,            // guests still to collect before the rating moves the reputation (a save from before the rating: loadState)
     fameDay: { day: '', base: 0, lost: 0 },   // today, the reputation it began with, and what the rating has taken off today (at most D.FAME.dayShare of it)
     autoClose: false,       // the player's switch: close while nothing can be cooked
+    closed: false,          // the player's manual switch: close the diner to new guests
     checkoutQueue: [],
     posts: { boss: null, chef: null, waiter: null },
     lastStaffMin: 0,
@@ -519,6 +520,7 @@
     if (!a || !save.cruiseActive || !Number.isInteger(a.enemy) || !threats[a.enemy] ||
         !Number.isInteger(a.level) || a.level < 1 || a.level > 5) save.ambush = null;
     save.boxGold = Math.max(0, Math.floor(save.boxGold || 0));
+    save.closed = !!save.closed;
     if (!save.equip || typeof save.equip !== 'object') save.equip = {};
     if (!Array.isArray(save.ownedEquip)) save.ownedEquip = [];
     // New-dish reputation remembers what it rewarded. An old save counts the dishes it already has, without paying for them.

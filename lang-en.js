@@ -5303,5 +5303,10 @@ window.RIFT_EN = {
   "带「暗黑客」的摆设能提高暗黑食客上门率，但会加快客人耐心消耗且不加装潢分。": "Decor with \"Dark\" raises dark guest visits, but drains patience faster and adds no decor score.",
   "选一件带「暗黑客」的摆设放进餐厅": "Pick a piece marked \"Dark\" and place it in the diner",
   "装潢看店里摆了哪些家具，同一种摆两件只算一次。暗黑摆设能招来更多暗黑食客，但会加快客人耐心消耗且不加装潢分。": "Decor counts each kind of furniture once. Dark decor attracts more dark guests, but drains patience faster and adds no decor score.",
-  "「人员管理」：排早班和晚班，看体力、心情和忠诚。两班都排会累到体力归零，之后客人好评只能让心情掉得慢些，照样会掉到离职。准时领到日薪，忠诚加 1；领不到，减 30。忠诚归零就离职。": "\"Staff\": set morning/evening shifts and watch stamina, mood and loyalty. Working both shifts drains stamina to 0; guest cheers only slow mood loss, so overworked staff still quit. Pay on time: +1 loyalty; missed pay: -30. At 0 loyalty, they quit."
+  "「人员管理」：排早班和晚班，看体力、心情和忠诚。两班都排会累到体力归零，之后客人好评只能让心情掉得慢些，照样会掉到离职。准时领到日薪，忠诚加 1；领不到，减 30。忠诚归零就离职。": "\"Staff\": set morning/evening shifts and watch stamina, mood and loyalty. Working both shifts drains stamina to 0; guest cheers only slow mood loss, so overworked staff still quit. Pay on time: +1 loyalty; missed pay: -30. At 0 loyalty, they quit.",
+  "营业中": "Open",
+  "已打烊": "Closed",
+  "已手动打烊，不接待新客人": "Closed manually — no new guests",
+  "🔒 餐厅已打烊，暂停接待新客人": "🔒 Diner closed — pausing new guests",
+  "🔓 餐厅恢复营业": "🔓 Diner reopened"
 };
