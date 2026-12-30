@@ -841,7 +841,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         </div>
       </div>
       ${marks.map(row).join('')}`;
-    act('claim', renderMarks, id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(m.tier && m.frame ? _t`🏅 获得勋章和头像框「${m.name}」` : m.tier ? _t`🏅 获得勋章「${m.name}」` : _t`🏅 获得头像框「${m.name}」`); } });
+    act('claim', renderMarks, id => { const m = H.claim(st, id, G.codexBook(true)); if (m) { G.cue('loot'); G.toast(H.prize(m.id, 26) + ' ' + (m.tier && m.frame ? _t`获得勋章和头像框「${m.name}」` : m.tier ? _t`获得勋章「${m.name}」` : _t`获得头像框「${m.name}」`), true); } });
     act('show', renderMarks, id => { H.show(st, id); G.cue('tap'); });
     document.querySelectorAll('[data-goevent]').forEach(b => { b.onclick = () => openView('event'); });
   }

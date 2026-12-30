@@ -147,7 +147,7 @@
     const total = b.total.toLocaleString('en-US'), el = $('enemyLife'), done = next < 0 ? boss.goals.length : next;
     if (b.scoreShown !== total) { b.scoreShown = total; el.classList?.add?.('score'); el.innerHTML = `<small>${_t('总伤害')}</small><b>${total}</b>`; }   // two rows: one long row leaves the plate
     $('enemyHpRing').style?.setProperty?.('--hp', next < 0 ? '100' : ((b.total - low) / (boss.goals[next].need - low) * 100).toFixed(2));
-    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`🏅 达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
+    if (done > (b.marks || 0)) { b.marks = done; showRingBanner(_t`达到${boss.goals[done - 1].name}！`, '#ffe066'); cue('upgrade'); }
   }
   const changeText = (el, text) => { if (el && el.textContent !== String(text)) el.textContent = text; };
   const changeHtml = (el, html) => { if (el.madeOf !== html || html.includes('fired')) { el.madeOf = html; el.innerHTML = html; } };      // rapid taps repaint ten times a second; what stays the same is left alone, but a skill that fires again lights up again

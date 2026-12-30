@@ -305,7 +305,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const pays = place && p.week > FIRST && !p.low, cut = place > 0 && place <= 3;
         if (cut) h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
         if (pays) { (h.prizes ||= []).push({ week: p.week, place }); if (prizeOf({ place }).crown) H.crown(G.state); }
-        if (cut || pays) mail(_t`🏅 第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + (pays ? _t('奖励在「本周活动」里领取。') : ''));
+        if (cut || pays) mail(_t`第 ${p.week - FIRST + 1} 周首领狂想第 ${place} 名`, (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + (pays ? _t('奖励在「本周活动」里领取。') : ''));
         G.save();
       } catch { p.asked = false; }
     }
@@ -321,7 +321,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (cut) h.engraved = [...(h.engraved || []), { week: p.week, place }].slice(-30);
           if (!(h.prizes || []).some(x => x.board && x.week === p.week)) (h.prizes ||= []).push({ week: p.week, board: true });
           if (crown) H.crown(G.state);
-          mail(_t`🏅 第 ${p.week - FIRST + 1} 周娱乐周第 ${place} 名`, (crown ? _t('你是本周最慢打中最后一下的人，冠军头像框已经戴上，可以戴一周。') : '') + (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + _t('奖励在「本周活动」里领取。'));
+          mail(_t`第 ${p.week - FIRST + 1} 周娱乐周第 ${place} 名`, (crown ? _t('你是本周最慢打中最后一下的人，冠军头像框已经戴上，可以戴一周。') : '') + (cut ? _t('名次已经刻在你的勋章上，在「成就」里可以看到。') : '') + _t('奖励在「本周活动」里领取。'));
         }
         G.save();
       } catch { p.asked = false; }
@@ -330,7 +330,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const h = H.of(G.state), e = h.event, pay = Math.round(G.hourGold?.() || 0); if (e.week && pay > (e.pay || 0)) e.pay = pay;
       if (!h.given?.length) return;
       const got = hand();
-      mail(_t('🏅 活动勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、')) + (got ? _t`。素材已放进仓库：${got}` : '')); h.given = []; G.save();
+      mail(_t('活动勋章已经发给你'), h.given.map(id => H.MARKS.find(m => m.id === id).name).join(_t('、')) + (got ? _t`。素材已放进仓库：${got}` : '')); h.given = []; G.save();
     }
     // Hands over the materials that are owed and says what they were.
     function hand() {
@@ -389,7 +389,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function chipsOf(x, gold = '') {
       const vi = tierWord(TOP_TIER);
       return [x.hours && chip('<span class="coin"></span>', gold || _t`${x.hours} 小时收入`), x.pieces && chip('🥬', _t`食材 ×${num(x.pieces)}`), x.pick && chip('🎯', _t`自选 ${tierWord(PICKED)} ×${x.pick}`),
-        x.best && chip('🎯', _t`自选 ${vi} ×${x.best}`), x.either && chip('🎯', _t`自选 ${vi} ×${x.either}，或 ${vi} 装备 ×1`), x.gear && chip('🛡️', _t`${vi} 装备 ×1`), x.crown && chip('👑', _t('冠军头像框一周'))].filter(Boolean).join('');
+        x.best && chip('🎯', _t`自选 ${vi} ×${x.best}`), x.either && chip('🎯', _t`自选 ${vi} ×${x.either}，或 ${vi} 装备 ×1`), x.gear && chip('🛡️', _t`${vi} 装备 ×1`), x.crown && chip(H.frameIcon('champ', 22), _t('冠军头像框一周'))].filter(Boolean).join('');
     }
     const goldOf = p => p.mark >= 0 ? D.money(Math.round(prizeOf(p).hours * Math.max(PAY, p.pay || 0))) : '';
     const prizeBox = () => (H.of(G.state).prizes || []).map((p, i) => `<div class="event-prize"><div><b>🎁 ${prizeName(p)}</b><div class="prize-chips">${chipsOf(prizeOf(p), goldOf(p))}</div></div><button class="pill-btn ok" data-eprize="${i}">${choicesOf(prizeOf(p)).length ? _t('去挑选') : _t('领取')}</button></div>`).join('');
@@ -475,7 +475,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el('eventAdvice').onclick = () => { H.of(st).kit = advise(ev); G.cue('tap'); keep(); };
       document.querySelectorAll('[data-ering]').forEach(b => { b.onclick = () => { H.of(st).ring = b.dataset.ering; G.cue('tap'); keep(); }; });
       document.querySelectorAll('[data-eslot]').forEach(b => { b.onclick = () => openKit(+b.dataset.eslot); });
-      document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(_t`🏅 获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : '')); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
+      document.querySelectorAll('[data-eclaim]').forEach(b => { b.onclick = () => { if (claim(st, b.dataset.eclaim)) { const got = hand(); G.cue('loot'); G.toast(H.prize(b.dataset.eclaim, 26) + ' ' + _t`获得勋章「${H.MARKS.find(m => m.id === b.dataset.eclaim).name}」` + (got ? _t('，素材已放进仓库') : ''), true); if (got) last = _t`获得素材：${got}`; boards.paint(); keep(); } }; });
       document.querySelectorAll('[data-eprize]').forEach(b => { b.onclick = () => openPrize(H.of(st).prizes[+b.dataset.eprize]); });
       document.querySelectorAll('[data-eall]').forEach(b => { b.onclick = () => { all = !!b.dataset.eall; failed = false; G.cue('tap'); draw(); load(); }; });
       boards.bind();

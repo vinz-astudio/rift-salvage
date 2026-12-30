@@ -14,7 +14,12 @@ const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === 
 // Every mark can be drawn and each frame looks different.
 assert.equal(H.medals.length, 31); assert.equal(H.frames.length, 24); assert.equal(new Set(H.MARKS.map(m => m.id)).size, H.MARKS.length);
 assert.equal(new Set(H.frames.map(m => H.face(8, m.frame, 40))).size, 24); for (const m of H.frames) { assert.equal(m.frame, m.id, 'a frame is named after its mark'); assert.notEqual(H.face(8, m.id, 40), H.face(8, '', 40)); }
-for (const m of H.medals) assert(H.medal(m.id, 30).includes(m.ico));
+// Each medal and frame takes its own cell of the painted sheets: the cells are all different and none lies outside the grid.
+const cells = (list, html, cols, rows) => list.map(m => { const [, x, y] = html(m).match(/--x:(\d+);--y:(\d+)/); assert(+x < cols && +y < rows, m.id); return x + ',' + y; });
+assert.equal(new Set(cells(H.medals, m => H.medal(m.id, 30), 8, 4)).size, 31);
+assert.equal(new Set(cells(H.frames, m => H.face(8, m.frame, 40), 6, 4)).size, 24);
+for (const m of H.medals) assert(H.medal(m.id, 30).startsWith(`<span class="medal" title="${m.name}" style="--s:30px">`) && !('ico' in m));
+assert(!H.face(8, '', 40).includes('frame-pic') && H.face(8, '', 40).includes('<svg') && !H.face(8, 'nope', 40).includes('frame-pic'), 'no frame keeps the thin ring');
 
 // Closed until the last floor: nothing to claim, and boss times before that do not count.
 // The player's pages are there from the start; boards say how far away they are, and nothing can be claimed.

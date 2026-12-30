@@ -161,12 +161,12 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     // Everybody on the board (a hit at least) gets the one prize; places 1 to 3 are engraved; only the first place with a win wears the crown.
     same(await play(F.score(3, 14000), [F.score(3, 9000), F.score(2, 15000)]), { crown: true, mails: 1, prizes: 1, engraved: 1, asked: true });
     same(last.st.honors.prizes, [{ week: W, board: true }]); same(last.st.honors.engraved, [{ week: W, place: 1 }]);
-    assert.equal(last.mails[0][0], '🏅 第 3 周娱乐周第 1 名'); assert(last.mails[0][1].includes('冠军头像框') && last.mails[0][1].includes('名次已经刻在') && last.mails[0][1].includes('奖励在「本周活动」里领取'));
+    assert.equal(last.mails[0][0], '第 3 周娱乐周第 1 名'); assert(last.mails[0][1].includes('冠军头像框') && last.mails[0][1].includes('名次已经刻在') && last.mails[0][1].includes('奖励在「本周活动」里领取'));
     same(await play(F.score(3, 9000), [F.score(3, 14000)]), { crown: false, mails: 1, prizes: 1, engraved: 1, asked: true }, 'second place: the prize and the line, no crown');
-    same(last.st.honors.engraved, [{ week: W, place: 2 }]); assert.equal(last.mails[0][0], '🏅 第 3 周娱乐周第 2 名'); assert(!last.mails[0][1].includes('冠军'));
+    same(last.st.honors.engraved, [{ week: W, place: 2 }]); assert.equal(last.mails[0][0], '第 3 周娱乐周第 2 名'); assert(!last.mails[0][1].includes('冠军'));
     same(await play(F.score(2, 15000), [F.score(2, 9000), F.score(1, 9000)]), { crown: false, mails: 1, prizes: 1, engraved: 1, asked: true }, 'first place without a win: no crown, but the board prize and the line');
     same(await play(F.score(1, 100), [F.score(3, 9000), F.score(3, 8000), F.score(2, 15000)]), { crown: false, mails: 1, prizes: 1, engraved: 0, asked: true }, 'fourth place: the prize, no line');
-    assert.equal(last.mails[0][0], '🏅 第 3 周娱乐周第 4 名'); assert(!last.mails[0][1].includes('名次已经刻在'));
+    assert.equal(last.mails[0][0], '第 3 周娱乐周第 4 名'); assert(!last.mails[0][1].includes('名次已经刻在'));
     same(await play(0, [F.score(3, 1000)]), { crown: false, mails: 0, prizes: 0, engraved: 0, asked: true }, 'not on the board: nothing');
     same(await play(F.score(3, 14000), [150000, 12345]), { crown: true, mails: 1, prizes: 1, engraved: 1, asked: true }, 'lines of damage are dropped');
     same(await play(F.score(3, 14000), [], st => { st.honors.prizes = [{ week: W, board: true }]; }), { crown: true, mails: 1, prizes: 1, engraved: 1, asked: true }, 'one prize for a week, not two');

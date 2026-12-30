@@ -88,6 +88,8 @@ const PRECACHE_URLS = [
   './art/plating-food.webp',
   './art/plating-vessels.webp',
   './art/kit.webp',
+  './art/frames.webp',
+  './art/medals.webp',
   './art/heat.webp',
   './art/shards.webp',
   './art/tap.webp',
