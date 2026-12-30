@@ -1828,7 +1828,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The store holds GEAR_ROOM pieces, made and random ones alike; what is worn takes no place. Taking a piece off, and the few made pieces that are
     // gifts, may go over it. Random pieces beyond it wait in gearWait: they cannot be worn, and move in by themselves, the oldest first, as soon as there is room.
     const waiting = () => (Array.isArray(adv().gearWait) ? adv().gearWait : (adv().gearWait = []));
-    const gearCount = () => { const worn = Object.values(adv().equip || {}); return rolledBag().filter(x => !worn.includes(x.uid)).length + Object.keys(gearBag()).reduce((n, id) => n + (D.EQUIP_ITEMS[id] ? gearBag()[id] : 0), 0); };
+    const gearCount = () => { const worn = Object.values(adv().equip || {}); return rolledBag().filter(x => !worn.includes(x.uid)).length + Object.keys(gearBag()).reduce((n, id) => n + (D.EQUIP_ITEMS[id] && !D.EQUIP_ITEMS[id].rare ? gearBag()[id] : 0), 0); };   // an ultra-rare piece takes no place
     function settleGear() {
       const come = waiting().splice(0, Math.max(0, GEAR_ROOM - gearCount()));
       for (const eq of come) { rolledBag().push(eq); markNew(adv(), eq.uid); }
@@ -1881,8 +1881,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const partsText = (parts, ico = d => d.ico) => Object.entries(parts).map(([id, n]) => ico(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、'));
     // Locked pieces ([uid of a random-affix piece, or the id of a made one]) are never taken apart, by hand or in bulk.
     const locks = () => (Array.isArray(adv().locked) ? adv().locked : (adv().locked = []));
-    const isLocked = id => locks().includes(id);
-    function toggleLock(id) { const l = locks(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); api.save(); return i < 0; }
+    // An ultra-rare piece is the only one there is: it counts as locked for good, so no way of taking apart reaches it.
+    const forever = id => !!D.EQUIP_ITEMS[id]?.rare;
+    const isLocked = id => forever(id) || locks().includes(id);
+    function toggleLock(id) { if (forever(id)) return true; const l = locks(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); api.save(); return i < 0; }
     // The lock after a piece's name: lit when locked, dim when not.
     const lockKey = id => `<button class="gear-lock ${isLocked(id) ? 'on' : ''}" data-lock="${id}" aria-pressed="${isLocked(id)}" aria-label="${isLocked(id) ? _t('已锁定，点一下解锁') : _t('未锁定，点一下锁定')}">🔒</button>`;
     // The game's own question card (app.js); in the tests there is none, and the answer is yes.
@@ -2069,7 +2071,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       each('[data-own]', b => { if (many) { const id = b.dataset.own; if (b.classList.contains('dim')) toast(isLocked(id) ? _t('已锁定，先解锁才能拆') : _t('在装备预设里，不能拆')); else if (!many.delete(id)) many.add(id); return; } seeGear(b.dataset.own); const k = 'own:' + b.dataset.own; storePick = storePick === k ? '' : k; });
       each('[data-new]', b => { const k = 'new:' + b.dataset.new; storePick = storePick === k ? '' : k; });
       each('[data-unequip]', b => unequipSlot(b.dataset.unequip));
-      each('[data-lock]', b => { toast(toggleLock(b.dataset.lock) ? _t('已锁定，拆解时不会动到它') : _t('已解锁')); });
+      each('[data-lock]', b => { const id = b.dataset.lock, on = toggleLock(id); toast(forever(id) ? _t('奇珍一直上着锁，拆不掉') : on ? _t('已锁定，拆解时不会动到它') : _t('已解锁')); });
       each('[data-preset]', b => { const no = Number(b.dataset.preset), r = loadPreset(no); if (r) toast(r.gone ? _t`已换上预设 ${no}，有 ${r.gone} 件已经不在了` : _t`已换上预设 ${no}`); });
       if (page === 'gear') {
         // Capture: a key in the row draws the page again, and by then the tag has to be gone.

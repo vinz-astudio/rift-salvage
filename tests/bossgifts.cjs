@@ -61,6 +61,14 @@ assert(!D.LEVEL_GIFTS.flat().some(x => Object.values(BOSS_RECIPE).includes(x)), 
 { const o = boot(); let seed = 5; const rnd = () => (seed = seed * 48271 % 2147483647) / 2147483647;
   for (let i = 0; i < 20000; i++) { const r = D.drawRecipe([], 1, rnd, () => true); assert(!Object.values(BOSS_RECIPE).includes(r.id), r.id); } }
 
+// ---- A save that lost the pan (it could be taken apart up to v14.18) gets one back once, with a letter in the game mail. No account is asked for.
+{ const old = boot(); old.state.rares.push('star_pan'); const back = boot(old.save()), mail = o => (o.state.social?.mail || []).filter(m => m.id === 'pan-back');
+  assert.equal(back.state.adv.gearInv.star_pan, 1, 'one pan back'); assert.equal(mail(back).length, 1); assert.equal(mail(back)[0].tab, 'game');
+  const again = boot(back.save()); assert.equal(again.state.adv.gearInv.star_pan, 1); assert.equal(mail(again).length, 1, 'once');
+  delete again.state.adv.gearInv.star_pan; assert(!boot(again.save()).state.adv.gearInv.star_pan, 'only once'); }
+for (const where of [a => { a.gearInv.star_pan = 1; }, a => { a.equip.handR = 'star_pan'; }]) { const o = boot(); o.state.rares.push('star_pan'); where(o.state.adv); const b = boot(o.save()); assert.equal((b.state.adv.gearInv.star_pan || 0) + (b.state.adv.equip.handR === 'star_pan' ? 1 : 0), 1); assert(!(b.state.social?.mail || []).some(m => m.id === 'pan-back'), 'whoever has it gets no letter'); }
+{ const o = boot(); assert(!boot(o.save()).state.adv.gearInv.star_pan, 'never earned, never given'); }
+
 // ---- The pan: all five at 困难 or above, surely, once.
 { const o = boot(), s = o.state; for (let i = 0; i < 4; i++) { win(o, i, 2); assert(!o.bossWin(B[i].key, 2).includes('奇珍'), 'not before the fifth'); } assert(!s.rares.includes('star_pan'));
   win(o, 4, 3); assert(o.bossWin('boss5', 3).includes(D.EQUIP_ITEMS.star_pan.name)); assert.equal(s.rares.filter(id => id === 'star_pan').length, 1); assert(s.adv.locked.includes('star_pan'));

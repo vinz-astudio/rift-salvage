@@ -5313,5 +5313,8 @@ window.RIFT_EN = {
   "已打烊": "Closed",
   "已手动打烊，不接待新客人": "Closed manually — no new guests",
   "🔒 餐厅已打烊，暂停接待新客人": "🔒 Diner closed — pausing new guests",
-  "🔓 餐厅恢复营业": "🔓 Diner reopened"
+  "🔓 餐厅恢复营业": "🔓 Diner reopened",
+  "奇珍一直上着锁，拆不掉": "A rare piece stays locked. It cannot be taken apart",
+  "🍳 陨铁星空锅回来了": "🍳 Your Meteor Star Wok is back",
+  "陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。": "The Meteor Star Wok is a rare piece and should never come apart. We put one back in your gear store. It takes no space there and can no longer be taken apart."
 };

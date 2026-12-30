@@ -370,6 +370,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
     (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
+  // Up to v14.18 the pan of the five bosses could be unlocked and taken apart. Whoever lost it that way gets one back, once, with a letter. It works without an account.
+  function returnPan(save) {
+    const a = save.adv, id = 'star_pan';
+    if (save.panBack || !save.rares?.includes(id) || a.gearInv[id] || Object.values(a.equip || {}).includes(id)) return;
+    save.panBack = true;
+    window.RIFT_ADVENTURE.gainGear(a, id);
+    const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'game', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
+  }
   // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
@@ -536,6 +545,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     repayBelt(save);
     tellNews(save);
     save.adv = window.RIFT_ADVENTURE.grow(window.RIFT_ADVENTURE.normalize(save.adv), save.unlockedUtensils || []);
+    returnPan(save);
     // A save from before floor levels gets the smallest floor that holds all its furniture.
     const fits = n => (save.layout || []).every(f => f.x < D.FLOORS[n].cols && f.y < D.FLOORS[n].rows);
     save.floor = Math.min(D.FLOORS.length - 1, Math.max(0, Math.trunc(Number(save.floor)) || 0));
