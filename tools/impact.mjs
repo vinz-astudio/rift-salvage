@@ -56,6 +56,23 @@ const lines=s=>s?s.split('\0').filter(Boolean):[];
 function changed(base){
  return [...new Set([...lines(git('diff','--no-renames','--name-only','-z',base,'--')),...lines(git('ls-files','--others','--exclude-standard','-z'))])].sort();
 }
+// Development feedback only. Unknown/shared edits still require the full suite.
+const focus = {
+ 'src/app/A7-quests.js':['quests','daily','guide','lessons','talk','scene','main-story','cloud'],
+ 'src/app/D3-live-log.js':['ticker','visit','scene','cloud'],
+ 'lessons.js':['lessons','quests','guide','i18n','main-story','daily'],
+ 'story.js':['main-story','collection','codex','guide','lessons','quests','i18n','story'],
+ 'talk.js':['talk','quests','story','main-story'],
+ 'iso-scene.js':['scene','visit','placement','guests','staff','staff-special','quests','street','talk','screen'],
+ 'quests.js':['quests','talk','cloud','daily','lessons','scene','main-story']
+};
+export function focused(diff){
+ const input=diff.filter(f=>f!=='app.js'&&!Object.hasOwn(pagesCache,f));
+ if(!input.length || !input.every(f=>Object.hasOwn(focus,f)))return null;
+ if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')))return null;
+ return [...new Set(['code','impact',...input.flatMap(f=>focus[f])].map(n=>'tests/'+n+'.cjs').concat(input.flatMap(related)))].sort();
+}
+const pagesCache=pages();
 export function plan(diff,stale=false){
  const touched=new Set(diff.filter(f=>deps.has(f)));
  for(const f of touched) for(const consumer of reverse(f)) touched.add(consumer);
@@ -71,7 +88,7 @@ export function conflicts(a,b){
 }
 export function verify(write=false){
  const stale=[];
- for(const [f,body] of Object.entries(pages())){
+ for(const [f,body] of Object.entries(pagesCache)){
   if(write)fs.writeFileSync(f,body);
   else if(!fs.existsSync(f)||read(f)!==body)stale.push(f);
  }
@@ -87,7 +104,12 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const collision=conflicts(diff,other), result=plan(diff,stale.length);
   console.log(JSON.stringify({base:git('rev-parse',base),diff,stale,outside,collision,...result},null,2));
   if(stale.length||outside.length||collision.length||!allow)process.exitCode=1;
-  else if(args.includes('--run')) {
+  else if(args.includes('--focus') && !args.includes('--run') && focused(diff)){
+   const tests=focused(diff);
+   for(const file of tests)execFileSync(process.execPath,[file],{stdio:'inherit'});
+   console.log('Local focus only: '+tests.length+' checks. Full pre-merge gate still required.');
+  }
+  else if(args.includes('--run') || args.includes('--focus')) {
    execFileSync(process.execPath,['tools/parts.mjs','--check'],{stdio:'inherit'});
    execFileSync(process.execPath,[result.mode==='docs'?'tests/impact.cjs':'tools/check.mjs'],{stdio:'inherit'});
   }

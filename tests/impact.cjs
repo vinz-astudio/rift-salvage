@@ -1,7 +1,12 @@
 const assert=require('node:assert/strict');
 (async()=>{
- const {verify,plan,conflicts}=await import('../tools/impact.mjs');
+ const {verify,plan,conflicts,focused}=await import('../tools/impact.mjs');
  assert.deepEqual(verify(),[]);
+ const subset=focused(['app.js','src/app/A7-quests.js']);
+ assert(subset.includes('tests/quests.cjs') && subset.includes('tests/cloud.cjs') && subset.length<30);
+ assert.equal(focused(['app.js','story.js']),null);
+ assert.equal(focused(['quests.js','src/app/05-defaults-migration.js']),null);
+ assert.equal(focused(['unknown.js']),null);
  assert.equal(plan(['README.md']).mode,'docs');
  assert.equal(plan(['README.md'],true).mode,'full');
  for(const f of ['app.js','new.js','art/items.webp','src/app/A7-quests.js','sw.js','tests/quests.cjs'])
