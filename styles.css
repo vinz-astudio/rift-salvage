@@ -2134,6 +2134,22 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
     radial-gradient(circle closest-side,#4a2c225c 67%,#ffeca83d 79%,#ffd67810 88%,#4a2c2266 93%),
     conic-gradient(#0000 calc(var(--remaining,100%) - 1.2%),#fff4cc 0 var(--remaining,100%),#3d222a 0),
     conic-gradient(#e58d26,#f5b233 28%,#ee9d2b 60%,#da7c22 84%,#e58d26); mask:radial-gradient(transparent 47%,black 48% 65%,transparent 66%); }
+.rushing.phase-rush::after { background:
+    radial-gradient(circle closest-side,#4a1e225c 67%,#ffb08844 79%,#ff784918 88%,#4a1e2266 93%),
+    conic-gradient(#0000 calc(var(--remaining,100%) - 1.2%),#ffe8d6 0 var(--remaining,100%),#3d1d29 0),
+    conic-gradient(#e84a27,#ff8547 28%,#ff5733 60%,#d93829 84%,#e84a27); }
+.rushing.phase-rush.phase-3::after { background:
+    radial-gradient(circle closest-side,#42152a5c 67%,#ff94b844 79%,#ff426818 88%,#42152a66 93%),
+    conic-gradient(#0000 calc(var(--remaining,100%) - 1.2%),#ffe0ec 0 var(--remaining,100%),#381629 0),
+    conic-gradient(#d92659,#ff6b8b 28%,#f02e65 60%,#b81d4e 84%,#d92659); }
+.rushing.phase-rush .ring-intro { background:radial-gradient(circle,#381722 0%,#1c0e18 78%); box-shadow:inset 0 0 0 3px #ff7849, 0 0 18px rgba(255,104,58,.45); color:#ffb866; }
+.rushing.phase-rush.phase-3 .ring-intro { background:radial-gradient(circle,#3d1328 0%,#1b0c18 78%); box-shadow:inset 0 0 0 3px #ff4d7a, 0 0 18px rgba(255,64,120,.5); color:#ff94b2; }
+.rushing.phase-rush .ring-intro b { font-size:calc(var(--ring)*.125); text-shadow:0 0 16px #ff5436; }
+.rushing.phase-rush.phase-3 .ring-intro b { text-shadow:0 0 16px #ff2e63; }
+.rushing.phase-rush .ring-intro small { max-width:86%; font-size:max(11px,calc(var(--ring)*.048)); line-height:1.25; }
+.rushing.phase-rush .arena-meter strong .combo-sub { background:rgba(255,96,56,.28); border:1px solid #ff8a5c; color:#ffe6cc; padding:1px 8px; border-radius:999px; }
+.rushing.phase-rush.phase-3 .arena-meter strong .combo-sub { background:rgba(240,46,101,.3); border-color:#ff6b93; color:#ffe0eb; }
+.ring-banner.is-phase { background:#33141d; box-shadow:0 2px 14px rgba(255,104,58,.55); }
 .ring-intro { position:absolute; inset:18%; z-index:4; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; border-radius:50%; background:#1c1220; color:#ffe066; text-align:center; pointer-events:none; }
 .ring-intro[hidden] { display:none; }
 .ring-intro b { font-size:calc(var(--ring)*.27); line-height:1; font-weight:900; text-shadow:0 0 14px #ff9d3b; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); }

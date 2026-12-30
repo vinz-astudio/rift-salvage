@@ -2581,6 +2581,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function showRingBanner(text, color = '#ffe066', ms = 1400) {
     const el = $('ringBanner');
     if (!el) return;
+    el.classList?.remove?.('is-phase');
     el.textContent = text;
     el.style.borderColor = color;
     el.hidden = false;
@@ -2808,7 +2809,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const b = target.battle, endless = !!target.boss?.endless, good = won || endless, calm = stillness(), box = $('endShow'), length = D.RING.end;
     target.ending = { left: length, go }; target.rush = null;
     if (target.gauge?.n > 300) try { localStorage.setItem('rift_fight_fps', JSON.stringify([Math.round(target.gauge.n * 1000 / target.gauge.ms), Math.round(target.gauge.late * 100 / target.gauge.n)])); } catch {}   // shown in the settings
-    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
+    $('captureRing').classList.remove('rushing', 'waiting', 'surge', 'slack', 'phase-rush', 'phase-3'); $('captureRing').classList.add('over'); $('arenaScene')?.classList?.remove?.('rushing-foe');
+    $('ringBanner').classList.remove('is-phase');
     $('ringBanner').hidden = true; $('btnPause').hidden = true; $('capPaceTxt').textContent = '';
     if (box) endLetters(box, endless ? 'over' : won ? 'win' : b.timeUp ? 'time' : 'lose', calm);
     const foe = $('arenaFoe');
@@ -3165,10 +3167,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // One frame loop owns the timer, including when a drawer pauses a rush.
   function beginRush(target, finish, phase = 0) {
-    const duration = finish ? 1800 : 2200;
-    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush, phase };
+    const duration = finish ? 1800 : 2200, isPhase = !finish && phase > 1 && target.boss && !target.boss.endless;
+    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush ? D.RING.rush + (isPhase ? 250 : 0) : 0, phase };
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
+    $('captureRing').classList.toggle('phase-rush', isPhase);
+    $('captureRing').classList.toggle('phase-3', isPhase && phase >= 3);
     if (target.arena) {
       $('arenaScene')?.classList?.add?.('rushing-foe');
       $('triggerPad').classList.remove('favored');
@@ -3176,8 +3180,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
-    if (phase > 1 && target.boss && !target.boss.endless) {
-      showRingBanner(target.boss.shouts[phase - 1] + ' · ' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')), '#ff7849', 0);
+    if (isPhase) {
+      showRingBanner(target.boss.shouts[phase - 1] + ' · ' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')), phase >= 3 ? '#ff4d7a' : '#ff7849', 0);
+      $('ringBanner')?.classList?.add?.('is-phase');
     }
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
@@ -3188,8 +3193,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
     if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
-    if (!finish && phase > 1 && target.boss && !target.boss.endless) {
-      showIntro(_t('跨阶段！'), target.boss.phases[phase - 1] + ' · ' + _t('准备连点'));
+    if (isPhase) {
+      showIntro(_t('跨阶段！'), target.boss.phases[phase - 1] + '<br>' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')));
     } else {
       showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
     }
@@ -3326,10 +3331,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (r.left > 0) return;
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
-    if (r.phase > 1 && $('ringBanner')) { clearTimeout(ringBannerTimer); $('ringBanner').hidden = true; }
+    if (r.phase > 1 && $('ringBanner')) { clearTimeout(ringBannerTimer); $('ringBanner').classList.remove('is-phase'); $('ringBanner').hidden = true; }
     if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6 && !target.boss?.endless) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
-    $('captureRing').classList.remove('rushing');
+    $('captureRing').classList.remove('rushing', 'phase-rush', 'phase-3');
     $('arenaScene')?.classList?.remove?.('rushing-foe');
     $('triggerPad').innerHTML = attackLabel(false);
     $('rightPad').innerHTML = attackLabel(true);

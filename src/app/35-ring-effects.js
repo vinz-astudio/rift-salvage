@@ -164,6 +164,7 @@
   function showRingBanner(text, color = '#ffe066', ms = 1400) {
     const el = $('ringBanner');
     if (!el) return;
+    el.classList?.remove?.('is-phase');
     el.textContent = text;
     el.style.borderColor = color;
     el.hidden = false;
