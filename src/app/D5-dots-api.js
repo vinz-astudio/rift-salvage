@@ -111,6 +111,7 @@
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
     openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
+    getDarkDecor,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
     icon: v => adventure.icon(v), itemIco,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.

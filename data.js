@@ -59,6 +59,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'toxin_critic', name: _t('剧毒鉴赏家'), ico: '🧪', isDarkLover: true },
     { id: 'abyss_guest',  name: _t('渊底食客'),   ico: '🦇', isDarkLover: true },
   ];
+  // Dark cuisine archetype (2026-12-30): assassin-style high-burst / low-patience / fame-tradeoff build.
+  const DARK = {
+    baseChance: 0.12,
+    maxBonus: 0.18,
+    maxDrain: 0.25,
+    guestPatience: 0.55,
+    payMult: [1, 1.20, 1.55, 1.95, 2.45, 3.00],
+    poisonRate: 0.07,
+    poisonFine: 2.2,
+    aduKeep: 0.35,
+    overworkCheerCap: 2
+  };
 
   // Chance that an ordered dish uses up none of its ingredients.
   const thriftChance = (lv, extra = 0) => (lv || 0) * .02 + extra;
@@ -131,20 +143,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'plain', name: _t('原色'), cost: 0 }, ...[['cream', _t('奶油'), '#f0dfbd'], ['coral', _t('珊瑚'), '#e58d73'], ['teal', _t('蓝绿'), '#6fb9ad'],
       ['mustard', _t('芥黄'), '#dcab4f'], ['sage', _t('灰绿'), '#9db58a'], ['navy', _t('夜蓝'), '#4d6385']].map(([id, name, color]) => ({ id, name, color, cost: 500 }))
   ];
-  // Order matches art/wallart.png. Wide items need two wall sections.
+  // Order matches art/wallart.png. Wide items need two wall sections. Dark wall items share the global DARK cap.
   const WALL_ITEMS = [
     ['w_window', _t('木框亮窗'), 600, 2], ['w_porthole', _t('黄铜舷窗'), 500, 1], ['w_buswindow', _t('巴士车窗'), 800, 2], ['w_lamp', _t('铜管壁灯'), 400, 1],
     ['w_lantern', _t('琥珀挂灯'), 450, 1], ['w_sunset', _t('断桥落日画'), 900, 1], ['w_portrait', _t('机器人肖像'), 900, 1], ['w_neon', _t('面碗霓虹'), 1500, 2],
-    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1], ['w_clock', _t('齿轮挂钟'), 650, 1]
-  ].map(([id, name, cost, wide]) => ({ id, name, cost, wide }));
+    ['w_sign', _t('餐具铁招牌'), 700, 1], ['w_chef', _t('厨师海报'), 300, 1], ['w_rift', _t('裂隙海报'), 300, 1, 0.01, 0], ['w_clock', _t('齿轮挂钟'), 650, 1],
+    ['w_warning_tape', _t('生化警戒条'), 480, 1, 0.02, 0.03, 'w_rift'],
+    ['w_skull_trophy', _t('歪斜变异颅骨挂饰'), 880, 1, 0.04, 0.06, 'w_sign'],
+    ['w_blackmarket_neon', _t('裂隙黑市霓虹灯'), 1500, 1, 0.06, 0.09, 'w_neon']
+  ].map(([id, name, cost, wide, darkLure, darkDrain, artOf]) => ({ id, name, cost, wide, ...(darkLure ? { darkLure } : {}), ...(darkDrain ? { darkDrain } : {}), ...(artOf ? { artOf } : {}) }));
 
   // Every piece that is bought also takes a few of the plainest materials (grey ones, found from the first area on).
   const DECOR_MATS = {
     w_window: { broken_glass: 2, rust_plate: 1 }, w_porthole: { broken_glass: 1, rust_plate: 1 }, w_buswindow: { broken_glass: 2, rust_plate: 2 }, w_lamp: { broken_glass: 1, rust_nail: 1 },
     w_lantern: { old_cloth: 1, char_wood: 1 }, w_sunset: { char_wood: 1, old_cloth: 1 }, w_portrait: { char_wood: 2, cardboard_box: 1 }, w_neon: { broken_glass: 2, rust_plate: 1 },
     w_sign: { char_wood: 2, rust_nail: 1 }, w_chef: { cardboard_box: 1, rust_nail: 1 }, w_rift: { cardboard_box: 1, waste_oil: 1 }, w_clock: { rust_plate: 1, rust_nail: 1 },
+    w_warning_tape: { old_cloth: 1, waste_oil: 1 }, w_skull_trophy: { beast_pelvis: 1, rust_nail: 2 }, w_blackmarket_neon: { broken_glass: 2, scrap_wire: 2, waste_oil: 1 },
     o_postbox: { rust_plate: 2, rust_nail: 1 }, o_clock: { rust_plate: 1, broken_glass: 1 }, o_menu: { char_wood: 2, cardboard_box: 1 }, o_sign: { char_wood: 2, rust_nail: 2 },
-    o_lantern: { old_cloth: 1, char_wood: 1 }, o_planter: { rubber_tire: 1, wet_mud: 2 }, o_arrow: { rust_plate: 2, rust_nail: 1 }, o_holo: { broken_glass: 2, rust_plate: 2 }
+    o_lantern: { old_cloth: 1, char_wood: 1 }, o_planter: { rubber_tire: 1, wet_mud: 2 }, o_arrow: { rust_plate: 2, rust_nail: 1 }, o_holo: { broken_glass: 2, rust_plate: 2 },
+    o_sludge_barrel: { j_rust_bucket: 1, waste_oil: 2 }, o_toxic_sign: { rust_plate: 2, rust_nail: 2, rust_powder: 1 }, o_purple_mist_sign: { broken_glass: 2, scrap_wire: 2, waste_oil: 2 }
   };
   for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id];
 
@@ -166,9 +183,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'o_menu', pair: 0,    name: _t('立式菜单牌'),   ico: '📋', cost: 350,  lure: 0.08, desc: _t('招客 +8% · 地面摆设') },
     { id: 'o_sign', pair: 2,    name: _t('招客霓虹立牌'), ico: '🪧', cost: 650,  lure: 0.10, glow: '#42ffea', desc: _t('招客 +10% · 夜间发光') },
     { id: 'o_lantern', name: _t('铁灯笼立柱'),   ico: '🏮', cost: 500,  lure: 0.06, glow: '#ffb84a', desc: _t('招客 +6% · 暖光照明') },
-    { id: 'o_planter', name: _t('废桶苔藓盆栽'), ico: '🪴', cost: 420,  lure: 0.06, desc: _t('招客 +6% · 街边绿植') },
+    { id: 'o_planter', name: _t('废桶苔藓盆栽'), ico: '🪴', cost: 420,  lure: 0.06, darkLure: 0.01, desc: _t('招客 +6% · 暗黑客 +1% · 街边绿植') },
     { id: 'o_arrow', pair: 30,   name: _t('发光指引路标'), ico: '🚦', cost: 700,  lure: 0.10, glow: '#ff8a5c', desc: _t('招客 +10% · 引导行人') },
-    { id: 'o_holo',    name: _t('全息招客柱'),   ico: '✨', cost: 2200, lure: 0.14, glow: '#a97bff', desc: _t('招客 +14% · 高阶招徕') }
+    { id: 'o_holo',    name: _t('全息招客柱'),   ico: '✨', cost: 2200, lure: 0.14, glow: '#a97bff', desc: _t('招客 +14% · 高阶招徕') },
+    { id: 'o_sludge_barrel',    name: _t('渗漏酸液桶'),     artOf: 'o_planter', ico: '🛢️', cost: 420,  lure: 0, darkLure: 0.03, darkDrain: 0.04, glow: '#6de88b', desc: _t('暗黑客 +3% · 耐心消耗 +4% · 街边摆设') },
+    { id: 'o_toxic_sign',       name: _t('生锈毒气警示牌'), artOf: 'o_sign',    ico: '☣️', cost: 680,  lure: 0, darkLure: 0.05, darkDrain: 0.07, glow: '#88e05a', desc: _t('暗黑客 +5% · 耐心消耗 +7% · 街边摆设') },
+    { id: 'o_purple_mist_sign', name: _t('紫雾暗巷灯牌'),   artOf: 'o_holo',    ico: '🦇', cost: 1600, lure: 0, darkLure: 0.07, darkDrain: 0.10, glow: '#b08cff', desc: _t('暗黑客 +7% · 耐心消耗 +10% · 街边摆设') }
   ];
   for (const x of OUTDOOR_ITEMS) x.craftCost = DECOR_MATS[x.id];
 
@@ -226,13 +246,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_gas_range', pair: 24,     name: _t('双头煤气灶台'), ico: '🍳', cat: 'stove', methods: ["boil","pan_sear","deep_fry","steam","flame"], goldCost: 260,  craftCost: { rust_plate: 2, copper_coil: 1, waste_oil: 1 }, patienceBonus: 0, speedBonus: 0.2, repBonus: 0, color: '#4f6b7a', does: _t('炖煮、煎、炸、蒸、直火') },
     { id: 'f_reactor_oven', pair: 8,  name: _t('微型聚变炉灶'), ico: '⚛️', cat: 'stove', methods: ["precision_bake","pulse_heat","water_bath","kiln_bake","quantum_cook","steam"], goldCost: 680,  craftCost: { old_battery: 2, scrap_wire: 2, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 1, color: '#39808a', does: _t('烘烤、微波、水浴、窑烤、量子、蒸') },
     { id: 'f_neon_sign', pair: 10,     name: _t('裂隙霓虹招牌'), ico: '🪧', cat: 'decor', outdoor: true, lure: 0.1, goldCost: 140,  craftCost: { broken_glass: 2, scrap_wire: 1 }, patienceBonus: 0.05, speedBonus: 0,   repBonus: 3, color: '#3ec7cf' },
-    { id: 'f_shroom_lamp',   name: _t('荧光菌菇落地灯'), ico: '🍄', cat: 'decor', outdoor: true, lure: 0.06, goldCost: 160, craftCost: { deer_mushroom: 2, broken_glass: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#7857c7' },
-    { id: 'f_potted_moss',   name: _t('耐辐射苔藓盆栽'), ico: '🪴', cat: 'decor', outdoor: true, lure: 0.06, goldCost: 120, craftCost: { wet_mud: 2, j_coconut_shell: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58' },
+    { id: 'f_shroom_lamp',   name: _t('荧光菌菇落地灯'), ico: '🍄', cat: 'decor', outdoor: true, lure: 0.06, darkLure: 0.01, goldCost: 160, craftCost: { deer_mushroom: 2, broken_glass: 1 }, patienceBonus: 0.07, speedBonus: 0, repBonus: 1, color: '#7857c7' },
+    { id: 'f_potted_moss',   name: _t('耐辐射苔藓盆栽'), ico: '🪴', cat: 'decor', outdoor: true, lure: 0.06, darkLure: 0.01, goldCost: 120, craftCost: { wet_mud: 2, j_coconut_shell: 1 },   patienceBonus: 0.06, speedBonus: 0,    repBonus: 0, color: '#4c8f58' },
     { id: 'f_rust_cat', pair: 12,      name: _t('机械招财猫'),   ico: '🤖', cat: 'decor', outdoor: true, lure: 0.08, goldCost: 420,  craftCost: { copper_coil: 2, old_battery: 1 }, patienceBonus: 0.06, speedBonus: 0.02,    repBonus: 5, color: '#d49a3a' },
     { id: 'f_jukebox', pair: 26,       name: _t('废土留声点唱机'), ico: '📻', cat: 'decor', goldCost: 420, craftCost: { guitar_case: 1, scrap_wire: 1, j_brass_tray: 1, old_battery: 1 }, patienceBonus: 0.12, speedBonus: 0, repBonus: 2, color: '#9c5243' },
     { id: 'f_water_fountain',name: _t('净水循环喷泉'), ico: '⛲', cat: 'decor', goldCost: 320,  craftCost: { cracked_pot: 1, copper_coil: 1, j_lotus_leaf: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 1, color: '#438ea8' },
     { id: 'f_fridge_display', pair: 28,name: _t('蓝光食材展示柜'), ico: '🧊', cat: 'decor', goldCost: 420, craftCost: { broken_glass: 2, old_battery: 1, rust_plate: 1 }, patienceBonus: 0.1, speedBonus: 0.06, repBonus: 1, color: '#589cc7' },
-    { id: 'f_aquarium', pair: 4,      name: _t('荧光水母生态缸'), ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.15, speedBonus: 0.01, repBonus: 3, color: '#4b5ec7' },
+    { id: 'f_aquarium', pair: 4,      name: _t('荧光水母生态缸'), ico: '🪼', cat: 'decor', goldCost: 580, craftCost: { broken_glass: 3, acid_jelly: 1, old_battery: 1 }, patienceBonus: 0.15, speedBonus: 0.01, repBonus: 3, darkLure: 0.01, color: '#4b5ec7' },
     { id: 'f_trophy_shelf', pair: 6,  name: _t('料理奖杯陈列架'), ico: '🏆', cat: 'decor', goldCost: 440, craftCost: { j_wood_plank: 2, porcelain_plate: 1, beast_pelvis: 1 }, patienceBonus: 0.1, speedBonus: 0, repBonus: 5, color: '#c7973e' },
     { id: 'f_holo_menu', pair: 14,     name: _t('全息投影菜单牌'), ico: '📽️', cat: 'decor', outdoor: true, lure: 0.14, goldCost: 450, craftCost: { scrap_wire: 2, old_battery: 2 }, patienceBonus: 0.08, speedBonus: 0.06, repBonus: 2, color: '#4bc7b5' },
     { id: 'f_carpet_rug',    name: _t('拼布防尘地毯'), ico: '🧶', cat: 'rug', size: [2, 2], goldCost: 240,  craftCost: { old_cloth: 3, tough_leather: 1 }, patienceBonus: 0.1, speedBonus: 0,    repBonus: 1, color: '#8f4754' },
@@ -262,9 +282,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'f_fryer', name: _t('双槽油炸炉'), pair: 64, ico: '🍟', cat: 'stove', methods: ["deep_fry","pan_sear"], goldCost: 340, craftCost: { rust_plate: 2, waste_oil: 1, j_tin_funnel: 1, copper_coil: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 3, color: '#e0cfa8', does: _t('炸、煎') },
     { id: 'f_solar', name: _t('聚光日烤灶'), pair: 68, ico: '🌞', cat: 'stove', methods: ["solar_roast","precision_bake","water_bath"], goldCost: 400, craftCost: { j_wood_plank: 2, broken_glass: 2, j_steel_tray: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 2, color: '#d9a13b', does: _t('日烤、烘烤、水浴') },
     { id: 'f_pulse', name: _t('脉冲微波柜'), pair: 70, ico: '📡', cat: 'stove', methods: ["pulse_heat","precision_bake","quantum_cook"], goldCost: 540, craftCost: { j_circuit_board: 1, old_battery: 1, broken_glass: 1 }, patienceBonus: 0, speedBonus: 0.25, repBonus: 2, color: '#6a9c90', does: _t('微波、烘烤、量子') },
+    // Dark cuisine decor (no decor score; shared DARK cap)
+    { id: 'f_dark_candles',  name: _t('黑焰蜡烛台'),     artOf: 'f_lampjar',   ico: '🕯️', cat: 'decor', goldCost: 240,  craftCost: { char_wood: 2, waste_oil: 1 },                      patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.03, darkDrain: 0.04, color: '#6b4c8a' },
+    { id: 'f_specimen_jar',  name: _t('幽绿实验标本罐'), artOf: 'f_aquarium',  ico: '🧪', cat: 'decor', goldCost: 420,  craftCost: { broken_glass: 2, acid_jelly: 1, rust_plate: 1 }, patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.05, darkDrain: 0.07, color: '#4c8f68' },
+    { id: 'f_incense_skull', name: _t('骷髅怪味香炉'),   artOf: 'f_heater',    ico: '💀', cat: 'decor', goldCost: 520,  craftCost: { beast_pelvis: 1, char_wood: 2, rust_powder: 2 },  patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.06, darkDrain: 0.09, color: '#7a4b7d' },
     // Ultra-rare (RARES): never made or sold. One drawing for all four sides.
     { id: 'f_starglobe', name: _t('星空玻璃球'), rare: true, pair: 72, ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0.15, speedBonus: 0.01, repBonus: 3, color: '#4c4a8c' },
     { id: 'f_sakura', name: _t('末日最后一棵樱花'), rare: true, pair: 74, ico: '🌸', cat: 'decor', outdoor: true, lure: 0.14, goldCost: 3000, craftCost: {}, patienceBonus: 0.12, speedBonus: 0, repBonus: 5, color: '#e88f86' },
+    { id: 'f_abyss_altar', name: _t('渊底黑晶祭坛'), rare: true, artOf: 'f_starglobe', ico: '🔮', cat: 'decor', goldCost: 3000, craftCost: {}, patienceBonus: 0, speedBonus: 0, repBonus: 0, darkLure: 0.08, darkDrain: 0.12, color: '#4b2d6b' },
     // Rugs lie under other furniture (isRug, roomFits), so they cost no floor and bring little: each design counts once (getLayoutBonuses).
     // size: [cells along x, cells along y] at rot 0; an odd rot swaps them. rug: the cell in art/rugs.webp (k: flat texture, 10 + k: the picture for cards).
     { id: 'f_rug_sack', name: _t('麻袋门垫'), ico: '🟫', cat: 'rug', size: [1, 1], rug: 0, goldCost: 60, craftCost: { old_cloth: 1, j_rope_coil: 1 }, patienceBonus: 0.02, speedBonus: 0, repBonus: 0, color: '#a8875a' },
@@ -288,6 +313,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.patienceBonus && _t`耐心消耗 -${Math.round(f.patienceBonus * 100)}%`,
     f.repBonus && _t`装潢 +${f.repBonus}`,
     f.lure && _t`可放店外（招客 +${Math.round(f.lure * 100)}%）`,
+    f.darkLure && _t`暗黑客 +${Math.round(f.darkLure * 100)}%`,
+    f.darkDrain && _t`耐心消耗 +${Math.round(f.darkDrain * 100)}%`,
     f.cat === 'rug' && _t('上面还能摆家具 · 同款只算一次')
   ].filter(Boolean).join(' · ');
 
@@ -1047,9 +1074,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Three recipes of the collection joined later (6 stars, like ur_cake and ur_rice): appended, so the places above keep their index.
     ['ur_04', 'recipe', 'ruin', .004, '', '', 1],
     ['ur_03', 'recipe', 'plant', .002, '', '', 1],
-    ['ur_30', 'recipe', 'fight', .003, '', '', 1]
+    ['ur_30', 'recipe', 'fight', .003, '', '', 1],
+    ['f_abyss_altar', 'furn', 'ruin', .003, '', '', 1]
   ].map(([id, tab, on, p, name, desc, own], i) => ({ id, tab, on, p, name, desc, own: !!own, i }));
-  const rarePic = id => { const i = RARES.findIndex(r => r.id === id); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
+  const rarePic = id => { const target = FURNITURE.find(f => f.id === id)?.artOf || id; const i = RARES.findIndex(r => r.id === target); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
   // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
   const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
     + 'oven kiln solar jar steamer last_bite cryo sousvide centrifuge dark_dish prep feast heat cold oil shock '
@@ -1523,7 +1551,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'thrift', level: 5, roles: ['chef'], look: { chef: 14 }, name: _t('省料大妈'), skill: _t('当值时，多 6% 的菜不用食材'), wage: 1.4, add: .06 },
     { id: 'night', level: 6, roles: ['chef', 'waiter'], look: { chef: 1, waiter: 3 }, name: _t('夜班鬼手'), skill: _t('只上晚班，晚班不耗体力'), wage: 1.4 },
     { id: 'away', level: 7, roles: ['waiter'], look: { waiter: 10 }, name: _t('看店老憨'), skill: _t('你不在时，店里能开到四成'), wage: 1.5 },
-    { id: 'safe', level: 9, roles: ['chef'], look: { chef: 0 }, name: _t('暗厨阿毒'), skill: _t('他做的黑暗料理不会毒倒普通客人'), wage: 1.4 }
+    { id: 'safe', level: 9, roles: ['chef'], look: { chef: 0 }, name: _t('暗厨阿毒'), skill: _t('他做的黑暗料理中毒几率降低 65%'), wage: 1.4 }
   ];
   // Special guests: about 1 in 20 guests, one at a time; each opens at a diner level. `look` is the picture (a guest sprite), `sign` the small sign over the head.
   const SPECIAL_GUESTS = [
@@ -1634,7 +1662,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   global.RIFT_DATA = {
     money, shortMoney, RING,
-    TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, UPGRADES,
+    TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, DARK, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, SPECIAL_STAFF, SPECIAL_GUESTS, SPECIAL_GUEST_RULE, talentCap, STAFF_POOL,
     WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,

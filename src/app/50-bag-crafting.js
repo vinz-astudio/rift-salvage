@@ -65,7 +65,7 @@
     // The rugs of rugs.webp (rows 2 and 3): a flat lozenge across the cell. Measure again once the picture is in.
     ...Object.fromEntries(D.FURNITURE.filter(f => f.rug != null).map(f => [f.id, [3, 22, 97, 80]])) };
   function furnPicHtml(id, w, h, unit) {
-    const f = D.FURNITURE.find(x => x.id === id), [l, t, r, b] = FURN_BOX[id].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
+    const raw = D.FURNITURE.find(x => x.id === id), artId = raw?.artOf || id, f = D.FURNITURE.find(x => x.id === artId), [l, t, r, b] = FURN_BOX[artId].map(n => n / 100), paired = f.pair != null, rug = f.rug != null;
     const n = rug ? 10 + f.rug : paired ? f.pair : D.FURNITURE.indexOf(f), cols = paired ? 4 : 5, rows = paired ? D.PAIR_ROWS : 4, sheet = rug ? 'rugs.webp' : paired ? 'details.webp' : 'furn-icons.png';
     const k = Math.min(w * .94 / (r - l), h * .94 / (b - t)), u = n => `calc(var(--u) * ${n.toFixed(3)})`;
     return `<span class="item-pic furn" style="--u:${unit};width:${u(k * (r - l))};height:${u(k * (b - t))};background-image:url('./art/${sheet}');background-size:${u(cols * k)} ${u(rows * k)};background-position:${u(-(n % cols + l) * k)} ${u(-(Math.floor(n / cols) + t) * k)}" aria-hidden="true"></span>`;

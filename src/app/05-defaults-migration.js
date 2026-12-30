@@ -150,11 +150,14 @@
   const outdoorIcons = { f_counter: 0, o_lantern: 6, o_planter: 8, o_holo: 12 };
   // A rug of art/rugs.webp shows its ready-made picture: rows 2 and 3, cell 10 + rug.
   const rugIcon = k => `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/rugs.webp');background-size:500% 400%;--pos:${(10 + k) % 5 * 25}% ${Math.floor((10 + k) / 5) * 100 / 3}%"></span>`;
-  const furnitureIcon = f => f?.rug != null ? rugIcon(f.rug) : f?.pair != null
-    ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
-    : f && f.id in outdoorIcons
-      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
-      : artIcon(D.FURNITURE.indexOf(f), true);
+  const furnitureIcon = f => {
+    f = f?.artOf ? (D.FURNITURE.find(x => x.id === f.artOf) || D.OUTDOOR_ITEMS.find(x => x.id === f.artOf) || f) : f;
+    return f?.rug != null ? rugIcon(f.rug) : f?.pair != null
+      ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/details.webp');background-size:400% ${D.PAIR_ROWS * 100}%;--pos:${f.pair % 4 * 100 / 3}% ${Math.floor(f.pair / 4) * 100 / (D.PAIR_ROWS - 1)}%"></span>`
+      : f && f.id in outdoorIcons
+        ? `<span aria-hidden="true" class="game-sprite" style="background-image:url('./art/outdoor.png');background-size:400% 400%;--pos:${outdoorIcons[f.id] % 4 * 100 / 3}% ${Math.floor(outdoorIcons[f.id] / 4) * 100 / 3}%"></span>`
+        : artIcon(D.FURNITURE.indexOf(f), true);
+  };
   const threats = [
     // Ring, life and rewards: the same beasts as in the hub (FOES, MIMIC in adventure.js). Here: what they take from the box.
     { name: _t('裂齿兽'), icon: artIcon(0), kind: _t('怪物'), loss: 2, cat: 'meat', loot: _t('肉类'), goldLoss: _t('被咬伤，医药费'), itemLoss: _t('叼走了') },

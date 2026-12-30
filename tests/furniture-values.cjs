@@ -21,7 +21,8 @@ for (const [p, list] of Object.entries(levels)) {
 // Fronts: two for every level, and none lures less than before. Walls, floors and wall decor stay free of values.
 for (const s of FRONT_STYLES.filter(s => s.lure)) assert.equal(FRONT_STYLES.filter(x => x.lure === s.lure).length, 2, 'fronts at ' + s.lure);
 for (const [id, lure] of Object.entries({ arch: .06, wide: .10, neon: .16, rift: .24 })) assert(FRONT_STYLES.find(s => s.id === id).lure >= lure, id + ' lost value');
-for (const x of [...WALL_ITEMS, ...WALL_BASES, ...WALL_PAPERS, ...WALL_COLORS, ...FLOOR_STYLES]) for (const key of ['patienceBonus', 'speedBonus', 'repBonus', 'lure']) assert(!x[key], x.id + ' is for looks only');
+for (const x of [...WALL_BASES, ...WALL_PAPERS, ...WALL_COLORS, ...FLOOR_STYLES]) for (const key of ['patienceBonus', 'speedBonus', 'repBonus', 'lure', 'darkLure', 'darkDrain']) assert(!x[key], x.id + ' is for looks only');
+for (const x of WALL_ITEMS) for (const key of ['patienceBonus', 'speedBonus', 'repBonus', 'lure']) assert(!x[key], x.id + ' has no regular diner stat');
 // The values of v14.08: patience, speed, reputation, outside.
 const was = { f_crate_table: [4, 0, 0], f_iron_booth: [8, 0, 1], f_velvet_booth: [14, 0, 2], f_barrel_stove: [0, 8, 0], f_gas_range: [0, 16, 0], f_reactor_oven: [0, 25, 1], f_neon_sign: [5, 0, 1, 9], f_shroom_lamp: [7, 0, 1, 6],
   f_potted_moss: [6, 0, 0, 5], f_rust_cat: [4, 0, 2, 8], f_jukebox: [12, 0, 2], f_water_fountain: [10, 0, 1], f_fridge_display: [6, 6, 1], f_aquarium: [14, 0, 2], f_trophy_shelf: [5, 0, 3], f_holo_menu: [8, 5, 2, 12], f_carpet_rug: [8, 0, 1],
@@ -33,5 +34,6 @@ for (const [id, old] of Object.entries(was)) {
   old.forEach((n, i) => assert(now[i] >= n - 1e-6, id + ' lost value'));
 }
 // Text and numbers agree.
-for (const f of all.filter(f => f.id !== 'f_counter')) for (const [n, unit] of [[f.patienceBonus, '耐心消耗 -'], [f.speedBonus, '+'], [f.lure, '招客 +']]) if (n) assert(f.bonusText.includes(unit + Math.round(n * 100) + '%'), f.id + ': ' + f.bonusText);
+for (const f of all.filter(f => f.id !== 'f_counter')) for (const [n, unit] of [[f.patienceBonus, '耐心消耗 -'], [f.speedBonus, '+'], [f.lure, '招客 +'], [f.darkLure, '暗黑客 +'], [f.darkDrain, '耐心消耗 +']]) if (n) assert(f.bonusText.includes(unit + Math.round(n * 100) + '%'), f.id + ': ' + f.bonusText);
+for (const o of OUTDOOR_ITEMS) for (const [n, unit] of [[o.darkLure, '暗黑客 +'], [o.darkDrain, '耐心消耗 +']]) if (n) assert(o.desc.includes(unit + Math.round(n * 100) + '%'), o.id + ': ' + o.desc);
 console.log('Furniture values: a choice at every top value, nothing worth less than before');

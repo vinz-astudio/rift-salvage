@@ -66,7 +66,8 @@
 
   // ---- Wall shop: looks are owned once, decorations are hung in layout mode ----
   const wallIcon = f => {
-    const i = D.WALL_ITEMS.indexOf(f);
+    const target = f?.artOf ? (D.WALL_ITEMS.find(x => x.id === f.artOf) || f) : f;
+    const i = D.WALL_ITEMS.indexOf(target);
     return `<span aria-hidden="true" class="game-sprite wallart" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 50}%"></span>`;
   };
   function renderWallLooks(root, redraw) {

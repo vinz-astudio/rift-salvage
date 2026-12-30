@@ -480,6 +480,18 @@
     f_piano: `
 那台钢琴有个键是用螺丝刀做的，声音反而最好听。 | One key on that piano is made from a screwdriver. It sounds the best of all.
 没人弹的时候，钢琴自己会叹一口气，低音的。 | When nobody's playing, that piano sighs. In the low notes.`,
+    f_dark_candles: `
+黑蜡烛烧起来的烟是紫色的，看着有点上头。 | The smoke from those black candles is purple. Slightly dizzying.
+听说黑蜡烛能把爱吃怪菜的人引过来。 | Word is those black candles draw in folks with strange tastes.`,
+    f_specimen_jar: `
+标本罐里那团东西，刚才是不是转过身了？ | Did that thing inside the specimen jar just turn around?
+隔着玻璃看那只标本，总觉得它也在挑菜。 | Watching that specimen through the glass, it looks like it is choosing a dish too.`,
+    f_incense_skull: `
+骷髅头里飘出来的烟有点焦苦，但莫名让人饿。 | The smoke from that skull smells bitter and burnt, yet it makes me hungry.
+那尊熏香骷髅摆在角落，整间店都带了点怪味。 | With that incense skull in the corner, the whole room has a strange air.`,
+    f_abyss_altar: `
+那个深渊祭坛一直在低声嗡鸣，像在召唤老饕。 | That abyss altar keeps humming softly, calling out to daring eaters.
+盯着深渊祭坛看久了，普通菜反而显得太乖了。 | Stare at the abyss altar long enough and plain dishes start looking too tame.`,
     w_window: `
 窗子开得真好，外面的末日看起来像一幅画。 | Lovely window. Through it the end of the world looks like a painting.`,
     w_porthole: `
@@ -504,6 +516,12 @@
 那张裂隙海报，我盯久了，好像闻到另一边在煮饭。 | If I stare at that rift poster long enough I can smell someone cooking on the other side.`,
     w_clock: `
 那个齿轮钟走得有点快，还是我吃得有点慢？ | Is that gear clock a bit fast, or am I eating a bit slowly?`,
+    w_warning_tape: `
+墙上那条警戒带一贴，感觉进门就像在闯禁区。 | With that warning tape on the wall, walking in feels like crossing a hazard line.`,
+    w_skull_trophy: `
+墙上那副骷髅挂饰正盯着我，像在问我敢不敢点最怪的菜。 | That skull trophy on the wall is staring right at me, daring me to order the strangest dish.`,
+    w_blackmarket_neon: `
+那块紫红霓虹牌一亮，整条街都知道这里藏着狠菜。 | Once that purple neon sign lights up, the whole street knows something wild is cooking inside.`,
     o_postbox: `
 门口那个邮筒，我投过一封信给十年后的自己，忘了留地址。 | I posted a letter to myself in ten years in that postbox. I forgot to put an address.`,
     o_clock: `
@@ -520,6 +538,12 @@
 那个箭头指着这里，我这辈子难得听一次指挥。 | That arrow points right here. For once in my life I did as I was told.`,
     o_holo: `
 全息柱转啊转的，我跟着转了三圈，现在需要坐下。 | That holo pillar keeps spinning. I went round with it three times and now I need to sit.`,
+    o_sludge_barrel: `
+门口那桶紫泥一直冒着小泡，胆小的客人看了都要绕路。 | That purple sludge barrel outside keeps bubbling. Timid folks walk right past it.`,
+    o_toxic_sign: `
+门前立着剧毒警示牌，敢推门进来的都是狠人。 | With a toxic warning sign out front, anyone pushing the door open has nerve.`,
+    o_purple_mist_sign: `
+门口那块紫雾招牌把夜风都染成暗紫色了。 | That purple mist sign outside turns even the night breeze violet.`,
     // ---- In somebody else's diner, or anywhere: the staff ----
     staff_waiter: `
 托盘要端平，心情也是。 | Keep the tray level. Keep your mood level.
