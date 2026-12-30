@@ -533,7 +533,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return !!rateOf(st, boss) || bossBeaten(st?.bestTimes, boss.key, boss.grade);
   }
   // The weekly rule: a quick win also wants a win by hand at that boss and difficulty in the current week (a practice fight or a quick win does not count).
-  // handWeeks: state.handWeek, the week number (the weekly event's weekOf, Monday 00:00 UTC+8) of the last win by hand for each boss+grade. Old saves have none: closed until the first win.
+  // handWeeks: state.handWeek, the week number (the weekly event's weekOf, Saturday 12:00 UTC+8) of the last win by hand for each boss+grade. Old saves have none: closed until the first win.
   // week: the current one; nothing known (no events.js, a broken clock) means closed.
   const weekNow = ms => { const n = global.RIFT_EVENTS?.weekOf?.(ms); return Number.isInteger(n) ? n : null; };
   const sweepHanded = (handWeeks, boss, week) => week !== null && week !== undefined && handWeeks?.[bossKey(boss.key, boss.grade)] === week;
