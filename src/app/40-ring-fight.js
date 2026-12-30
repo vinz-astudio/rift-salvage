@@ -166,7 +166,9 @@
       hpRing.style?.setProperty?.('--hp', hpPct.toFixed(2));
       drainFoe(hpPct);
     }
-    changeText($('enemyPhase'), rush ? _t('破防连打') : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
+    changeText($('enemyPhase'), rush
+      ? (rush.phase > 1 && boss && !boss.endless ? _t`跨阶破防 · ${boss.phases[rush.phase - 1]}` : _t('破防连打'))
+      : boss?.endless ? _t`第 ${phase} 环` : boss ? boss.phases[phase - 1] : _t('遭遇战'));
     const buffsEl = $('foeBuffs');
     if (buffsEl) {
       const drill = activeTarget.practice ? `<span class="foe-icon-pill is-drill">${_t('练习')}</span>` : '', pill = (ico, name, n) => `<span class="foe-icon-pill is-boss">${ico} <em>${name}</em>${n > 1 ? ' ' + n : ''}</span>`;
@@ -194,8 +196,9 @@
     const cb = $('arenaCombo');
     const normPct = Math.min(50, ringCombo() * 10), lPct = Math.min(50, (b.comboL || 0) * 10), rPct = Math.min(50, (b.comboR || 0) * 10);
     const totalPct = normPct + lPct + rPct;
+    const rushLabel = rush?.phase > 1 ? _t('跨阶连打') : _t('破防连打');
     const comboHtml = rush
-      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${_t('破防连打')}</small>`
+      ? `<span class="combo-main"><span class="combo-num" data-n="×${rush.taps}">×${rush.taps}</span></span><small class="combo-sub">${rushLabel}</small>`
       : `<span class="combo-main">${way('left')}<span class="combo-num" data-n="×${ringCombo()}">${ringCombo() > 0 ? '×' + ringCombo() : _t('连击 0')}</span>${way('right')}</span>`
       + `<span class="combo-lr${Math.max(b.comboL || 0, b.comboR || 0) > 99 ? ' long' : ''}"><i class="c-l">L×${b.comboL || 0}</i><i class="c-r">R×${b.comboR || 0}</i></span>`
       + (totalPct > 0 ? `<small class="combo-sub${totalPct >= 150 ? ' max' : ''}">${_t`增伤 +${totalPct}%`}</small>` : '');
@@ -216,7 +219,9 @@
     const scene = $('arenaScene');
     if (+scene.dataset.phase !== (boss ? phase : 1)) {
       scene.dataset.phase = boss ? phase : 1;
-      if (boss && phase > 1) showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      if (boss && phase > 1 && !activeTarget.breakNow && !rush?.phase) {
+        showRingBanner(boss.endless ? _t`第 ${phase} 环：${boss.joined.name}！` + '\n' + boss.joined.text : boss.shouts[phase - 1], '#ff7849');
+      }
     }
   }
   // Battle numbers sit on the ring band beside the pointer, so they stay off the score in the middle and on the screen.
@@ -360,9 +365,9 @@
     cue('upgrade');
   }
   // One frame loop owns the timer, including when a drawer pauses a rush.
-  function beginRush(target, finish) {
+  function beginRush(target, finish, phase = 0) {
     const duration = finish ? 1800 : 2200;
-    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush };
+    target.rush = { duration, left: duration, taps: 0, finish, intro: D.RING.rush, phase };
     $('captureRing').style.setProperty?.('--remaining', '100%');
     $('captureRing').classList.add('rushing');
     if (target.arena) {
@@ -372,6 +377,9 @@
     }
     if (!finish) { if (target.arena && target.battle.plates > 0) plateFx('bare'); window.RIFT_ADVENTURE.foeBreak(target.battle, target.boss); }
     if (target.arena) paintArena();
+    if (phase > 1 && target.boss && !target.boss.endless) {
+      showRingBanner(target.boss.shouts[phase - 1] + ' · ' + (phase === 2 ? _t('提速 · 目标变窄') : _t('高速 · 目标更窄')), '#ff7849', 0);
+    }
     if (target.isChest) paintChest();
     $('capPaceTxt').style.color = '#ffe066';
     if (!target.rush.intro) return openRush(target);
@@ -381,7 +389,11 @@
     $('capPaceTxt').textContent = show ? '' : _t('准备连点');
     $('captureRing').classList.add('waiting');
     if (show) { $('triggerPad').textContent = ''; return showSharp(target); }
-    showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    if (!finish && phase > 1 && target.boss && !target.boss.endless) {
+      showIntro(_t('跨阶段！'), target.boss.phases[phase - 1] + ' · ' + _t('准备连点'));
+    } else {
+      showIntro(!finish ? _t('破防！') : target.battle ? _t('打倒了！') : target.tInfo.hits ? _t('成功！') : _t('到手！'), _t('准备连点'));
+    }
     cue('loot');
   }
   function rushPress(target) {
@@ -515,6 +527,7 @@
     if (r.left > 0) return;
     target.taps = (target.taps || 0) + r.taps;
     target.rush = null;
+    if (r.phase > 1 && $('ringBanner')) { clearTimeout(ringBannerTimer); $('ringBanner').hidden = true; }
     if (r.finish || !target.battle.hp) return finishRing(target);
     if (r.taps >= 6 && !target.boss?.endless) { target.battle.heal(1); target.battle.guard = Math.max(target.battle.guard, 1); }
     $('captureRing').classList.remove('rushing');
@@ -719,7 +732,9 @@
           if ((cleared && !target.boss && !(target.turns && !allSharp(target))) ||
               (!cleared && target.arena && b.lives > 0 && target.breakNow)) {
             target.breakNow = false;
-            beginRush(target, cleared);
+            const breakPhase = !cleared ? (target.breakPhase || 0) : 0;
+            target.breakPhase = 0;
+            beginRush(target, cleared, breakPhase);
             capRaf = requestAnimationFrame(loop);
             return;
           }
@@ -843,7 +858,10 @@
       }
       r.dealt = b.dealt;
     }
-    if (activeTarget.boss && bossPhase(b) !== phase) activeTarget.breakNow = true;
+    if (activeTarget.boss && bossPhase(b) !== phase) {
+      activeTarget.breakNow = true;
+      if (!activeTarget.boss.endless) activeTarget.breakPhase = bossPhase(b);
+    }
     b.fired = r.fired;
     // Only freeze the judged frame. Skill names and damage outlive hit stop.
     const isCrit = !!(r.crit || sharp);
