@@ -1222,6 +1222,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         storeAll();
         const inCruise = !!api.state().cruiseActive;
         result.text += '<br>' + (inCruise ? _t('本趟遗迹完成，战利品已存入收纳箱') : _t('本趟探索完成，战利品已存入仓库'));
+        result.text += api.ruinDone?.(route.quest) || '';   // a quest: its line, or the one that begins here
         result.keys = [[_t('收队'), () => { close(); if (inCruise) api.openCruise?.(); }]];
       } else {
         result.keys = [[_t('下一事件'), reveal], [_t('收队'), retire]];
@@ -1362,10 +1363,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       paintRaid();          // after the page shows, as the cards need their width
     }
     // level: that of the rift the ruin was found through. A route under way keeps its own.
-    function startRuinRoute(level = api.state().exploreLv) {
+    function startRuinRoute(level = api.state().exploreLv, quest) {
       if (fighting || card) return;
       cruiseRuin = !!api.state().cruiseActive;
       if (!adv().route) { adv().route = { ...rollRoute(), level }; api.save(); }
+      if (quest) { adv().route.quest = quest; api.save(); }
       reveal();
     }
     function challenge(practice) {

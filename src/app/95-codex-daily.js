@@ -289,7 +289,7 @@
   function renderDaily() {
     ensureDailyQuests();
     const body = $('dailyBody');
-    body.innerHTML = (window.RIFT_GUIDE?.row() || '') + (window.RIFT_LESSONS?.row() || '') + _t`
+    body.innerHTML = questVisitsHtml() + _t`
       <div class="rep-box">
         <span>📋 每日任务 (${state.daily.date})</span>
         <span style="color:var(--muted);font-size:12px;">每日自动刷新</span>
@@ -312,9 +312,8 @@
           `;
         }).join('')}
       </div>
-    `;
-    if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
-    if ($('lessonRow')) $('lessonRow').onclick = () => window.RIFT_LESSONS.openHub();
+    ` + `<div class="rep-box energy-box"><span><i class="coin energy"></i>${_t('传送能源')} ${state.energy}/${D.ENERGY.most}</span><span>${_t`${refillTime()} 补 ${D.ENERGY.add} 点 · 最多存 ${D.ENERGY.most} 点`}</span></div>`;
+    bindQuestVisits(body);
     body.querySelectorAll('[data-dq]').forEach(b => {
       const task = state.daily.quests[Number(b.dataset.dq)];
       const row = b.closest('.card-row');

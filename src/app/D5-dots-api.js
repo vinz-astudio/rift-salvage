@@ -17,10 +17,14 @@
     }
     state.daily.quests.forEach((q, i) => { if (!q.claimed && q.prog >= q.target) inWindow(`[data-dq="${i}"]`, 'daily'); });
     const floor = D.FLOORS[state.floor + 1];
-    if (window.RIFT_LESSONS?.ready) add('#btnLessons', REST);
+    if (window.RIFT_LESSONS?.ready) add('[data-qtab="lessons"]', '#btnLessons', REST);
+    if (QU) {
+      if (state.quests.news.length) add('[data-qtab="quest"]', '#btnLessons', REST);
+      if (QU.visits(state, Date.now()).length) inWindow('.visit-row', 'daily');
+    }
     // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
     if (window.RIFT_STORY?.unread().length) {
-      add('#storyRow', '#btnLessons', REST); inWindow('#storyRow', 'daily'); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
+      add('#storyRow', '#btnLessons', REST); add('[data-qtab="main"]', '#btnLessons', REST); add('#storyRow', '[data-atab="guide"]', '#btnAccount');
       for (const id of window.RIFT_STORY.unread()) add(`[data-story="${id}"]`);
     }
     if (floorReady(floor)) inWindow('#btnExpand', 'rest', 'upg');
@@ -98,7 +102,15 @@
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
+    D, COIN, toast, cue, book, pageTop,
+    // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
+    questHeard, questSaid, questTold,
+    quests: QU && { page: questPage, record: questRecord, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
+      get news() { return state.quests.news.length; },
+      picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,
+      auto: () => { const id = !state.quests.barOff && QU.taken(state)[0]; return id ? questBar(id) : null; },
+      drop() { if (state.quests.track) { state.quests.track = ''; saveState(); } },          // a tutorial task was picked instead
+      openList: openQuestList }, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

@@ -19,7 +19,16 @@
   const OPEN_BEFORE = { 'furn:f_bookshelf': 6, 'furn:f_coffee': 7, 'furn:f_fridge_display': 8, 'furn:f_water_fountain': 9, 'furn:f_trophy_shelf': 11, 'furn:f_velvet_booth': 12, 'furn:f_piano': 13,
     'item:w_clock': 6, 'item:w_sunset': 8, 'item:w_neon': 10, 'front:rift': 12, 'outdoor:o_holo': 13 };
   const BOOK_KEYS =['in', 'food', 'pay', 'fine', 'big'], FAME_KEYS = ['up', 'wait', 'none', 'poor', 'ill'], FAME_WIDTH = 14;   // order of `today` in the books; stands here because loading a save needs it
+  const QU = window.RIFT_QUESTS || null;   // cruise quests (quests.js): their rules, and state.quests
+  // Stories this device heard to the end (talk.js), taken into the save once, by a save from before the quests.
+  function storiesTold() {
+    try {
+      const told = JSON.parse(localStorage.getItem('rift_talk_v1') || '{}').told || {}, all = window.RIFT_TALK_STORIES || {};
+      return Object.keys(told).filter(id => all[id] && told[id] >= all[id].text.trim().split('\n').length);
+    } catch { return []; }
+  }
   const defaultState = () => ({
+    ...(QU ? { quests: QU.fresh() } : {}),
     nextUid: 1,
     boxes: [[]],            // boxes[0] is the whole case; older saves had several 6 x 6 boxes
     bagCols: BAG_START,
@@ -366,6 +375,7 @@
     save.guide = { v: 6, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
     save.story = tidyStory(save.story);
+    if (QU) save.quests = QU.normalize(save.quests, save.quests ? [] : storiesTold());
     const le = obj(save.lessons) ? save.lessons : {};
     save.lessons = { got: [...new Set((Array.isArray(le.got) ? le.got : []).filter(x => typeof x === 'string' && x.length < 30))], n: Object.fromEntries(Object.entries(obj(le.n) ? le.n : {}).filter(([, n]) => n > 0)), ...(typeof le.on === 'string' ? { on: le.on } : {}) };
     // What the main quest counted before there were lessons is not asked for again.

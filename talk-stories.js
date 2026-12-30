@@ -1,6 +1,12 @@
 // Small stories, told a piece at a time by the people they belong to. One piece each: Chinese | English.
 // id: { who: pictures that tell it, when: times of day it may begin in (any when left out), after: stories that must be
 // heard to the end first, text }. talk.js reads this file.
+// quest: an errand that goes with a story (quests.js). Writing it here is all it takes to add one. Lines are "Chinese | English".
+//   title; start: what brings it, all of: heard (this story), cruise ('fight', 'trader', 'ruin', 'chest', 'catch', 'catch:junk'), item, level, rep,
+//   boss, recipes, done (another quest), regular ([picture, days]); found: the line of the cruise card when a cruise brought it;
+//   ask: { who, text } what that picture says before the player takes it; steps: { do: 'catch' | 'fight' | 'chest' | 'trader' | 'ruin', cat, n, foe,
+//   see: at the marked rift, done: on the result card }; thanks: { who, text }; memory: { picture or staff_chef: lines said from then on };
+//   opens: stories that wait until this quest is done (never one that was heard already).
 (function (g) {
   g.RIFT_TALK_STORIES = {
     parcel: { who: [11], when: ['day', 'dusk'], text: `
@@ -27,7 +33,38 @@
 后来我才想到，她儿子的字，可能没有这么整齐。 | Only later did it occur to me that her son's handwriting was probably not this neat.
 上个礼拜她的信里多了一行：“天冷了，机器也要记得擦油。” | Last week her letter had one extra line: “It's getting cold. Machines need oiling too.”
 她早就知道是我了，她还是每个礼拜写。情绪模块没有安装，这一点我已经检查了四十遍。 | She knew it was me all along, and she still writes every week. I have no emotion module installed. I have checked forty times.
+`,
+      quest: {
+        title: `给机器擦油 | Oil for the Machine`,
+        start: { heard: true },
+        ask: { who: 3, text: `
+老板，那封信叫我记得擦油。可是我自己去买油，就等于承认我读到了那一行。你巡航的时候，能不能帮我找一罐好油？ | Boss, the letter told me to remember my oil. But if I buy it myself, I am admitting that I read that line. When you go cruising, could you find me a can of good oil?
 ` },
+        steps: [
+        { do: 'fight', foe: 2,
+          see: `这伙强盗的车上绑着一个封好的油罐。打赢他们，才拿得到。 | A sealed oil can is strapped to these raiders' cart. You have to beat them to get it.`,
+          done: `你把油罐打开，里面只剩一层黑渣。罐底刻着一行字：“好油要问走远路的旅商。” | You open the can and find only black sludge. Scratched on the bottom: “For good oil, ask a trader who walks far.”` },
+        { do: 'trader',
+          see: `这位旅商的车轴一点声音都没有。进去问问他用的是什么油。 | This trader's axles make no sound at all. Go in and ask what oil he uses.`,
+          done: `旅商分给你小半罐缝纫机油。他说这种油很清，天再冷也不会冻住。 | The trader shares half a can of sewing machine oil with you. He says it is very thin and never freezes, however cold it gets.` }
+        ],
+        thanks: { who: 14, text: `
+老板，我儿子来信说，他擦过油了。他还说，那罐油是这家店的老板帮他找到的。 | Boss, my son wrote that he has oiled himself. He also wrote that the boss of this diner found the oil for him.
+信上写着：“妈，我右手的关节不响了，写字稳多了。”人的手腕，哪里要擦油呢。 | His letter says: “Mum, my right wrist has stopped squeaking and my writing is much steadier.” A person's wrist does not need oil.
+给我回信的那一位，这回忘了装成我儿子那样的人。我看着那一行，又想笑，又想哭。 | Whoever writes to me forgot to be a person this time. I looked at that line and wanted to laugh and cry at once.
+我腿脚不好，走不远，买不到好油。天一天比一天冷，我一直担心他会冻僵。 | My legs are bad and I cannot walk far enough to buy good oil. Every day is colder, and I was afraid he would freeze stiff.
+谢谢你替我跑这一趟。请别告诉他我来过，他喜欢把这件事当成自己一个人的秘密。 | Thank you for making that trip for me. Please do not tell him I came. He likes to think this secret is his alone.
+` },
+        memory: {
+        14: `
+这个礼拜的信里，他问我你好不好。我回他：那家店有热饭，老板人很好。 | In this week's letter he asked how you are. I wrote back that the diner has hot food and the boss is kind.
+他的字还是那么整齐，只是信纸角上多画了一个小油罐。我把那一张放在最上面。 | His writing is as neat as ever, only now a little oil can is drawn in the corner. I keep that page on top.
+`,
+        3: `
+缝纫机油还剩三滴。我把它收在最里面的零件盒，标签上写着：老板找来的。 | Three drops of the sewing machine oil are left. I keep them in my innermost parts box, labelled: Found by the boss.
+`
+        }
+      } },
     knock: { who: [1], text: `
 有一回塌方，我一个人困在下面。黑漆漆的，我就敲石头，咚，咚，咚。 | There was a cave-in once. I was stuck down there alone in the dark, so I knocked on the rock. Knock, knock, knock.
 敲到第二天，石头那边回我了。咚，咚，咚。 | On the second day the rock knocked back. Knock, knock, knock.
@@ -43,7 +80,42 @@
 走到最低最低的地方，有一个水洼，只有澡盆那么大。可是它在动，一下，一下，像在呼吸。 | At the very lowest place there was a pool no bigger than a bathtub. But it was moving. In, out. Like breathing.
 海没有死。它只是变小了，在等有人来找它。 | The sea isn't dead. It just got small, and it was waiting for someone to come and find it.
 我装了一小瓶，要带去给那个戴草帽的爷爷。你有没有看到他？ | I filled a little bottle to take to the old man in the straw hat. Have you seen him?
+`,
+      quest: {
+        title: `草帽爷爷在哪里 | Where Is the Straw Hat?`,
+        start: { heard: true },
+        ask: { who: 2, text: `
+老板，你常出去巡航。路上要是有人见过戴草帽的爷爷，能不能帮我问问他往哪里走了？ | Boss, you go out cruising a lot. If anybody on the road has seen an old man in a straw hat, could you ask where he went?
 ` },
+        steps: [
+        { do: 'trader',
+          see: `这位旅商走过很多路。进去问问草帽爷爷的事。 | This trader has walked a lot of roads. Go in and ask about the old man in the straw hat.`,
+          done: `旅商说，戴草帽的老人常去干河床捡贝壳，昨天还在那里找眼镜。 | The trader says the old man in the straw hat often picks up shells in the dry riverbed. He was there yesterday, looking for his glasses.` },
+        { do: 'catch', cat: 'sea',
+          see: `干河床有水产反应。泥地上有一串很新的脚印。 | Something from the water is stirring in the dry riverbed. There are fresh footprints in the mud.`,
+          done: `你在泥里捡到一副老花眼镜，镜腿上缠着草绳。脚印往有怪物的方向去了。 | You found a pair of reading glasses in the mud, with straw string wound round one arm. The footprints lead towards the monsters.` },
+        { do: 'fight', foe: 0,
+          see: `一只怪物把一顶草帽当成了窝。打赢它，把帽子拿回来。 | A monster has made its nest in a straw hat. Beat it and take the hat back.`,
+          done: `草帽拿回来了，人不在这里。帽子里缝着一张布条：「丢了就去有饭香的地方问。」 | You have the straw hat, but the old man is not here. A strip of cloth is sewn inside: “If lost, ask where it smells of food.”` }
+        ],
+        thanks: { who: 5, text: `
+老板，听说我的草帽和眼镜都在你这里。我回头找了三趟，原来是被你捡走了。 | Boss, I hear you have my straw hat and my glasses. I went back for them three times. So it was you who picked them up.
+帽子里那张布条是我太太缝的。她说我这个人，早晚会把自己也弄丢。 | My wife sewed that strip of cloth into the hat. She said that sooner or later I would lose myself as well.
+旅商还告诉我，有个粉红头发的姑娘托你到处打听我。我想了一路，才想起她是谁。 | The trader also told me a girl with pink hair had you asking after me everywhere. I thought about it the whole way here before I remembered who she was.
+她小时候，我跟她说过海永远不会睡着。没想到有人会把一个老头的话记这么多年。 | When she was little, I told her the sea never sleeps. I never expected anyone to remember an old man's words for so many years.
+谢谢你。走路的人最怕的，就是丢了东西没有地方可以回头问。现在我有了。 | Thank you. What a walking man fears most is losing something and having nowhere to go back and ask. Now I have somewhere.
+` },
+        memory: {
+        5: `
+眼镜腿上的草绳我没有拆。那是你捡到它时的样子，我留着当记号。 | I never took the straw string off my glasses. That is how they looked when you found them, so I keep it as a mark.
+今天我什么都没丢，老板。我只是绕过来让你看一眼：帽子在，眼镜也在。 | I have not lost anything today, boss. I only came round so you could see for yourself: hat here, glasses here.
+`,
+        2: `
+爷爷说他的眼镜是你捡回来的。那我们算是一起找到他的，对不对？ | The old man says you are the one who brought his glasses back. So we found him together, didn't we?
+`
+        },
+        opens: ['bottle']
+      } },
     bottle: { who: [5], when: ['dusk'], after: ['sea'], text: `
 昨天有个粉红头发的姑娘塞给我一个小瓶子，说是我托她找的。我哪有托人找东西？ | Yesterday a girl with pink hair pushed a little bottle into my hand. Said it was what I'd asked her to find. I never asked anyone for anything.
 我打开闻了一下。……老天，是海。 | I opened it and had a sniff. ... Good heavens. It was the sea.
@@ -140,7 +212,43 @@
 二十年前，我把南边一片绿洲画上了地图。第二年，强盗就拿着我的地图找过去了。 | Twenty years ago I put an oasis in the south on the map. The next year, raiders found it using my map.
 所以我在那块空白上写了：“此处有雾，不能通行。”这是我第一次在地图上说谎。 | So in that blank I wrote: “Fog. No way through.” It was the first lie I ever put on a map.
 地图没画完，我就不能休息。没关系。每年秋天，我都回去端一碗我喝不了的汤。 | The map isn't finished, so I can't rest. That's fine. Every autumn I go back for a bowl of soup I can't drink.
+`,
+      quest: {
+        title: `地图上的雾 | Fog on the Map`,
+        start: { cruise: 'fight' },
+        found: `强盗身上掉出一张手抄的地图。北边山谷那一块，有一行字被刀刮过。 | A hand-copied map fell out of the raider's coat. In the valley to the north, one line of writing has been scraped with a knife.`,
+        ask: { who: 17, text: `
+检测到我画的地图。你带回来的那张是抄本，原图的编号我还记得。 | My map detected. The one you brought back is a copy. I still remember the number of the original.
+被刮掉的那行字是我写的。它必须留在地图上，原因我现在不能说。 | The line that was scraped off is one I wrote. It has to stay on the map. I cannot tell you why yet.
+同样的抄本还有三张，都在强盗手上。请帮我拿回来，我会把那行字补好。 | There are three more copies like it, all in raiders' hands. Please get them back for me, and I will write that line in again.
 ` },
+        steps: [
+        { do: 'fight', foe: 2,
+          see: `这伙强盗拿着地图在找路。打赢他们，把抄本拿回来。 | These raiders are finding their way with a map. Beat them and take the copy back.`,
+          done: `拿到第一张。「此处有雾」那行字还在，旁边被人画了一个问号。 | That is the first one. The line “Fog. No way through.” is still there, but somebody has drawn a question mark next to it.` },
+        { do: 'trader',
+          see: `这位旅商的货里夹着一张旧地图。进去看看。 | There is an old map among this trader's goods. Go in and have a look.`,
+          done: `旅商把地图送给了你。他说北边有雾，他一次也没敢去，留着也没用。 | The trader gave you the map for nothing. He says there is fog in the north, he has never dared go, so it is no use to him.` },
+        { do: 'ruin',
+          see: `强盗在这座遗迹里扎过营。最后一张抄本应该在里面。 | Raiders made camp in this ruin. The last copy should be inside.`,
+          done: `最后一张钉在营地的墙上，有人在山谷上画了一个箭头。你把它撕了下来。 | The last copy was nailed to the camp wall. Somebody had drawn an arrow pointing at the valley. You tore it down.` }
+        ],
+        thanks: { who: 17, text: `
+三张都收到了。刮痕、问号和箭头，一共三处，我已经全部改回原样。 | All three received. A scrape, a question mark and an arrow: three places in all. I have put every one back as it was.
+现在可以说原因了。二十年前我把一片绿洲画上地图，第二年强盗就照着图找过去了。 | Now I can tell you why. Twenty years ago I put an oasis on the map. The next year, raiders followed the map and found it.
+北边那个山谷里住着人，所以我写了有雾。那是我第一次在地图上说谎，你帮我守住了它。 | People live in that valley in the north, so I wrote that there was fog. It was the first lie I ever put on a map, and you helped me keep it.
+我在地图上加了一个新的点，就是你这家店。旁边写着：「此处有饭，可以通行。」这一行是真的。 | I have added one new point to the map: your diner. Next to it I wrote: “Food here. Way open.” That line is true.
+` },
+        memory: {
+        17: `
+我每到一个路口都会核对地图。你这家店的那个点还在，位置误差为零。 | I check the map at every crossroads. The point for your diner is still there. Position error: zero.
+有人问我北边是不是真的有雾。我回答：有。然后我给他指了来你这里的路。 | Somebody asked me if there is really fog in the north. I answered: yes. Then I showed him the way to your diner.
+`,
+        8: `
+画地图的机器人给我看过新图，你这家店在上面。我从天上认路，现在就认那个点。 | The map robot showed me the new map, and your diner is on it. When I find my way from the air, that is the point I look for now.
+`
+        }
+      } },
     club: { who: [4], when: ['night'], text: `
 嘘。每逢月黑之夜，我们会在地窖聚会。十三个人，十三件斗篷，十三口锅。 | Shh. On every moonless night we gather in a cellar. Thirteen people, thirteen cloaks, thirteen pots.
 外面的人说我们在召唤恶魔。我们没有否认，因为真相更可怕。 | People say we summon demons. We've never denied it, because the truth is worse.

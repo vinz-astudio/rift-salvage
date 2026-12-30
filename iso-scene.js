@@ -68,7 +68,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff', f_sakura: '#ff9ec0', f_dark_candles: '#b08cff', f_specimen_jar: '#6de88b', f_incense_skull: '#b08cff', f_abyss_altar: '#b08cff',
     f_dark_candles: '#b08cff', f_specimen_jar: '#6de88b', f_incense_skull: '#b08cff', f_abyss_altar: '#b08cff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
-  const LEG = 25;
+  const LEG = 25, VISIT_WAIT = 75;
   // lift.webp: the figures of people.png in the same order with both hands together above the head, feet on y = 236. HANDS: middle and top of the palms, from the foot point (tools/build-art.py prints them).
   const LIFT_CELL = 240, HANDS = [[-6,-152],[-1,-173],[-2,-164],[-2,-152],[-2,-167],[-1,-175],[0,-124],[0,-177],[-4,-180],[-4,-175],[-4,-166],[-5,-150],[-4,-163],[-4,-176],[-1,-127],[-6,-176],[-2,-170],[-2,-177],[-2,-176],[-4,-141],[-3,-169],[-1,-178],[-2,-161],[-2,-169],[2,-172],[-4,-180],[2,-182],[0,-173],[-4,-176],[-4,-184],[-3,-179],[0,-181]];
   const SIT = [1, 2, 3, 4, 14];                       // column order of sit.png; act.png has the chef first
@@ -201,7 +201,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let stopped = false, paused = false, raf = 0, previous = -1, t = 0, serial = 0, pressed = null, layoutKey = '', doorKey = '';
     const actors = new Map(), queueActors = new Map(), floorActors = new Map(), checkoutActors = new Map(), staffActors = new Map(), leaving = [], crowd = [], view = [0, W];
     // The first frames after launch place everyone at the end of their route: the diner is already at work.
-    let warm = true, traderActor = null;
+    let warm = true, traderActor = null, visitorActor = null;      // the visitor of a cruise quest (quests.js)
     // The diner also works on while nobody looks (other screens, building, a locked phone, a visit elsewhere).
     // After such a gap everyone is placed anew where they are due, and guests who left meanwhile are gone.
     const GAP_MS = 3000;
@@ -212,7 +212,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (peopleAt && (now - peopleAt > GAP_MS || diner !== shownDiner)) {
         hush();
         for (const map of [actors, queueActors, floorActors, checkoutActors, staffActors]) map.clear();
-        eaten.clear(); leaving.length = 0; traderActor = null; returning = false; chef.goal = ''; warm = true;
+        eaten.clear(); leaving.length = 0; traderActor = visitorActor = null; returning = false; chef.goal = ''; warm = true;
       }
       peopleAt = now; shownDiner = diner;
     }
@@ -455,7 +455,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const telling = a => talking(a) && a.talk.until === Infinity;
     // The player turned to something else (another page, building, another diner): nobody is in the middle of anything.
     function hush() {
-      for (const a of [chef, traderActor, ...crowd, ...leaving, ...[actors, queueActors, floorActors, checkoutActors, staffActors].flatMap(m => [...m.values()])]) if (a) {
+      for (const a of [chef, traderActor, visitorActor, ...crowd, ...leaving, ...[actors, queueActors, floorActors, checkoutActors, staffActors].flatMap(m => [...m.values()])]) if (a) {
         a.talk = null;
         if (a.voice) a.voice.story = null;
       }
@@ -475,7 +475,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function talkTo(x, y, st) {
       const T = global.RIFT_TALK, wide = 34 * Math.max(1, 1 / zoom);
       if (!T) return;
-      const sayTo = f => T.say({ id: f.a.id, role: f.role, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price, emp: f.emp }, f.a.voice ||= {}, st);
+      const sayTo = f => T.say({ id: f.a.id, role: f.role, quest: f.a.quest, dish: f.dish && String(f.dish).replace(_t('【UR】'), ''), price: f.price, emp: f.emp }, f.a.voice ||= {}, st);
       const speak = (a, line, wait = 0) => { a.talk = { ...line, from: clock + wait, until: line.more || line.end ? Infinity : clock + wait + line.seconds }; };
       // The bubble lies over everything: a tap on it goes on with the story, or closes it.
       const open = folk.filter(f => talking(f.a) && f.a.talk.box).reverse().find(({ a: { talk: { box: q } } }) => x > q[0] && x < q[2] && y > q[1] && y < q[3]);
@@ -485,14 +485,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         return 'bubble';
       }
       const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ p }) => Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
-        .sort((m, n) => telling(n.f.a) - telling(m.f.a) || n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;   // a passer does not cut in on a story
+        .sort((m, n) => telling(n.f.a) - telling(m.f.a) || (n.f.role === 'visitor') - (m.f.role === 'visitor') || n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;   // a passer does not cut in on a story
       if (!hit) return;
       const again = talking(hit.a);
       if (again && hit.a.talk.end) { hit.a.talk = null; global.BistroAudio?.cue?.('tap'); return 'bubble'; }   // the end of a story closes the same way
       global.RIFT_GAME?.note('talk');
       if (!again && hit.a.voice) hit.a.voice.story = null;   // the bubble is gone: a story starts over
       for (const f of folk) f.a.talk = null;
-      const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader'].includes(f.role);
+      const stranger = f => !['waiter', 'chef', 'boss', 'me', 'trader', 'visitor'].includes(f.role);
       const near = !again && stranger(hit) && folk.find(f => f !== hit && stranger(f) && Math.abs(f.a.x - hit.a.x) + Math.abs(f.a.y - hit.a.y) < 2.4);
       const two = near && T.chat();
       if (two) { speak(hit.a, two[0]); hit.a.talk.until += 1.5; speak(near.a, two[1], 1.4); }
@@ -1452,6 +1452,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     }
 
+    // The only mark of somebody with something to ask: a very small warm spark every few seconds. With reduced motion it stands still and faint.
+    function glint(x, y) {
+      const beat = (t % 3.4) / .7;
+      if (!reduced && beat > 1) return;
+      const k = reduced ? .6 : Math.sin(beat * Math.PI), r = 4 + 6 * k;
+      c.save();
+      c.globalAlpha = reduced ? .75 : .95 * k;
+      for (const [colour, size] of [['#ff9d2e', r], ['#fff6d8', r * .5]]) {      // the warm edge shows on a pale floor, the pale middle on a dark coat
+        c.fillStyle = colour; c.beginPath(); c.moveTo(x, y - size);
+        for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) c.quadraticCurveTo(x, y, x + dx * size, y + dy * size);
+        c.fill();
+      }
+      c.restore();
+    }
+
     function frame(time) {
       if (stopped || paused) { raf = 0; return; }
       raf = requestAnimationFrame(frame);
@@ -1632,6 +1647,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             Object.assign(a, way[0], { path: way.slice(1), considered: false, pause: 0, lag: 0, talk: null, voice: null });
           }
         }
+        if (st.visitor?.who === a.id) continue;      // the same person is calling on us: not out in the street as well
         meet(a, 'pass');
         const at = a.step > .01 ? { ...a, x: a.x + a.step, y: a.y + a.step } : a;
         objects.push({ z: at.x + at.y, draw: () => person(at, !reduced && !a.held && !(a.pause > 0)) });
@@ -1651,6 +1667,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           .flatMap(([cx, cy]) => COUNTER_BACK.filter((_, idx) => idx !== bIdx).map(([dx, dy]) => [cx + dx, cy + dy]))
           .filter(([x, y]) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !blocked.has(y * COLS + x));
         return list.length ? list : [bossCounterTile(ct)];
+      }
+      // Where a visitor stands to talk across the counter: the open tile nearest to it that neither the counter nor the door frame stands in front of
+      // (the map robot is short and would be hidden), not the owner's place.
+      function talkSpot(ct) {
+        const [bx, by] = bossCounterTile(ct), door = dg.mid[0] - dg.mid[1], far = ([x, y]) => Math.min(...floorCells(ct).map(([cx, cy]) => Math.abs(cx - x) + Math.abs(cy - y)));
+        let best = null, score = Infinity;
+        for (let y = 0; y < ROWS; y++) for (let x = 0; x < COLS; x++) {
+          const hidden = floorCells(ct).some(([cx, cy]) => cx + cy > x + y && Math.abs(cx - cy - (x - y)) < 2);
+          if (hidden || blocked.has(y * COLS + x) || (x === bx && y === by) || Math.abs(x - y - door) < 1.9) continue;
+          const s = far([x, y]) * 10 - x - y;
+          if (s < score) { score = s; best = [x, y]; }
+        }
+        return best || customerCounterTiles(ct)[0];
       }
       const POST_FACING = [[false, false], [false, true], [true, true], [true, false]];
       const POST_META = { boss: [_t('👑 老板'), '#f0a84b', st.bossSprite != null ? st.bossSprite : 8], chef: [_t('👨‍🍳 厨师'), '#ff8a5c', 5], waiter: [_t('🏃 服务员'), '#57d8dc', 10] };
@@ -1884,6 +1913,51 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             c.font = 'bold 30px sans-serif'; c.textAlign = 'center';
             c.fillText(ta.ico + (here ? '💬' : ''), tp.x, tp.y - 128 - Math.abs(Math.sin(t * 3)) * 6);
           });
+        }
+        // Somebody with a quest (st.visitor): comes along the pavement, stops at the door and looks in. Whoever only passes (due.passing) walks
+        // on. Else they take a free table if there is a picture of them sitting, or walk up to the counter; nobody tapped them in VISIT_WAIT
+        // seconds: they go. Either way they come by again later.
+        const due = st.visitor;
+        if (visitorActor && visitorActor.uid !== due?.uid && !talking(visitorActor)) {
+          visitorActor.path = leavePath(visitorActor, blocked, dg.exitPt); visitorActor.role = 'leave';
+          leaving.push(visitorActor); visitorActor = null;
+        }
+        if (!visitorActor && due && !leaving.some(a => a.uid === due.uid)) {
+          const way = sidewalk(true);
+          visitorActor = { ...way[0], uid: due.uid, id: due.who, quest: due.quest, passing: due.passing, walk: 0, path: way.slice(1), stage: 'come', waited: 0, flip: false, back: true };
+        }
+        if (visitorActor) {
+          const a = visitorActor, sits = SIT.includes(a.id) || SIT_LOOKS.includes(a.id), still = talking(a);
+          const free = sits ? tables.findIndex((tb, i) => !st.seats?.[i] && !dirtySet.has(i)) : -1, tb = tables[free];
+          let arrived = still ? !a.path.length : advance(a, dt * 2.6);
+          if (a.stage === 'come' && arrived && !still) { a.stage = 'look'; a.pause = 2; }
+          if (a.stage === 'look') {
+            a.back = true; a.flip = dg.side === 'L';
+            if (!still && (a.pause -= dt) <= 0) {
+              a.stage = a.passing ? 'on' : 'in';
+              if (a.passing) { a.path = sidewalk(false).reverse().slice(1); a.back = false; a.flip = dg.side === 'R'; }
+            }
+            arrived = false;
+          }
+          if (a.stage === 'on' && arrived && !a.path.length) { on.visitorLeft?.(); visitorActor = null; }
+          const tile = tb ? beside(tb.gx, tb.gy, tb.seat) : counter ? talkSpot(counter) : dg.inTile, goal = (tb ? 't' : 'c') + tile;
+          if (a.stage === 'in' && !still && (moved || doorMoved || a.goal !== goal)) {
+            a.goal = goal;
+            a.path = [...(outside(a) ? enterPath(a, tile, blocked) : route(inside(a), tile, blocked)), ...(tb ? [{ ...tb.spot }] : [])];
+            arrived = false;
+          }
+          const there = a.stage === 'in' && arrived, sitting = there && !!tb;
+          if (there) {
+            if (sitting) [, , a.back, a.flip] = tb.seat;
+            else if (counter) { const dx = counter.x + .5 - a.x, dy = counter.y + .5 - a.y; a.back = dx < -.4 || dy < -.4; a.flip = dx < -.4 || dy > .4; }
+            if (!still && (a.waited += dt) > VISIT_WAIT) on.visitorLeft?.();
+          }
+          const walking = !still && !there && a.stage !== 'look';
+          if (walking) a.walk += dt * 12;
+          meet(a, 'visitor');
+          objects.push({ z: a.x + a.y, draw: () => person(a, walking && !reduced, sitting, false, false, !walking && !sitting) });
+          const vp = px(a.x, a.y);
+          labels.push(() => glint(vp.x + 9, vp.y - (sitting ? 44 : 48)));
         }
         on.kitchenFrame(home || st.hasFullStaff, stove, bossReadyAtCounter, cleanIdx);
 
@@ -2295,7 +2369,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else for (const { a } of folk) if (talking(a) && clock >= a.talk.from) talkBubble(a);
     }
     ready.then(() => { if (!stopped && !paused && !raf) raf = requestAnimationFrame(frame); });
-    return { get closeUp() { return building && zoom > fit * 1.15; }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
+    return { get closeUp() { return building && zoom > fit * 1.15; }, get telling() { return folk.some(f => telling(f.a)); }, active(on) {               // a hidden diner draws nothing, so other screens get the whole frame
       if (paused === !on) return;
       paused = !on;
       if (paused) { hush(); cancelAnimationFrame(raf); raf = 0; } else if (!stopped && !raf) { previous = -1; raf = requestAnimationFrame(frame); }

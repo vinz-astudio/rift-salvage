@@ -137,7 +137,7 @@
 
     const xpGain = 8 + target.tier * 6;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
-    const foundUR = rollURRecipe(target.level);
+    const foundUR = rollURRecipe(target.level), questRow = questDone('catch:' + def.cat, target.quest);
     advanceDailyQuest('capture', 1);
 
     saveState(); updateHUD();
@@ -152,7 +152,7 @@
           <div class="loot-title">${D.rarity(t.id)} · 捕获成功！ (+${xpGain} 探索经验)<br><span style="font-size:13px;color:${PACE[pace][1]}">${PACE[pace][0]}</span></div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
-        ${(foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '') + curioRow}
+        ${questRow + (foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '') + curioRow}
         <div class="loot-row">
           <div class="ico">${itemIco(def)}</div>
           <div class="info">
@@ -216,7 +216,10 @@
   function openMerchant(target, candIdx, source = 'rift') {
     const mType = (target && target.merchantType) || D.MERCHANT_TYPES[0];
     const mLv = (target && target.merchantLv) || 1;
-    activeMerchant = { ...generateMerchantOffer(mType, mLv), candIdx, source };
+    // A trader out on a cruise: going in is the step of a quest, or what brings one.
+    const questRow = source === 'rift' ? questDone('trader', target?.quest) : '';
+    if (target) delete target.quest;
+    activeMerchant = { ...generateMerchantOffer(mType, mLv), candIdx, source, questRow };
     if (source === 'diner' && $('traderCall')) $('traderCall').hidden = true;
     if (!state.discoveredMerchants.includes(mType.id)) state.discoveredMerchants.push(mType.id);
     activeMerchantTab = 'buy';
@@ -231,7 +234,7 @@
     if (!activeMerchant) return;
     const { type, lv, offer, furnOffer } = activeMerchant;
     if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} <span>${type.name} Lv.${lv}</span>`;
-    if ($('merchantDesc')) $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
+    if ($('merchantDesc')) { $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`; if (activeMerchant.questRow) $('merchantDesc').insertAdjacentHTML?.('beforeend', activeMerchant.questRow); }
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     for (const [id, tab] of [['btnBuyAll', 'buy'], ['btnSellAll', 'sell']]) if ($(id)) { $(id).style.display = activeMerchantTab === tab ? 'inline-flex' : 'none'; $(id).classList.toggle('hidden', activeMerchantTab !== tab); }
 
