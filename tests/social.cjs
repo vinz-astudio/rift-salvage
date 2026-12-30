@@ -299,7 +299,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
     // The visit bar: the tag hangs there only when the owner has one, and a tap on face, name or tag opens the pass.
     a.T.enter(shop, false);
-    let bar = a.el('visitBar'); assert(bar.innerHTML.includes('bar-tag') && bar.innerHTML.includes('data-pass') && bar.innerHTML.includes('visit-open'), 'tag in the bar'); assert(bar.classList.contains('tagged'));
+    let bar = a.el('visitBar'); assert(bar.innerHTML.includes('bar-tag') && bar.innerHTML.includes('data-tag="puffer"') && bar.innerHTML.includes('data-pass') && bar.innerHTML.includes('visit-open'), 'tag in the bar'); assert(bar.classList.contains('tagged'));
     assert(bar.innerHTML.indexOf('bar-tag') < bar.innerHTML.indexOf('visit-who') && bar.innerHTML.includes('visitOrder') && bar.innerHTML.includes('visitHome'), 'the keys are all still there');
     a.T.enter(a.T.readShop({ ...server.shops[b.uid], cardJson: JSON.stringify({ ...mine(), excuse: '' }) }), false);
     assert(!bar.innerHTML.includes('bar-tag') && !bar.classList.contains('tagged') && bar.innerHTML.includes('visit-open'), 'no tag, the bar looks as before');
@@ -308,7 +308,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
       const body = a.el('socialBody').innerHTML;
       assert.equal(a.el('socialTitle').textContent, '👤 店长名片'); assert.equal(a.el('socialTabs').innerHTML, '', 'no tabs of the own page');
       assert(body.includes('class="me-pass"') && body.includes('me-face') && body.includes('老鲍') && body.includes('ID ' + b.T.codeOf(b.uid)) && body.includes('me-stats'), 'the look of the own pass');
-      assert(body.includes('pass-tag') && body.includes(`“${line}”`) && body.split(line).length === 2 && body.includes('打赢憋气河豚，才说得出口'), 'the tag with its sentence, once, and how it is earned');
+      assert(body.includes('pass-tag') && body.includes('data-tag="puffer"') && body.includes('q-open') && body.includes('我需要换气…！</span>') && body.includes('打赢憋气河豚，才说得出口'), 'the tag with its sentence, once, and how it is earned');
       for (const key of ['meLook', 'meDiner', 'meAccount', 'data-frame', 'data-book', 'me-actions', 'frame-grid']) assert(!body.includes(key), 'a visitor has no ' + key);
     }
     a.T.openPass(a.T.passOfShop({ ...shop, excuse: '' })); assert(!a.el('socialBody').innerHTML.includes('pass-tag') && a.el('socialBody').innerHTML.includes('me-pass'), 'no excuse, no tag');

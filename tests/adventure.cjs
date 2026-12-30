@@ -672,7 +672,7 @@ for (const part of [0, .6]) {
   const y = boot(), a = y.adv, s = y.g.state; y.g.mode('hub'); a.raid = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick();
   const t = y.g.target; t.battle.guard = 9999; t.battle.lives = 3; y.run(5); assert(t.battle.spent > 0 && t.battle.spent < 1000); assert(y.get('foeClock').textContent.startsWith('⏱ 1:5') || y.get('foeClock').textContent === '⏱ 2:00');
   t.battle.spent = (y.A.BOSS_LIMIT - .05) * 1000; t.rush = { duration: 2200, left: 2200, taps: 0 }; y.run(8);
-  assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('时间到')); assert(!s.bestTimes.boss_d1); assert(!y.get('advCard').innerHTML.includes('剩余'), 'no time was left');
+  assert(!y.g.adventure.busy() && y.get('advCard').innerHTML.includes('时间到')); assert(!s.bestTimes.boss_d1); assert(y.get('advCard').innerHTML.includes('剩余 <b>0.0s</b>'), 'no time was left, and the card says so');
 }
 // Practice pays nothing and writes nothing down. A pause stops the clock; restart, prepare and leave.
 {

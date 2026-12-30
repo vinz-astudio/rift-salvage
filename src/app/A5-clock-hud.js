@@ -28,7 +28,18 @@
     const cards = book.lines.map(l => F.excuseCard(l, { on: l.on })).join('') + F.excuseCard(null, { back: true, text: _t('下一句，等下一只怪家伙') });
     return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet', text: `<span class="excuse-shelf${book.lines.length === 1 ? ' one' : ''}">${cards}</span>` });
   }
+  // One bookmark, large enough to read. Every small one opens it: data-tag holds the id of its boss, anybody's. own: from the player's own page, with a key to the whole book.
+  function openTag(id, own = false) {
+    const F = window.RIFT_FUN, line = F.lineOf(id);
+    if (!line) return Promise.resolve();
+    let more = false;
+    const shown = ASK.sure({ title: line.name, html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet one-tag', text: F.excuseCard(line, { small: true, attr: '', cls: 'big-tag' }) + (own ? `<button type="button" class="pill-btn tag-book" id="tagBook">${_t('📒 借口录')}</button>` : '') });
+    if (own && $('tagBook')) $('tagBook').onclick = () => { more = true; document.querySelector('.ask-modal.open [data-ask="yes"]')?.click(); };
+    return shown.then(() => more ? openExcuses() : undefined);
+  }
   document.addEventListener('click', e => {
+    const tag = e.target?.closest?.('[data-tag]');
+    if (tag) { cue('tap'); openTag(tag.dataset.tag); return; }
     const row = e.target?.closest?.('[data-excuse]');
     if (!row || !window.RIFT_FUN.choose(state, row.dataset.excuse)) return;
     cue('tap'); saveState();

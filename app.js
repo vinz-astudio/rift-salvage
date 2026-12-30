@@ -8776,7 +8776,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const cards = book.lines.map(l => F.excuseCard(l, { on: l.on })).join('') + F.excuseCard(null, { back: true, text: _t('下一句，等下一只怪家伙') });
     return ASK.sure({ title: _t('📒 借口录'), html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet', text: `<span class="excuse-shelf${book.lines.length === 1 ? ' one' : ''}">${cards}</span>` });
   }
+  // One bookmark, large enough to read. Every small one opens it: data-tag holds the id of its boss, anybody's. own: from the player's own page, with a key to the whole book.
+  function openTag(id, own = false) {
+    const F = window.RIFT_FUN, line = F.lineOf(id);
+    if (!line) return Promise.resolve();
+    let more = false;
+    const shown = ASK.sure({ title: line.name, html: true, only: true, yes: _t('关上'), cls: 'excuse-sheet one-tag', text: F.excuseCard(line, { small: true, attr: '', cls: 'big-tag' }) + (own ? `<button type="button" class="pill-btn tag-book" id="tagBook">${_t('📒 借口录')}</button>` : '') });
+    if (own && $('tagBook')) $('tagBook').onclick = () => { more = true; document.querySelector('.ask-modal.open [data-ask="yes"]')?.click(); };
+    return shown.then(() => more ? openExcuses() : undefined);
+  }
   document.addEventListener('click', e => {
+    const tag = e.target?.closest?.('[data-tag]');
+    if (tag) { cue('tap'); openTag(tag.dataset.tag); return; }
     const row = e.target?.closest?.('[data-excuse]');
     if (!row || !window.RIFT_FUN.choose(state, row.dataset.excuse)) return;
     cue('tap'); saveState();
@@ -10685,7 +10696,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,
-    icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses,
+    icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses, openTag,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
     ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
     song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },

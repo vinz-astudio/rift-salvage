@@ -37,7 +37,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     const b = F.BOSSES[0];
     same([b.id, b.need, b.limit, b.span, b.lock, b.top, b.ramp, b.slow, b.breath, b.rush, b.icon], ['puffer', 3, 15, 8, 1, 1800, .12, [60, 160], [.5, 1.1], [.5, 1.6], ['fun', 0]]);
     assert(b.name && b.line && b.rule && b.board);
-    assert.equal(F.PLAYS, 20); assert.equal(F.PRESSES, 3);
+    assert.equal(F.BOSSES[0].plays, 7); assert(F.BOSSES.every(b => b.plays > 0)); assert.equal(F.PRESSES, 3);
   }
   // ---- Ordinary weeks keep their boss, rings and goals. A fun week only has its own view; eventOf stays what it was.
   {
@@ -109,10 +109,10 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     out = run({ end: 'won', hits: 3, last: 14980 }); assert(out.first && out.best); assert.equal(h.fun.won.puffer, t0); assert.equal(h.fun.best, 274980);
     const later = t0 + 1000; out = run({ end: 'won', hits: 3, last: 14990 }, later); assert(!out.first && out.best); assert.equal(h.fun.won.puffer, t0, 'only the first win is kept'); assert.equal(h.fun.best, 274990);
     out = run({ end: 'won', hits: 9, last: 99999 }, later); assert.equal(h.fun.best, F.score(3, 15000), 'hits and time are held to what a run can reach'); assert.equal(h.fun.plays, 6);
-    for (let i = h.fun.plays; i < 19; i++) { out = run({ hits: i % 3 }); assert(out.counted && !out.paid); }
-    assert.equal(h.fun.plays, 19); assert(!h.prizes?.length, '19 plays give nothing');
-    out = run({ hits: 2, last: 1000 }); assert(out.counted && out.paid && out.plays === 20); same(h.prizes, [{ week: W, mark: 3, pay: 123 }]); assert.equal(h.fun.paid, W);
-    out = run({}); assert(out.counted && !out.paid && out.plays === 21); assert.equal(h.prizes.length, 1, '21 plays: still one prize');
+    for (let i = h.fun.plays; i < 6; i++) { out = run({ hits: i % 3 }); assert(out.counted && !out.paid); }
+    assert.equal(h.fun.plays, 6); assert(!h.prizes?.length, '6 plays give nothing');
+    out = run({ hits: 2, last: 1000 }); assert(out.counted && out.paid && out.plays === 7); same(h.prizes, [{ week: W, mark: 3, pay: 123 }]); assert.equal(h.fun.paid, W);
+    out = run({}); assert(out.counted && !out.paid && out.plays === 8); assert.equal(h.prizes.length, 1, '8 plays: still one prize');
     h.prizes = []; for (let i = 0; i < 5; i++) run({}); assert.equal(h.prizes.length, 0, 'a prize that was claimed does not come back');
     const reload = JSON.parse(JSON.stringify(h)); st.honors = H.normalize(reload); for (let i = 0; i < 3; i++) E.funDone(st, { end: 'full', hits: 0, last: 0, presses: 3 }, t0, 1); assert.equal((st.honors.prizes || []).length, 0, 'not after a reload'); assert.equal(st.honors.fun.paid, W);
     // A clock set back changes nothing.
@@ -123,7 +123,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     out = E.funDone(st, { end: 'full', hits: 3, last: 1, presses: 9 }, F.startOf(W + 1) + 1000, 1); assert(!out.counted && !out.paid); assert.equal(st.honors.fun.plays, 0); assert.equal(st.honors.fun.paid, W); assert.equal(st.honors.fun.week, W + 1);
     clock = F.startOf(W + 1) + 1000; assert.equal(E.funPlays(st), 0);
     const W2 = fun[1], t2 = F.startOf(W2) + 1000; assert.equal(E.funPlays(st), 0);
-    for (let i = 0; i < 20; i++) E.funDone(st, { end: 'full', hits: 0, last: 0, presses: 3 }, t2, 77); same(st.honors.prizes, [{ week: W2, mark: 3, pay: 77 }]); assert.equal(st.honors.fun.paid, W2); assert(st.honors.fun.won.puffer, 'the first win stays for good');
+    for (let i = 0; i < 7; i++) E.funDone(st, { end: 'full', hits: 0, last: 0, presses: 3 }, t2, 77); same(st.honors.prizes, [{ week: W2, mark: 3, pay: 77 }]); assert.equal(st.honors.fun.paid, W2); assert(st.honors.fun.won.puffer, 'the first win stays for good');
     // The score belongs to the fun record in a fun week, to the ordinary one else.
     assert.equal(E.mineOf(st, t2), st.honors.fun); assert.equal(E.mineOf(st, F.startOf(W2 + 1) + 1000), st.honors.event);
   }
@@ -233,9 +233,9 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     page._test.playFun(); done({ fun: { won: false, hits: 0, last: 0, presses: 5 } });
     assert(cards.at(-1).text.includes('fun-end-joke') && !cards.at(-1).text.includes('fun-end-time') && !cards.at(-1).text.includes('fun-duck lit'));
     page._test.playFun(); done({ fun: { won: true, hits: 3, last: 14000, presses: 5 } });
-    assert(cards.at(-1).text.includes('还剩 1.00 秒'), 'a win says how much time was left'); assert(!cards.at(-2).text.includes('还剩'), 'a run out of time has none');
+    assert(cards.at(-1).text.includes('还剩 1.00 秒'), 'a win says how much time was left'); assert(cards.at(-2).text.includes('还剩 0.00 秒'), 'a run out of time has none left, and says so');
     assert.equal(cards.at(-1).excuse, false); assert(cards.at(-1).text.includes('pic-w_puffer') && cards.at(-1).text.includes('不需要换气的河豚') && cards.at(-1).text.includes(F.BOSSES[0].line)); assert.equal(st2.walls.inv.w_puffer, 1);
-    assert(cards.at(-1).text.includes('fun-gifts') && cards.at(-1).text.includes('excuse-card small') && !/<button[^>]*excuse-card/.test(cards.at(-1).text), 'the first win shows the bookmark (not pressable) beside the decoration');
+    assert(cards.at(-1).text.includes('fun-gifts') && /<button[^>]*excuse-card small[^>]*data-tag="puffer"/.test(cards.at(-1).text), 'the first win shows the bookmark beside the decoration, and a tap shows it large');
     page._test.playFun(); done({ fun: { won: true, hits: 3, last: 14000, presses: 5 } });
     assert(!cards.at(-1).text.includes('fun-gift')); assert.equal(st2.walls.inv.w_puffer, 1);
   }
@@ -293,18 +293,18 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     for (const sel of ['.excuse-card', '.me-ribbon', '.fun-dial', '.fun-duck']) assert(new RegExp('(^|\\n|\\} )' + sel.replace('.', '\\.') + ' \\{[^}]*image-rendering:auto').test(css), sel + ' is smooth');
     assert(/\.ft-art, \.ft-head, \.ft-head > i \{[^}]*image-rendering:auto/.test(css), 'tubes and heads are smooth');
     assert(/\.game-sprite\.wallart\.soft \{ image-rendering:auto/.test(css) && read('src/app/55-kitchen-walls.js').includes("f.id === 'w_puffer' ? ' soft'"));
-    // The player's page: the bookmark is 60 px wide and sticks out 22 px over the top of the pass; the page makes that room by a margin of 24 px (22 and the 2 px glow), only while a tag hangs there; the name keeps clear of it (the rules that win by the id), and a tap on it opens the book.
-    assert(/\.me-mark \{[^}]*top:-22px[^}]*width:60px[^}]*pointer-events:auto/.test(css) && /\.me-pass-wrap\.marked \{ margin-top:24px; \}/.test(css) && !/(^|\n)\.me-pass-wrap \{[^}]*margin-top/.test(css) && /#socialBody \.me-pass-wrap\.marked \.me-face \{ padding-right:82px/.test(css));
-    // The tags on the public pages: 46 px in the visit bar (40 % of 78 px = 31 px over its top edge), 30 px in the friends list, 110 px on the page of another player; the keys of the bar and list have their key-wrap rules; the new rules stand before "No page is dragged sideways".
-    assert(/\.visit-bar \.bar-tag \{[^}]*top:-31px[^}]*width:46px/.test(css) && /\.friend-who \.friend-tag \{[^}]*width:30px/.test(css) && /\.excuse-item\.pass-tag \{ width:110px; \}/.test(css), 'the sizes of the tags');
+    // The player's page: the bookmark is as high as from 26 px over the top of the pass down to the foot of the frame; the page makes that room by a margin of 28 px (26 and the 2 px glow), only while a tag hangs there; the name keeps clear of it (the rules that win by the id), and a tap on it opens the book.
+    assert(/\.me-mark \{[^}]*top:-26px[^}]*width:calc[^}]*pointer-events:auto/.test(css) && /\.me-pass-wrap\.marked \{ margin-top:28px; \}/.test(css) && !/(^|\n)\.me-pass-wrap \{[^}]*margin-top/.test(css) && /#socialBody \.me-pass-wrap\.marked \.me-face \{ padding-right:86px/.test(css));
+    // The tags on the public pages: in the visit bar from over its top edge down to the foot of the news, in the friends list from the name down to the foot of the medals, 110 px on the page of another player; the keys of the bar and list have their key-wrap rules; the new rules stand before "No page is dragged sideways".
+    assert(/\.visit-bar \.bar-tag \{[^}]*top:-40px; bottom:0;[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.friend-who \.friend-tag \{[^}]*top:0; bottom:0;[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.excuse-item\.pass-tag \{ width:110px; \}/.test(css), 'the sizes of the tags');
     assert(css.includes('.key-wrap:has(> .visit-open)') && css.includes('.key-wrap:has(> .friend-face)'), 'the touch layer wraps these keys');
     for (const sel of ['.visit-bar .bar-tag', '.pass-from', '.friend-face']) assert(css.indexOf(sel) > 0 && css.indexOf(sel) < css.indexOf('/* No page is dragged sideways'), sel + ' stands before the block at the end');
     assert(/\.fun-gifts \{[^}]*align-items:stretch/.test(css));
-    assert(/\.excuse-card \{[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.excuse-words \{[^}]*left:11%; right:28%; top:65%; bottom:13%/.test(css) && /\.excuse-words \{[^}]*cqw/.test(css) && /\.excuse-words \{[^}]*text-wrap:balance/.test(css));
+    assert(/\.excuse-card \{[^}]*aspect-ratio:300 \/ 510/.test(css) && /\.excuse-rows > span \{[^}]*text-align-last:justify/.test(css) && css.includes('.q-open {') && css.includes('.q-close {') && /\.excuse-words \{[^}]*cqw/.test(css) && /\.excuse-card\.back \.excuse-words \{[^}]*text-wrap:balance/.test(css));
     // The bookmark itself, and the lines of the fight.
     {
       const l = F.book({ honors: H.normalize({ fun: { won: { puffer: 5 } } }) }).lines[0], card = F.excuseCard(l, { on: true }), small = F.excuseCard(l, { small: true, attr: '' }), back = F.excuseCard(null, { back: true, text: '下一句，等下一只怪家伙' });
-      assert.equal(l.card, 1); assert(/<button type="button" class="excuse-card on" data-excuse="puffer" aria-pressed="true" style="--cell:1;--cells:2">/.test(card) && card.includes(`“${F.BOSSES[0].line}”`) && card.includes(F.BOSSES[0].name) && card.includes('挂在嘴边'));
+      assert.equal(l.card, 1); assert(/<button type="button" class="excuse-card on" data-excuse="puffer" aria-pressed="true" style="--cell:1;--cells:2">/.test(card) && card.includes('q-open') && card.includes('q-close') && F.BOSSES[0].rows.split('|').every(r => card.includes(`>${r}</span>`)) && F.BOSSES[0].rows.replace('|', '') === F.BOSSES[0].line && card.includes(F.BOSSES[0].name) && card.includes('挂在嘴边'));
       assert(small.startsWith('<span class="excuse-item"><span class="excuse-card small"') && !small.includes('<button') && !small.includes('excuse-by'), 'the small one is a plain card: no press, no print under it');
       assert(back.includes('excuse-card back') && back.includes('--cell:0') && back.includes('下一句，等下一只怪家伙') && !back.includes('<button'));
       for (const kind of ['start', 'breath', 'miss', 'hit', 'hit2']) { assert(F.BOSSES[0].says[kind].length >= 2 && F.BOSSES[0].says[kind].length <= 3, kind); const seen = new Set([F.say(F.BOSSES[0], kind, () => 0)]); assert(F.BOSSES[0].says[kind].includes([...seen][0])); assert.notEqual(F.say(F.BOSSES[0], kind, () => 0), [...seen][0], 'never the same line twice in a row'); }
@@ -314,7 +314,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     assert(read('adventure.js').includes("card.outcome === 'lose' || card.excuse") && read('events.js').includes('excuse: !run.won'));
     assert(/background-size:400% 400%/.test(css.match(/\.game-sprite\.wallart[^}]*/)[0]) && read('src/app/55-kitchen-walls.js').includes('Math.floor(i / 4) * 100 / 3') && read('docs/art/attribution.json').includes('"wallart.png", "cols": 4, "rows": 4'));
     for (const k of ['借口录', '📒 借口录', '挂在嘴边', '下一句，等下一只怪家伙', '命中 {0} / {1}', '最后一下', '新借口', '新挂饰', '已拿到', '第一次打赢：', '第 {0} / {1} 场', '不需要换气的河豚', '娱乐周上榜', '上榜就有，名次不影响', '🦆 娱乐周 {0} 月 第 {1} 名']) assert(en.includes(`"${k}":`), 'English for ' + k);
-    assert(en.includes('"借口录": "Book of Excuses"') && en.includes('"可恶，要不是我需要换气……！": "Curses! If only I didn\'t need to breathe…!"'));
+    assert(en.includes('"借口录": "Book of Excuses"') && en.includes('"可恶，要不是我需要换气…！": "Curses! If only I didn\'t need to breathe…!"'));
     assert(read('talk-diner.js').includes('w_puffer:'));
   }
   console.log('fun ok');
