@@ -329,13 +329,14 @@
   $('app').appendChild(box);
   $('storySkip').textContent = _t('跳过');
 
-  // The picture is fetched when its scene opens, and the next one of the scene right after. Until it is there (or when it is missing) a plain warm backdrop stands in its place.
+  // Story pictures are precached by sw.js (art-sums.json). Show immediately when already ready in memory; otherwise fade in on load.
   const preload = name => { const img = new Image(); img.src = url(name); };
   function paint(name) {
     const pic = $('storyPic'); pic.textContent = ''; pic.dataset.pic = name; pic.classList.remove('shown');
     const img = new Image(); img.alt = ''; img.decoding = 'async';
-    img.onload = () => { if (pic.dataset.pic !== name) return; pic.appendChild(img); requestAnimationFrame(() => pic.classList.add('shown')); };
+    img.onload = () => { if (pic.dataset.pic !== name) return; if (!img.parentNode) pic.appendChild(img); requestAnimationFrame(() => pic.classList.add('shown')); };
     img.src = url(name);
+    if (img.complete && img.naturalWidth) { pic.appendChild(img); pic.classList.add('shown'); }
   }
   function show() {
     const { s, p, i } = cur, [name, lines] = s.pics[p], [who, text] = lines[i], last = p === s.pics.length - 1 && i === lines.length - 1;

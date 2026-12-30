@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const noop = () => {};
 const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js', 'utf8');
 for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'/g)) assert(fs.existsSync(file), 'missing ' + file);
-for (const f of fs.readdirSync('art')) if (f !== 'story') assert(sw.includes('./art/' + f), f + ' is not cached offline');   // art/story: the pictures of the story are fetched when a scene opens (story.js)
+for (const f of fs.readdirSync('art')) if (f !== 'story') assert(sw.includes('./art/' + f), f + ' is not cached offline');   // art/story: precached in sw.js and checked by tests/art.py
 
 function boot(save, pixelCanvas) {
   const els = {}, calls = [], said = [], timers = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};

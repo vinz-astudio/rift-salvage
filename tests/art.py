@@ -55,7 +55,11 @@ assert importlib.import_module('art-sums').sums() == json.loads((root / 'art-sum
 # The story list shows small copies: one for the first picture of every scene, kept on the phone, and made from the picture as it is now.
 from PIL import ImageChops, ImageStat
 thumbs = importlib.import_module('story-thumbs')
+sw_text = (root / 'sw.js').read_text('utf-8')
 for name in thumbs.firsts():
-    assert f"'./art/story/thumb/{name}.webp'" in (root / 'sw.js').read_text('utf-8'), 'not in sw.js: thumb ' + name
+    assert f"'./art/story/thumb/{name}.webp'" in sw_text, 'not in sw.js: thumb ' + name
     off = ImageStat.Stat(ImageChops.difference(thumbs.small(name), Image.open(root / f'art/story/thumb/{name}.webp').convert('RGB'))).mean
     assert sum(off) / 3 < 16, ('run python tools/story-thumbs.py', name, off)
+# Full-size story pictures are precached by sw.js (fingerprint-tracked via art-sums.json).
+for p in sorted((root / 'art/story').glob('*.webp')):
+    assert f"'./art/story/{p.name}'" in sw_text, 'not in sw.js: story ' + p.name
