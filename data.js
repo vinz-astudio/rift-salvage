@@ -605,7 +605,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function getItemBasePrice(id) {
     const def = ITEMS[id];
     if (!def) return 10;
-    const tierBase = [14, 34, 80, 190, 500, 1200][def.tier] || 14;
+    const tierBase = def.curio ? 2900 : [14, 34, 80, 190, 500, 1200][def.tier] || 14;      // a copy of a curio food is worth more than any VI food
     const catMult = def.cat === 'junk' ? 0.85 : (def.cat === 'season' ? 0.9 : 1.1);
     return Math.round(tierBase * catMult);
   }
@@ -859,11 +859,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Where the cook works: in front of the stove, the side its face shows.
   const stoveTile = node => cashierTile({ ...node, rot: (node.rot || 0) + 2 });
   const GUESTS = { quick: .4, wish: .35, leave: .6, wishes: ['meat', 'sea', 'plant'], names: { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植') } };
-  // Gentle price-elasticity order weights by a dish's highest-tier ingredient: I-IV daily dishes 1.0, V (gold) 0.5, VI (red) 0.3.
-  const ORDER_WEIGHT = [1, 1, 1, 1, .5, .3];
+  // Gentle price-elasticity order weights by a dish's highest-tier ingredient: I-IV daily dishes 1.0, V (gold) 0.5, VI (red) 0.3, with a copied curio food 0.1.
+  const ORDER_WEIGHT = [1, 1, 1, 1, .5, .3], CURIO_WEIGHT = .1;
   function dishOrderWeight(dish) {
     let top = 0;
     for (const id of Object.keys(dish?.materials || {})) {
+      if (ITEMS[id]?.curio) return CURIO_WEIGHT;
       const t = ITEMS[id]?.tier || 0;
       if (t > top) top = t;
     }
@@ -1049,6 +1050,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ['ur_03', 'recipe', 'plant', .002, '', '', 1],
     ['ur_30', 'recipe', 'fight', .003, '', '', 1]
   ].map(([id, tab, on, p, name, desc, own], i) => ({ id, tab, on, p, name, desc, own: !!own, i }));
+  // Copies of the three curio foods (D.CURIOS, items-extra.js): the first one of each is only ever found, never made. Once it is found, copies drop: per catch on a cruise
+  // of scan level `cruiseLevel`, and per win by hand at 地狱 rated SSS (`boss`). `count` pieces of one of the found ones, drawn evenly.
+  const CURIO_DROP = { cruise: .01, cruiseLevel: 5, boss: .1, count: 10 };
   const rarePic = id => { const i = RARES.findIndex(r => r.id === id); return i < 0 ? '' : `<span class="kit rare" aria-hidden="true" style="--x:${i % 5};--y:${Math.floor(i / 5)}"></span>`; };
   // Pictures of skills, gear, the quick items of old versions, triggers and stats: art/kit.webp, 8 in a row, in this order.
   const KIT = ('torch hands iron_plate boil_pot mortar smoker freezer fry_drum microwave quantum overcharge vamp_feast counter_parry fever_beat armor_break combo_lock '
@@ -1464,8 +1468,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
-    // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made.
+    // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made. A product is made one factory level before it can be grown.
     make: { 3: { minutes: 40, main: 3, extra: 2, count: 2 }, 4: { minutes: 120, main: 3, extra: 1, count: 2 }, 5: { minutes: 360, main: 3, extra: 2, count: 2 } },
+    // Copies of the curio foods (D.CURIOS): only of an original that was found (state.rares), from factory Lv.5. count is the same at every level (no YIELD).
+    curio: { minutes: 480, main: 6, extra: 4, count: 16, lv: 5, of: { c_carrot: ['p_rift_berry', 'p_frost_lotus'], c_moonfish: ['nebula_eel', 'sunfin'], c_dino_egg: ['m_comet_egg', 'm_thunder_drum'] } },
     // Swap orders: `base` + factory level on the board, refilled each day. They cost feed worth `ask` times the value they give, counted after YIELD.
     // The feed itself comes mostly from the kitchen (scrapEvery) and from spare harvests; planting uses little of it, so these orders are where it goes.
     swap: { base: 4, ask: 1.5, qty: [5, 4, 2, 1, 1] }
@@ -1505,17 +1511,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // What a material needs in the factory, or null when it cannot be grown: parts.
   // lv: the factory level, which decides how many pieces a batch brings (YIELD); without it the plain count of the table.
-  // Evolved finds (id__up) come from scanning only.
+  // Evolved finds (id__up) come from scanning only. Copies of curio foods are never grown, only copied in the workshop.
   function growPlan(id, lv) {
     const it = ITEMS[id], base = it && FARM.byTier[it.tier];
-    if (!base || id.endsWith('__up') || it.cat === 'junk') return null;
+    if (!base || id.endsWith('__up') || it.cat === 'junk' || it.curio) return null;
     const bed = it.cat === 'plant' && it.ico === '🍄' ? 'fungi' : it.cat;
     if (FARM.quick.ids.includes(id)) return { ...base, minutes: FARM.quick.minutes, count: FARM.quick.count, feed: 0, bed, quick: true };
     return { ...base, count: base.count * (lv ? pieces(id, lv) : 1), feed: id === FARM.free ? 0 : base.feed, bed };
   }
   function makePlan(id, lv) {
+    const c = FARM.curio, of = Object.hasOwn(c.of, id) && c.of[id];
+    if (of) return { minutes: c.minutes, count: c.count, lv: c.lv, needs: { [of[0]]: c.main, [of[1]]: c.extra }, curio: true };
     const r = FARM_RECIPES[id], tier = ITEMS[id]?.tier, m = r && FARM.make[tier];
-    return m ? { minutes: m.minutes, count: m.count * (lv ? pieces(id, lv) : 1), lv: FARM.byTier[tier].lv, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
+    return m ? { minutes: m.minutes, count: m.count * (lv ? pieces(id, lv) : 1), lv: FARM.byTier[tier].lv - 1, needs: { [r[0]]: m.main, [r[1]]: m.extra } } : null;
   }
 
   const FLOOR_STYLES = [
@@ -1682,7 +1690,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, ORDER_WEIGHT, dishOrderWeight, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, isRug, footprint, covers, floorCells, roomFits, roomDoor, cutOff, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, RARES, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, CURIO_DROP, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, texPair, texFits, texHome, labOwn, labTextures, labGained, labGives, labClash, labChanges, TEX_OPPOSITE, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish

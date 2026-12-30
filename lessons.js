@@ -72,7 +72,7 @@
   const tables = () => S().layout.filter(f => D.FURNITURE.find(x => x.id === f.id)?.cat === 'table').length;
   // A piece that stands on a rug now (rugs are the floor's bottom layer, D.isRug).
   const onRug = () => S().layout.some(n => !D.isRug(n) && S().layout.some(r => D.isRug(r) && D.floorCells(n).some(([x, y]) => D.covers(r, x, y)))) ? 1 : 0;
-  const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up')).length;
+  const kinds = () => S().discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;
   const pots = () => S().unlockedUtensils.filter(id => D.UTENSILS.some(u => u.id === id && !u.starter)).length;
   const GRADES = ['C', 'B', 'A', 'S', 'SS', 'SSS'];
   const rated = grade => Object.values(S().bestGrades || {}).some(g => GRADES.indexOf(g) >= GRADES.indexOf(grade)) ? 1 : 0;

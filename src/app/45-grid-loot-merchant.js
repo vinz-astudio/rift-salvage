@@ -130,6 +130,10 @@
     markDiscoveredItem(bonusId);
     const r1 = addLoot(target.itemId, mainQty);
     const r2 = addLoot(bonusId, bonusQty);
+    // Scan Lv.5: now and then a copy of a curio food that was found already, into the box like the rest.
+    const curio = curioDrop('cruise', target.level), r3 = curio ? addLoot(curio, D.CURIO_DROP.count) : { overflowed: 0 };
+    if (curio) markDiscoveredItem(curio);
+    const curioRow = curio ? `<div class="loot-row"><div class="ico">${itemIco(D.ITEMS[curio])}</div><div class="info"><b>${D.rarity(5)} ${D.ITEMS[curio].name} ×${D.CURIO_DROP.count}</b><div class="sub">${r3.text}</div></div></div>` : '';
 
     const xpGain = 8 + target.tier * 6;
     state.exploreXp = (state.exploreXp || 0) + xpGain;
@@ -148,7 +152,7 @@
           <div class="loot-title">${D.rarity(t.id)} · 捕获成功！ (+${xpGain} 探索经验)<br><span style="font-size:13px;color:${PACE[pace][1]}">${PACE[pace][0]}</span></div>
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
-        ${foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : ''}
+        ${(foundUR ? _t`<div class="ur-banner">🌟 领悟收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '') + curioRow}
         <div class="loot-row">
           <div class="ico">${itemIco(def)}</div>
           <div class="info">
@@ -170,7 +174,7 @@
     `;
     $('btnCloseLoot').onclick = () => restoreExploration();
     $('btnConfirmLoot').onclick = () => restoreExploration();
-    if (r1.overflowed + r2.overflowed > 0) settleStaging();
+    if (r1.overflowed + r2.overflowed + r3.overflowed > 0) settleStaging();
     rollRare(def.cat === 'season' ? 'plant' : def.cat);
   }
 

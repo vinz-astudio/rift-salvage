@@ -414,6 +414,14 @@
     foundRare(r);
     return r;
   }
+  // A copy of a curio food (D.CURIOS) that drops now, or null: only of originals already found, one of them evenly. on: 'cruise' with the scan level of the catch,
+  // or 'boss' (adventure.js asks only after a win by hand at 地狱 rated SSS). Nothing is drawn while nothing could drop.
+  const curiosFound = () => D.CURIOS.filter(id => state.rares.includes(D.ITEMS[id].curio));
+  function curioDrop(on, level) {
+    const C = D.CURIO_DROP, found = curiosFound();
+    if (!found.length || (on === 'cruise' ? !(level >= C.cruiseLevel) : on !== 'boss')) return null;
+    return Math.random() < (on === 'cruise' ? C.cruise : C.boss) ? found[Math.floor(Math.random() * found.length)] : null;
+  }
   // The story of the diner (story.js) gives one: just as if it had been found, and nothing at all when the player has it already.
   function giveRare(id) {
     const r = D.RARES.find(x => x.id === id);
