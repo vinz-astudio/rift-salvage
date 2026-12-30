@@ -85,3 +85,8 @@ console.log('Honors passed: opening, marks, codex record, claims, card, other pl
   const one = H.normalize({ ...old({ boss: 50, boss2: 62, boss3: 79 }), fixed: true }); assert(one.got.boss && one.got.boss3 && !one.got.boss2 && !one.got.bosses); assert(H.normalize({ ...old({ boss: 50, boss2: 61, boss3: 79 }), fixed: true }).got.bosses);
   h.best.boss3 = 70; assert.equal(json(H.normalize(h).best), '{"boss3":70}', 'only once');
 }
+{ // Medals keep their aspect ratio and never get squashed by route-card/span rules or narrowed <i> wrappers.
+  const css = fs.readFileSync('styles.css', 'utf8');
+  assert(/\.medal\s*,\s*\.medal-pic\s*\{\s*max-width:\s*none\s*!important/.test(css), 'medals cannot be squashed horizontally');
+  assert(!/#missions #raidEvent \.raid-medals i\s*\{\s*width:\s*21px/.test(css), 'event medal wrapper must not be narrower than its medal');
+}
