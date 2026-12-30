@@ -397,16 +397,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   const tasteKey = (shop, dish) => shop.uid + ':' + dish.id;
-  function learnChance(n) {
-    return n < R.learnAfter ? 0 : Math.min(R.learnMax, R.learnChance + (n - R.learnAfter) * R.learnStep);
+  const starsCount = () => Date.now() >= R.learnSlowFrom;
+  function learnChance(n, stars = 1) {
+    const slow = starsCount() ? R.learnSlow[Math.min(R.learnSlow.length, Math.max(1, stars)) - 1] : 1;
+    return n < R.learnAfter ? 0 : Math.min(R.learnMax, R.learnChance + (n - R.learnAfter) * R.learnStep / slow) / slow;
   }
   // Ordering the same dish often enough may teach its recipe.
   function tryLearn(shop, dish, roll = Math.random()) {
     const s = S(), key = tasteKey(shop, dish);
-    if (s.learned.includes(key) || roll >= learnChance(s.tastes[key] || 0)) return null;
+    const collection = D.UR_RECIPES.find(r => r.id === dish.id);
+    if (s.learned.includes(key) || roll >= learnChance(s.tastes[key] || 0, collection ? 1 : dish.recipe.edibleStars)) return null;
     // A visit can unlock a collection recipe only once across all restaurants.
     // Use the local recipe, never ingredient counts supplied by the other shop.
-    const collection = D.UR_RECIPES.find(r => r.id === dish.id);
     if (dish.recipe.isUR && !collection) return null;
     if (collection) {
       const known = G.state.urUnlocked ||= [];
@@ -735,7 +737,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const key = tasteKey(shop, d), n = s.tastes[key] || 0, known = s.learned.includes(key);
       return `<div class="friend-card dish-card"><button class="plate-zoom" data-zoom-plate="${i}" aria-label="${_t('放大看')} · ${esc(d.name)}"><canvas data-plate="${i}" data-size="76"></canvas></button>` + _t`<div><b>${esc(d.name)}</b>${G.starCorner(d.recipe)}<small>已点 ${n} 次${known ? _t(' · 已领悟') : waits(d) ? ' · ' + _t`扩建到 ${waits(d)} 级才学得会` : ''}</small></div>
         <button class="pill-btn ok" data-order="${esc(d.id)}" ${!left || G.state.gold < d.price ? 'disabled' : ''}>${G.COIN}${d.price}</button></div>`;
-    }).join('') + `<div class="duel-foot-note">${_t('同一道菜吃得够多，有机会领悟它的菜谱。')}</div>` : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
+    }).join('') + `<div class="duel-foot-note">${starsCount() ? _t('同一道菜吃得够多，有机会领悟它的菜谱。星级越高越难。') : _t('同一道菜吃得够多，有机会领悟它的菜谱。')}</div>` : _t('<div class="social-empty">这家店今天没有上架的菜。</div>');
     window.Plating?.fill($('socialBody'), i => { const r = shop.menu[i]?.recipe; return r && { ...r, methods: window.RIFT_VISIT.methodsOf(r) }; });
     document.querySelectorAll('[data-zoom-plate]').forEach(b => b.onclick = () => {
       const d = shop.menu[b.dataset.zoomPlate];

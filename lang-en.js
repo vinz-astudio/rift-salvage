@@ -1982,6 +1982,7 @@ window.RIFT_EN = {
   "我的好友（{0}）": "My Friends ({0})",
   "今日可点 {0} / {1} 次": "Orders left: {0} / {1}",
   "同一道菜吃得够多，有机会领悟它的菜谱。": "Eat a dish enough times to learn its recipe.",
+  "同一道菜吃得够多，有机会领悟它的菜谱。星级越高越难。": "Eat a dish enough times to learn its recipe. More stars, more orders.",
   "收回": "Store",
   "✓ 完成": "✓ Done",
   "欢迎光临废土餐厅，等待首位次元旅人…": "Badlands Bistro is open. Waiting for travelers…",

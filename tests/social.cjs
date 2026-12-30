@@ -173,9 +173,14 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   }
   // From the fifth order of the same dish the recipe can be learned, once.
   assert.equal(a.T.learnChance(5), 0.05); assert(a.T.learnChance(6) > 0.05); assert.equal(a.T.learnChance(99), 0.15);
+  // A dish with more stars takes longer: the average number of orders until it is learned.
+  const orders = stars => { let left = 1, mean = 0; for (let n = 1; n < 3000; n++) { mean += left; left *= 1 - a.T.learnChance(n, stars); } return Math.round(mean); };
+  same([0, 1, 2, 3, 4, 5, 6].map(orders), [14, 14, 28, 51, 79, 116, 116]);
+  { const now = clock; clock = a.D.SOCIAL.learnSlowFrom - 1; same([1, 5].map(orders), [14, 14], 'the old rule until the week turns'); clock += 1; same([1, 5].map(orders), [14, 116]); clock = now; }
   a.T.S().tastes[b.uid + ':11'] = 5;
-  assert.equal(a.T.tryLearn(a.T.visiting, dish, 0.051), null);
-  const learned = a.T.tryLearn(a.T.visiting, dish, 0.01);
+  const atFive = a.T.learnChance(5, dish.recipe.edibleStars);
+  assert.equal(a.T.tryLearn(a.T.visiting, dish, atFive), null);
+  const learned = a.T.tryLearn(a.T.visiting, dish, atFive / 2);
   assert.equal(learned.name, '辐射鱼汤'); assert.equal(learned.learnedFrom, '老鲍'); assert.notEqual(learned.id, 11);
   assert.equal(a.state.dishes[0], learned); assert.equal(a.state.menu[learned.id].active, true);
   assert.equal(a.T.tryLearn(a.T.visiting, dish, 0), null, 'learned only once'); assert.equal(a.T.unread('game'), 1);
