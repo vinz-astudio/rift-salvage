@@ -20,6 +20,23 @@
     const ids = new Set(state.layout.map(n => n.id)), door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
     return D.FURNITURE.reduce((sum, f) => sum + (ids.has(f.id) ? f.repBonus || 0 : 0), 0) + (door?.repBonus || 0);
   }
+  // Dark cuisine placeables: unique across indoor, outdoor and wall; capped by D.DARK.
+  function getDarkDecor() {
+    const ids = new Set([
+      ...(state.layout || []).map(n => n.id),
+      ...(state.front?.items || []).map(n => n.id),
+      ...(state.walls?.items || []).map(n => n.id)
+    ]);
+    let rawLure = 0, rawDrain = 0;
+    for (const def of [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS]) {
+      if (!ids.has(def.id)) continue;
+      rawLure += def.darkLure || 0;
+      rawDrain += def.darkDrain || 0;
+    }
+    const lure = Math.min(D.DARK.maxBonus, rawLure);
+    const drain = Math.min(D.DARK.maxDrain, rawDrain);
+    return { lure, drain, rawLure, rawDrain, chance: D.DARK.baseChance + lure };
+  }
   const stationDefs = new Map(D.FURNITURE.filter(f => f.cat === 'stove').map(f => [f.id, f]));
   // The fastest stove for a method. With `load` (stoveLoad) the one that is done first, counting the orders each kind already has:
   // a kitchen of different stoves uses them all, instead of sending every order to the fastest one.

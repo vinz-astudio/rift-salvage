@@ -281,7 +281,11 @@
       }
       Object.assign(from, (kind === 'floor' || kind === 'outdoor') ? { x, y, rot: draft.rot || 0 } : { side, slot });
       if (restRenderer?.closeUp) noteGuide('zoom_move');
-      if (fresh) { if (kind === 'floor') advanceDailyQuest('place_furniture', 1); else noteGuide(kind === 'outdoor' ? 'outdoor' : 'hang'); }
+      if (fresh) {
+        if (kind === 'floor') advanceDailyQuest('place_furniture', 1); else noteGuide(kind === 'outdoor' ? 'outdoor' : 'hang');
+        const placedDef = [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(d => d.id === draft.id);
+        if (placedDef?.darkLure > 0) noteGuide('place_dark');
+      }
       cue('make'); saveState(); select(from); }
     else if (fresh) { cancelFresh(); toast(_t('没有放下，已收回')); }
     else { select(from); toast(_t('放不下，已放回原位')); }
@@ -444,7 +448,7 @@
   const FURNITURE_TABS = ['table', 'stove', 'decor', 'rug', 'wall'];
   const LOOK_TABS = ['look', 'front'];
   const SHEET_TABS = [...FURNITURE_TABS, ...LOOK_TABS];
-  const buildPic = f => FURN_BOX[f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
+  const buildPic = f => FURN_BOX[f.artOf || f.id] ? `<span class="build-pic">${furnPicHtml(f.id, 76, 62, '1px')}</span>` : f.id.startsWith('w_') ? wallIcon(f) : furnitureIcon(f);
   function liftSheet(on) {
     const was = $('buildPanel').classList.contains('up');
     $('buildPanel').classList.toggle('up', on);
@@ -454,9 +458,11 @@
   const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
   // What all furniture brings together, and what is full: from there on, looks alone decide.
   function furnitureTotals() {
-    const lb = getLayoutBonuses(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
+    const lb = getLayoutBonuses(), dk = getDarkDecor(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
     return _t`全店合计：耐心消耗 -${pct(calm)}%` + top(decor + lb.patienceBonus >= .75 - 1e-9) + _t` · 出餐 +${pct(lb.speedBonus)}%` + top(D.chefSpeed(state.upgrades.chef) - lb.speedBonus <= .2 + 1e-9)
-      + _t` · 装潢 ${Math.min(40, decorSum())}/40` + top(decorSum() >= 40) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9);
+      + _t` · 装潢 ${Math.min(40, decorSum())}/40` + top(decorSum() >= 40) + _t` · 招客 +${pct(getFrontLureBonus())}%` + top(getFrontLureBonus() >= .65 - 1e-9)
+      + (dk.rawLure > 0 ? _t` · 暗黑客 ${pct(dk.chance)}%` + top(dk.rawLure >= D.DARK.maxBonus - 1e-9) : '')
+      + (dk.drain > 0 ? _t` · 暗黑耐心消耗 +${pct(dk.drain)}%` + top(dk.rawDrain >= D.DARK.maxDrain - 1e-9) : '');
   }
   // The picked piece on a card of its own, on top of the raised list: what it does, and the keys to make it and to place it.
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
@@ -472,8 +478,9 @@
     // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
     const count = `<small class="tray-count">${_t`已放 ${placed}`}</small>`;
-    const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
-    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? _t`占 ${f.wide} 段墙` : out ? f.desc : f.bonusText}</span>${
+    const pic = !ready && FURN_BOX[f.artOf || f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
+    const wallDesc = _t`占 ${f.wide} 段墙` + (f.darkLure ? _t` · 暗黑客 +${Math.round(f.darkLure * 100)}%` : '') + (f.darkDrain ? _t` · 耐心消耗 +${Math.round(f.darkDrain * 100)}%` : '');
+    tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.artOf || f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? wallDesc : out ? f.desc : f.bonusText}</span>${
       ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
     if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };

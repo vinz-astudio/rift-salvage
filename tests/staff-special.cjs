@@ -154,7 +154,7 @@ const ids = D.SPECIAL_STAFF.map(k => k.id);
   state.seats = [order(1), order(2)]; g.plan();
   for (const s of state.seats) assert.equal(s.safeDark, s.cook === 'c1', 'safe only from his pan');
   assert(state.seats.some(s => s.cook === 'c1') && state.seats.some(s => s.cook === 'c2'));
-  assert(/front\.darkStars >= 2 && !front\.safeDark/.test(fs.readFileSync('app.js', 'utf8')), 'the poison roll skips safe dishes');
+  assert(/front\.darkStars \* D\.DARK\.poisonRate \* \(front\.safeDark \? D\.DARK\.aduKeep : 1\)/.test(fs.readFileSync('app.js', 'utf8')), 'the poison roll cuts safe dishes by aduKeep');
   state.seats = []; state.staff = [];
 }
 

@@ -261,7 +261,7 @@ if (require.main === module) (async () => {
   pullTo(table.x, table.y); assert.equal(r.state.layout.length, count - 1, 'dropped on furniture it goes back to the card'); assert.equal(r.state.furnitureInv.f_barrel_stove, 1); assert(tray.innerHTML.includes('tray-card ready'));
   r.state.gold = 0; assert(!r.craft(r.D.FURNITURE[0])); r.state.gold = 1e5; Object.keys(r.D.FURNITURE[0].craftCost).forEach(k => { r.state.vault[k] = 9; });
   const had = r.state.furnitureInv.f_scrap_table; assert(r.craft(r.D.FURNITURE[0])); assert.equal(r.state.furnitureInv.f_scrap_table, had + 1);
-  for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 30], ['rug', 10], ['wall', 12]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
+  for (const [tab, n] of [['table', 10], ['stove', 10], ['decor', 36], ['rug', 10], ['wall', 15]]) { r.tab(tab); assert.equal(r.get('buildBody').innerHTML.split('data-card=').length - 1, n, tab + ' cards'); }
   // Handle drag up/down and tap toggle on #buildLift, plus Room/Front auto-lift and re-lift on collapsed tap.
   const liftBtn = r.get('buildLift'), bodyEl = r.get('buildBody');
   sheet.classList.toggle('up', false);
@@ -392,7 +392,7 @@ if (require.main === module) (async () => {
   f.state.floor = 7;
   f.state.layout = f.D.FURNITURE.map((d, i) => ({ uid: i, id: d.id, x: i % 8, y: Math.floor(i / 8) }));
   f.frames(2);
-  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null && f.rug == null).length);   // rugs of rugs.webp: tests/rugs.cjs
+  assert.equal([...new Set(items(f.calls))].filter(i => i < 18).length, f.D.FURNITURE.filter(f=>f.id!=='f_counter' && f.pair == null && f.rug == null && !f.artOf).length);   // rugs of rugs.webp: tests/rugs.cjs; artOf pieces temporarily share existing sprites
   f.state.layout = []; f.state.furnitureInv = { f_scrap_table: 48 };
   f.get('btnEditLayout').onclick(); f.frames(1);
   const view = f.get('restCanvas');

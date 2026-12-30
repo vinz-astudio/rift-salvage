@@ -36,7 +36,7 @@ function setup({ tables = 2, staff = [], beef = 99, bowls = 9, rep = 500 } = {})
   Object.assign(state.upgrades, { thrift: 0, decor: 0, chef: 5 });
   see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
 }
-const add = (over = {}) => { admit({ ...fresh(), ...over }); return state.guests.at(-1); };
+const add = (over = {}) => { let g = fresh(); while (g.isDark && !('isDark' in over)) g = fresh(); admit({ ...g, ...over }); return state.guests.at(-1); };
 const events = word => state.events.filter(e => e.includes(word)).length;
 
 { // Two guests, one empty table: the first to touch it sits. The other finds nothing free and waits on the spot.
@@ -165,7 +165,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   assert.deepEqual(pay({ rep: 800, unhappy: true, tasteResult: 'broken' }), [-2, 100], 'unhappy without a named slip counts as one');
   assert.deepEqual(pay({ unhappy: true, slips: ['seat', 'food', 'taste', 'wish'], rep: 4000, edibleStars: 4 }), [-3, 110], 'two slips or more: not satisfied, 36 against 60');
   assert.deepEqual(pay({ darkStars: 3 }), [3, 100], 'nobody falls ill in the opening of the main quest'); state.guide.done = true;
-  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-11, -200], 'poison: 10 at once, and a guest who ate and was not satisfied (10 against 12.9)');
+  assert.deepEqual(pay({ unhappy: true, darkStars: 3 }), [-11, -220], 'poison: 10 at once, and a guest who ate and was not satisfied (10 against 12.9)');
   assert.equal(state.ratings, D.FAME.mark(1, 0));
   assert.deepEqual(pay({}), [3, 100], '40 against 14.2 at 100'); assert.deepEqual(pay({ perfect: true, linger: true }), [3, 110]);
   const { chance } = D.LINGER; assert.equal(chance(0), 0); assert.equal(chance(1000), .05); assert.equal(chance(10000), .5); assert.equal(chance(1e6), .5);

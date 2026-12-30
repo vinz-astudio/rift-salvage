@@ -45,6 +45,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const RUG_ART = Object.fromEntries(global.RIFT_DATA.FURNITURE.filter(f => f.rug != null).map(f => [f.id, f.rug]));
   const FURN_BACK = { f_barrel_stove: 0, f_potted_moss: 4, f_water_fountain: 7 };
   const PAIRS = Object.fromEntries([...global.RIFT_DATA.FURNITURE, ...(global.RIFT_DATA.OUTDOOR_ITEMS || [])].filter(f => f.pair != null).map(f => [f.id, f.pair]));
+  const ART_OF = Object.fromEntries([...global.RIFT_DATA.FURNITURE, ...(global.RIFT_DATA.OUTDOOR_ITEMS || [])].filter(f => f.artOf).map(f => [f.id, f.artOf]));
   const TABLES = new Set(global.RIFT_DATA.FURNITURE.filter(f => f.cat === 'table').map(f => f.id));
   const OUTDOOR_ART = { f_counter: [0, 1], o_menu: [2, 3], o_sign: [4, 5], o_lantern: [6, 7], o_planter: [8, 9], o_arrow: [10, 11], o_holo: [12, 13] };
   // Native facing rotation matching COUNTER_BACK[(rot+2)%4]:
@@ -63,7 +64,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TOP = [40, 37, 36, 37];                       // table-top height above the tile centre: 34 to 41, so a seated guest shows the whole face (tools/lower-tables.py)
   const GLOW = { f_barrel_stove: '#ff9a3c', f_gas_range: '#ff9a3c', f_jukebox: '#ffc060', f_shroom_lamp: '#ff8a5c',
     f_potted_moss: '#5fe6d8', f_fridge_display: '#7ac8ff', f_reactor_oven: '#63e6f0', f_neon_sign: '#63e6f0',
-    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff', f_sakura: '#ff9ec0' };
+    f_aquarium: '#7ac8ff', f_holo_menu: '#63e6d0', f_vending: '#ffd27a', f_arcade: '#63e6f0', f_heater: '#ff9a3c', f_kiln: '#ff9a3c', f_wok: '#ff9a3c', f_grill: '#ff7a3c', f_pulse: '#9a86ff', f_lampjar: '#ffc85a', f_starglobe: '#9a86ff', f_sakura: '#ff9ec0',
+    f_dark_candles: '#b08cff', f_specimen_jar: '#6de88b', f_incense_skull: '#b08cff', f_abyss_altar: '#b08cff' };
   const CHEF = 0, GUESTS = [1, 2, 3, 14], DARK = 4, WALKERS = [16, 8, 6, 10, 17, 7, 9, 13, 12, 15, 5, 11];
   const LEG = 25;
   // lift.webp: the figures of people.png in the same order with both hands together above the head, feet on y = 236. HANDS: middle and top of the palms, from the foot point (tools/build-art.py prints them).
@@ -155,7 +157,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Plain salvage wall cut from the painted scene: [x from, x to, tiles]. Rows of walls.jpg: 0 left, 1 right, 2 left relit, 3 right relit.
   const SALVAGE = { L: { 2: [[3, 0, 240], [3, 240, 480]], 1: [0, 0, 100] }, R: { 2: [[1, 0, 240], [1, 240, 480]], 1: [2, 0, 100] } };
-  const ART = Object.fromEntries(global.RIFT_DATA.WALL_ITEMS.map((f, i) => [f.id, { i, wide: f.wide }]));
+  const WALL_LIST = global.RIFT_DATA.WALL_ITEMS;
+  const ART = Object.fromEntries(WALL_LIST.map((f, i) => [f.id, { i: f.artOf ? Math.max(0, WALL_LIST.findIndex(x => x.id === f.artOf)) : i, wide: f.wide }]));
   const LAMPS = { w_window: ['#ffdf90', 60, .2], w_lamp: ['#ffb454', 52, .3], w_lantern: ['#ffa83c', 52, .3], w_neon: ['#6fe9e4', 70, .2] };
 
   // Entrances (tools/build-doors.py): cell of the sheet, and the middle between both feet in it; two pixels to a unit.
@@ -1088,6 +1091,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (pic) c.drawImage(pic, x - PLATE / 2, y - PLATE * .93, PLATE, PLATE); else item(BOWL, x, y);
     }
     function picture(id,rot) {
+      id = ART_OF[id] || id;
       const r=((rot||0)%4+4)%4, back=r>=2;
       const native = back ? (id==='f_counter'?3:BACK_NATIVE[id]??2) : FRONT_NATIVE[id]??0;
       if (id==='f_trophy_shelf' && r===1) return [images.trophiesLeft,1,0,false];
