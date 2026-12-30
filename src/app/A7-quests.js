@@ -1,0 +1,191 @@
+  // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
+  // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
+  const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
+  const questName = who => QUEST_NAMES[who - 1] || '';
+  // The head of a picture: 1 to 15 stand in people.png, 16 and 17 in travelers.webp.
+  const questFace = (who, size = 34) => who > 15
+    ? `<span class="face far" aria-hidden="true" style="--s:${size}px;--c:${(who - 16) * 2};--r:0"><i></i></span>`
+    : `<span class="face" aria-hidden="true" style="--s:${size}px;--c:${who % 8};--r:${who < 8 ? 0 : 2}"><i></i></span>`;
+  const questTitle = id => QU.t(QU.byId[id].title), questGiver = id => QU.byId[id].ask.who;
+  const QUEST_CATS = { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植'), season: _t('调味'), junk: _t('杂物') };
+  function questNext(id) {
+    const s = QU.stepOf(state, id);
+    if (!s) return _t`等${questName(QU.byId[id].thanks.who)}上门`;
+    if (s.do === 'catch') return s.cat ? _t`捕获带标记的${QUEST_CATS[s.cat]}` : _t('捕获带标记的素材');
+    return { trader: _t('找带标记的旅商'), fight: _t('打赢带标记的遇袭'), chest: _t('撬开带标记的宝箱'), ruin: _t('走完带标记的遗迹') }[s.do];
+  }
+  function questNo(id) { const n = QU.byId[id].steps.length; return `${Math.min(state.quests.on[id].step + 1, n)}/${n}`; }
+  const questCruising = () => QU ? QU.cruising(state) : [];
+
+  // ---- The task bar: the one the player picked, else the one taken first (guide.js decides which of the three kinds shows).
+  const questBar = id => ({ id, title: questTitle(id), no: questNo(id), text: _t`下一步：${questNext(id)}` });
+  function pickQuest(id) {
+    if (!state.quests.on[id]) return;
+    state.quests.track = id; state.quests.barOff = false;
+    delete state.lessons.on;                                               // one place on the bar: the later pick takes it
+    saveState(); paintQuests(true);
+    if (QU.stepOf(state, id)) toast(_t`下一次扫描会出现${questMarkName(id)}`);
+  }
+  function questMarkName(id) {
+    const s = QU.stepOf(state, id);
+    return { trader: _t('带标记的旅商'), fight: _t('带标记的遇袭'), catch: _t('带标记的素材'), chest: _t('带标记的宝箱'), ruin: _t('带标记的遗迹') }[s.do];
+  }
+
+  // ---- Out on a cruise. A marked rift takes the place of an ordinary one and pays the same.
+  function markQuestHoles(holes, { overdrive, lesson, level, picked }) {
+    closeQuestList();
+    if (!QU || overdrive || lesson) return;
+    const id = QU.target(state), step = id && QU.stepOf(state, id);
+    if (!step) return;
+    // Never the first rift, and never the golden one of a chest.
+    const spare = holes.slice(1).find(h => h.portalType === 'rift') || (holes[0].portalType === 'rift' ? holes[0] : null);
+    let hole = step.do === 'trader' ? holes.find(h => h.portalType === 'merchant') : step.do === 'ruin' ? holes.find(h => h.portalType === 'ruin')
+      : step.do === 'chest' ? holes.find(h => h.portalType === 'chest') : null;
+    if (!hole) {
+      if (step.do === 'chest' || !spare) return;                            // no chest is added for a quest: the next one that comes
+      hole = spare;
+      if (step.do === 'trader') Object.assign(hole, { portalType: 'merchant', kind: 'merchant', color: '#ff9a5c' });
+      if (step.do === 'ruin') Object.assign(hole, { portalType: 'ruin', kind: 'ruin', color: '#c96bff' });
+      if (step.do === 'fight') hole.kind = 'ambush';
+      if (step.do === 'catch' && step.cat) {
+        const itemId = pickItemFromCat(step.cat, hole.itemTarget.tier, Math.floor(Math.random() * 1000000), picked), def = D.ITEMS[itemId];
+        hole.cat = def.cat;
+        hole.itemTarget = { isMerchant: false, level, itemId, tier: def.tier, def, tInfo: D.TIERS[def.tier] };
+      }
+    }
+    hole.quest = id;
+    if (hole.itemTarget && step.do === 'catch') hole.itemTarget.quest = id;
+  }
+  // One thing was done. kind: 'fight' | 'trader' | 'ruin' | 'chest' | 'catch' | 'catch:sea'. id: the quest of the marked rift, or none.
+  // Returns the line for the result card, or ''.
+  function questDone(kind, id) {
+    if (!QU) return '';
+    if (id) {
+      const r = QU.advance(state, id, kind.split(':')[0]);
+      if (!r) return '';
+      saveState(); paintQuests(true);
+      return r.line ? `<div class="quest-banner"><p>${r.line}</p><small>${_t`第 ${r.step} 步完成，共 ${r.total} 步`}</small></div>`
+        : `<div class="quest-banner"><small>${_t`这一步 ${r.part}/${r.of}`}</small></div>`;
+    }
+    if (!state.cruiseActive) return '';
+    const begun = QU.cruise(state, kind, Date.now());
+    if (!begun) return '';
+    saveState();
+    const found = QU.byId[begun].found;
+    return found ? `<div class="quest-banner"><p>${QU.t(found)}</p></div>` : '';
+  }
+  const questTrip = () => { if (QU) state.quests.trip = false; closeQuestList(); };
+
+  // ---- The key above the lens and its list, and the block on the departure card.
+  const questLine = id => `${questFace(questGiver(id), 30)}<span><b>${questTitle(id)} <em>${questNo(id)}</em></b><small>${questNext(id)}</small></span>`;
+  let questPainted = '';
+  function paintQuests(force) {
+    if (!QU || !$('arQuestPill')) return;
+    const list = questCruising(), now = list.map(id => id + state.quests.on[id].step).join() + '|' + QU.target(state);
+    if (now === questPainted && !force) return;
+    questPainted = now;
+    $('arQuestPill').hidden = !list.length;
+    $('arQuestPill').textContent = _t`委托 ${list.length}`;
+    if (!list.length) closeQuestList();
+    else if (!$('arQuestList').hidden) drawQuestList();
+    const box = $('cruiseQuests');
+    box.hidden = !list.length;
+    box.innerHTML = list.length ? `<b>${_t`这趟可以办 ${list.length} 件事`}</b>` + list.slice(0, 4).map(id => `<div class="quest-line">${questLine(id)}</div>`).join('') : '';
+  }
+  function drawQuestList() {
+    $('arQuestList').innerHTML = questCruising().slice(0, 4).map(id => `<button class="quest-line ${QU.target(state) === id ? 'on' : ''}" data-qpick="${id}">${questLine(id)}</button>`).join('');
+    $('arQuestList').querySelectorAll('[data-qpick]').forEach(b => { b.onclick = () => { closeQuestList(); cue('tap'); pickQuest(b.dataset.qpick); }; });
+  }
+  function closeQuestList() { if ($('arQuestList')) { $('arQuestList').hidden = true; $('arQuestPill').setAttribute?.('aria-expanded', 'false'); } }
+  function openQuestList() {
+    if (!questCruising().length) return;
+    drawQuestList(); $('arQuestList').hidden = false; $('arQuestPill').setAttribute?.('aria-expanded', 'true');
+  }
+  if (QU && $('arQuestPill')) {
+    $('arQuestPill').onclick = () => { cue('tap'); if ($('arQuestList').hidden) openQuestList(); else closeQuestList(); };
+    document.addEventListener('pointerdown', e => { if (!$('arQuestList').hidden && !e.target?.closest?.('#arQuestList,#arQuestPill,#guideBar')) closeQuestList(); });
+  }
+
+  // ---- The 委托 tab of the task page (lessons.js draws the page round it).
+  function questPage() {
+    const q = state.quests, now = Date.now(), going = QU.taken(state), full = going.length + Object.keys(q.ask).length >= QU.MOST;
+    const waiting = q.wait.filter(id => QU.byId[id] && (full || q.later[id] > now)), done = q.done.filter(id => QU.byId[id]);
+    const block = (title, rows) => rows.length ? `<section class="quest-zone"><h3>${title}</h3>${rows.join('')}</section>` : '';
+    return (block(_t`进行中（最多 ${QU.MOST} 条）`, going.map(id => `<div class="quest-line">${questLine(id)}<button class="pill-btn ${q.track === id && !q.barOff ? 'ok' : 'amber'}" data-qtrack="${id}">${q.track === id && !q.barOff ? _t('追踪中') : _t('追踪')}</button></div>`))
+      + block(_t('等候'), waiting.map(id => `<div class="quest-line">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${full ? _t`身上满 ${QU.MOST} 条，空出来就来` : _t('过一阵子会再来')}</small></span></div>`))
+      + block(_t('已帮过'), done.map(id => `<button class="quest-line" data-qread="${id}">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${_t('点开重读')}</small></span></button>`)))
+      || `<p class="exp-note">${_t('现在没有人托你办事。在店里听客人讲故事，或出去巡航，会遇到。')}</p>`;
+  }
+  // Everything that was said about one that is done, to read again.
+  function questRecord(id) {
+    const q = QU.byId[id], part = (who, lines) => `<section class="quest-zone"><h3>${questFace(who, 26)} ${questName(who)}</h3>${lines.map(l => `<p>${QU.t(l)}</p>`).join('')}</section>`;
+    return part(q.ask.who, q.ask.lines) + `<section class="quest-zone">${q.steps.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` + part(q.thanks.who, q.thanks.lines);
+  }
+  function seeQuestNews() { if (QU && state.quests.news.length) { state.quests.news = []; saveState(); } }
+
+  // ---- 今日来访, on the daily page.
+  function questVisitsHtml() {
+    if (!QU) return '';
+    const list = QU.visits(state, Date.now());
+    if (!list.length) return '';
+    const here = visitorOn?.id;
+    return `<div class="rep-box"><span>${_t('今日来访')}</span></div><div class="visit-list">${list.map(v => `<button class="quest-line visit-row" data-visit="${v.id}">${questFace(v.who, 34)}<span><b>${questName(v.who)} · ${v.kind === 'thanks' ? _t('来道谢') : _t('有事相托')}</b><small>${here === v.id ? _t('正在门口') : _t('你在店里时会来')}</small></span></button>`).join('')}</div>`;
+  }
+  function bindQuestVisits(body) {
+    body.querySelectorAll('[data-visit]').forEach(b => { b.onclick = () => { visitorAway = 0; visitorFirst = b.dataset.visit; closeDrawer(); if (mainMode !== 'rest') setMainMode('rest'); }; });
+  }
+
+  // ---- The visitor of the live view, and the card with 「接下 / 以后再说」.
+  let visitorOn = null, visitorAway = 0, visitorFirst = '', offerSnooze = 0;
+  const VISIT_REST = 60000;   // gone home untapped: back after this long
+  function questVisitor() {
+    let v = null;
+    if (QU && !state.shut && !visitScene && Date.now() >= visitorAway) {
+      v = QU.visitor(state);
+      const asked = visitorFirst && QU.visits(state, Date.now()).find(x => x.id === visitorFirst);
+      if (asked) v = asked;
+    }
+    // Somebody of the same picture at a table or in the queue: the visit waits until they have left.
+    if (v && [...state.seats, ...state.queue, ...state.guests].some(x => x && x.spriteId === v.who)) v = null;
+    visitorOn = v;
+    // Who only has something to ask goes by, looks in and walks on: the player is left to notice. Who comes to say thanks comes in,
+    // and so does whoever a find on a cruise brought (they come on purpose).
+    return v && { uid: v.id + ':' + v.kind, who: v.who, quest: { id: v.id, kind: v.kind }, passing: v.kind === 'ask' && !QU.byId[v.id].start.cruise };
+  }
+  function visitorLeft() { visitorAway = Date.now() + VISIT_REST; visitorFirst = ''; }
+  // Heard to the last piece.
+  function questTold(id, kind) {
+    visitorFirst = '';
+    if (kind === 'ask') { if (state.quests.ask[id]) state.quests.ask[id].card = 1; }
+    else if (QU.thanked(state, id)) { cue('upgrade'); visitorAway = Date.now() + 8000; }
+    saveState(); paintQuests(true);
+  }
+  function questHeard(id, live) {
+    if (!QU) return;
+    QU.heard(state, id, Date.now(), live && !visitScene);
+    saveState();
+  }
+  function questSaid(key) { if (QU && !state.quests.said.includes(key)) { state.quests.said.push(key); saveState(); } }
+  // Nothing else is on the screen that the player has to answer.
+  const questCalm = () => $('coverScreen').classList.contains('hidden') && mainMode === 'rest' && !openWindow && !editMode && !visitScene && mode !== 'capture' && !adventure.busy()
+    && $('awayCard').hidden !== false && !document.querySelector('.merchant-modal.open,.ask-modal.open') && !window.RIFT_STORY?.busy() && !restRenderer?.telling;
+  function offerQuest() {
+    const id = Object.keys(state.quests.ask).find(x => QU.byId[x] && state.quests.ask[x].card);
+    if (!id || Date.now() < offerSnooze || !questCalm()) return;
+    const q = QU.byId[id];
+    cue('tap');
+    ASK.sure({ title: QU.t(q.title), html: true, choose: true, cls: 'quest-offer', icon: questFace(q.ask.who, 64), yes: _t('接下'), no: _t('以后再说'),
+      text: q.ask.lines.map(l => `<span class="quest-say">${QU.t(l)}</span>`).join('') }).then(answer => {
+      if (answer === true) { if (QU.accept(state, id, Date.now())) toast(_t`接下了「${QU.t(q.title)}」`); }
+      else if (answer === false) QU.postpone(state, id, Date.now());
+      else offerSnooze = Date.now() + 30000;                                // shut without an answer: asked again in a little while
+      saveState(); paintQuests(true);
+    });
+  }
+  function questTick() {
+    if (!QU || document.hidden || !$('coverScreen').classList.contains('hidden')) return;
+    if (QU.check(state, Date.now())) saveState();
+    paintQuests();
+    offerQuest();
+  }
+  if (QU) setInterval(questTick, 500);

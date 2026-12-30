@@ -96,6 +96,7 @@
           guest: id => { const r = state.regulars[id], d = r?.dish && state.dishes.find(x => x.id === r.dish); return r && { days: r.days, last: r.last, dish: d ? d.name.replace(_t('【UR】'), '') : null }; } }),   // what people on the street may mention
         excuse: () => window.RIFT_FUN?.saying(state) || '',      // the excuse on the lips (fun.js): the player's own character may say it when tapped (talk.js)
         trader: dinerTrader && { uid: dinerTrader.uid, ico: dinerTrader.type.ico },
+        visitor: questVisitor(),
         bossDirty: Object.entries(state.cleaners || {}).find(([, u]) => u === BOSS)?.[0],
         walls: draft?.kind === 'wall' ? { ...state.walls, items: [...state.walls.items.filter(n => n !== draft.from), { id: draft.id, side: draft.side, slot: draft.slot }] } : state.walls,
         popups: seatPopups
@@ -103,7 +104,7 @@
         kitchenFrame, serveDish, staffFrame, floor: tapPiece, outdoor: tapOutdoor, wall: tapPiece, lift: liftPiece, drag: dragDraft, drop: () => dropDraft(), putBack, zoomed: () => { noteGuide('zoom'); saveState(); }, follow: followDraft,
         doorTap: () => draft?.kind === 'door' ? deselect() : selectDoor(), blank: blankTap,
         seated: i => { if (state.seats[i]) state.seats[i].arrived = true; },
-        touchTable, escortDone, special: guestCard,
+        touchTable, escortDone, special: guestCard, visitorLeft,
         atCounter: uid => { const c = state.checkoutQueue.find(x => x.uid === uid); if (c) c.arrived = true; }
       }).map(([k, fn]) => [k, byDiner(k, fn)])));
     }

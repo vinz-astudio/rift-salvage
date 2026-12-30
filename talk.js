@@ -3,6 +3,8 @@
 // A line that was said does not come back before everything else that fits was said. What was said, and which
 // stories were heard to the end, stays on this device. A story always begins with its first piece: only whoever is telling it goes on
 // with the next one, while the bubble is open. A story that was cut short is told again from the start.
+// Cruise quests (quests.js): the last piece of a story is told to the game, a visitor with a quest says only that, and whoever was helped
+// remembers it: the first tap after it is always such a line, in the own diner only.
 (function (g) {
   'use strict';
   const KEY = 'rift_talk_v1', KEEP = 1400;
@@ -114,44 +116,69 @@
 
   const STAFF = { waiter: 'staff_waiter', chef: 'staff_chef', boss: 'staff_boss', me: 'me', trader: 'trader' };
   const SHARE = {                                     // how often each kind of line comes up
-    guest: { now: 36, known: 16, general: 12, time: 10, things: 9, own: 10, any: 4, made: 5 },
-    pass: { known: 10, now: 16, general: 14, time: 18, things: 12, own: 20, any: 10, made: 10 },
-    staff: { state: 45, now: 85, any: 15 }, alone: { now: 1 }
+    guest: { helped: 30, now: 36, known: 16, general: 12, time: 10, things: 9, own: 10, any: 4, made: 5 },
+    pass: { helped: 24, known: 10, now: 16, general: 14, time: 18, things: 12, own: 20, any: 10, made: 10 },
+    staff: { helped: 30, state: 45, now: 85, any: 15 }, alone: { now: 1 }
   };
   const length = text => [...text].length;
   const seconds = text => EN ? 2.4 + text.length * .045 : 2.2 + length(text) * .12;
   const answer = (text, more = false) => ({ text, more, seconds: seconds(text) });
 
-  function tell(story, voice) {
+  const asGame = () => g.RIFT_GAME, record = () => asGame()?.state?.quests;
+  function tell(story, voice, home) {
     const n = voice.story === story.id ? voice.part : 0, text = story.parts[n], more = n + 1 < story.parts.length;
     memory.told[story.id] = Math.max(memory.told[story.id] || 0, n + 1);   // the furthest piece heard; all of them: done
     save();
+    if (!more) asGame()?.questHeard?.(story.id, !!home);
     voice.story = more ? story.id : null; voice.part = n + 1;
     return { ...answer(text, more), end: !more };   // end: the last piece of a story; the bubble says so and waits to be closed
   }
   const done = s => (memory.told[s.id] || 0) >= s.parts.length;
-  const ready = s => !done(s) && (!s.when || s.when.includes(phase)) && s.after.every(id => done(STORIES.find(x => x.id === id)));
+  // A story that a quest opens waits until that quest is done. Whoever heard it before the quests existed keeps it: `done` covers that.
+  const held = s => g.RIFT_QUESTS?.LIST.some(q => q.opens.includes(s.id) && !record()?.done.includes(q.id));
+  const ready = s => !done(s) && !held(s) && (!s.when || s.when.includes(phase)) && s.after.every(id => done(STORIES.find(x => x.id === id)));
+  // What the visitor of a quest says (who.quest: { id, kind: 'ask' | 'thanks' }), a piece at a time. Read to the end, or it did not happen.
+  function visit(quest, voice) {
+    const Q = g.RIFT_QUESTS, sid = 'quest:' + quest.id + ':' + quest.kind, lines = Q.byId[quest.id][quest.kind].lines;
+    const n = voice.story === sid ? voice.part : 0, more = n + 1 < lines.length;
+    voice.story = more ? sid : null; voice.part = n + 1;
+    if (!more) asGame()?.questTold?.(quest.id, quest.kind);
+    return { ...answer(Q.t(lines[n]), more), end: !more };
+  }
+  const remembered = key => {
+    const Q = g.RIFT_QUESTS, q = record();
+    return !Q || !q ? [] : Q.memory({ quests: q }, key).map(m => ({ ...m, lines: m.rows.map(([zh, en]) => ({ id: code(zh), zh, text: EN ? en : zh })) }));
+  };
 
   // who: { id: picture, role, dish, price, emp: one of our staff }, voice: an object kept on that one person. voice.story: in the middle of that story.
   function say(who, voice, st) {
     phase = phaseOf(st);
+    if (who.quest) return visit(who.quest, voice);
     const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
     const going = STORIES.find(s => s.id === voice.story);
-    if (going) return tell(going, voice);
+    if (going) return tell(going, voice, st.talk);
+    const helped = st.talk && !CROSS.includes(who.role) && !['boss', 'me', 'trader'].includes(who.role) ? remembered(key) : [];
+    const owed = helped.find(m => m.first);
+    if (owed) {
+      const line = pick(owed.lines);
+      asGame()?.questSaid?.(owed.id);
+      remember(line.id); save();
+      return answer(line.text);
+    }
     // The owner's character, tapped in the own diner (st.excuse) or in the diner of another player (st.hostExcuse, from social.js): about one time in three the excuse on the lips (fun.js, 借口录) is what comes out.
     const lips = who.role === 'boss' && ((st.talk && st.excuse) || st.hostExcuse);
     if (lips && Math.random() < 1 / 3) { const line = lips(); if (line) return answer(line); }
     // Bosses, traders and the player as a guest tell no stories. Staff stories speak to the player as their boss.
     if (!block || (key === block && st.talk)) {
       const open = STORIES.filter(s => s.who.includes(key) && ready(s)), fresh = open.filter(s => !memory.told[s.id]);
-      if (open.length && Math.random() < .14) return tell(pick(fresh.length ? fresh : open), voice);   // one that was cut short comes back after the others
+      if (open.length && Math.random() < .14) return tell(pick(fresh.length ? fresh : open), voice, st.talk);   // one that was cut short comes back after the others
     }
     const about = aboutDiner(who, st);
     const how = block && st.talk ? staffState(who.emp) : { keys: [], bad: false };
     const kinds = {
       state: how.keys.flatMap(k => SAYS[k + '_' + who.role] || []), known: block ? [] : memories(who, about),
       now: SAYS[who.id === 4 && !block && who.role !== 'pass' && Math.random() < .6 ? 'dark' : block || who.role] || [],
-      general: about.general, time: about.time, things: about.things, own: PEOPLE[who.id] || [], any, made
+      general: about.general, time: about.time, things: about.things, own: PEOPLE[who.id] || [], any, made, helped: helped.flatMap(m => m.lines)
     };
     const share = block ? SHARE[key === block ? 'staff' : 'alone'] : SHARE[who.role === 'pass' ? 'pass' : 'guest'];
     const said = new Set(memory.said), stock = [], here = l => fits(l) && (st.talk || !/老板|你家|你们/.test(l.zh)) && !(about.known?.days > 1 && /我第一次见你/.test(l.zh));

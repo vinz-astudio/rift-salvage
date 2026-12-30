@@ -365,6 +365,7 @@
       };
     });
 
+    markQuestHoles(riftHoles, { overdrive: isOverdrive, lesson, level, picked });
     lockedHoleId = null;
     saveState();
     updateHUD();
@@ -403,7 +404,7 @@
             <path d="M40 13 L42 25 L48 31 L42 39 L47 49 L40 55 L39 66 M34 28 L39 36 L33 45" fill="none" stroke="#ffffff" stroke-width="1.2" stroke-opacity="0.72" stroke-linecap="round"/>
           </g>
         </svg>${h.portalType === 'chest' ? '<i class="chest-rays" aria-hidden="true"></i>' + D.chestPic('shut') : ''}
-        <span class="rift-portal-tag">${tag}</span>
+        <span class="rift-portal-tag">${h.quest ? questFace(questGiver(h.quest), 20) : ''}${tag}</span>
       </div>`;
     }).join('');
     layer.querySelectorAll('.rift-hole').forEach(el => {
@@ -453,7 +454,14 @@
       : hole.portalType === 'ruin'
       ? _t`🏛️ 古代遗迹 · <span style="color:${hole.color}">多阶段巡行与首领挑战</span>`
       : `${catIco} ${catName}${_t('反应')} · <span style="color:${hole.color}">${hole.charged ? D.rarityText(_t("共鸣 · IV 级以上 · 仅选一洞")) : _t("未知等级")}</span>`;
-    box.innerHTML = _t`
+    // A marked rift: its kind on the small line, and what the quest says about it in its place.
+    const marked = hole.quest && QU.stepOf(state, hole.quest);
+    box.innerHTML = marked ? `
+      <div class="hole-readout odd quest-mark" style="--rc:${hole.color}">
+        <div class="quest-kind">${marked.do === 'fight' ? _t('⚠ 有敌人的裂隙') : titleHtml}</div>
+        <div class="quest-see">${QU.t(marked.see)}</div>
+      </div>
+    ` : _t`
       <div class="hole-readout${hole.portalType !== 'rift' ? ' odd' : ''}" style="--rc:${hole.color}">
         <div style="font-size:13px;color:var(--muted);">实时侦测 · 中心准星锁定${distTxt}</div>
         <div style="font-size:16px;font-weight:900;">${titleHtml}</div>
@@ -508,9 +516,9 @@
     };
   }
 
-  function startChest(level, dispTInfo) {
+  function startChest(level, dispTInfo, quest) {
     const chestTInfo = { ...(dispTInfo || D.TIERS[1]), name: _t`Lv.${level} 宝箱`, ...D.chestRing(level), color: '#ffd23f' };
-    startCapture({ isChest: true, level, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
+    startCapture({ isChest: true, level, quest, rewards: ambushProfile(level).rewards, tInfo: chestTInfo });
   }
 
   const MIMIC_ODDS = .25;                                                  // a chest that bites
@@ -553,7 +561,7 @@
         if (furnDrop.res.overflowed) overflowed = true;
       }
     }
-    const foundUR = rollURRecipe(Math.min(5, target.level + 1));
+    const foundUR = rollURRecipe(Math.min(5, target.level + 1)), questRow = questDone('chest', target.quest);
     const xpGain = 15 + target.level * 5;
     const goldGain = 15 + target.level * 12;
     state.boxGold = (state.boxGold || 0) + goldGain;
@@ -571,7 +579,7 @@
           <button class="pill-btn" id="btnCloseLoot">✕ 关闭</button>
         </div>
         <div class="chest-won"><i class="chest-rays" aria-hidden="true"></i>${D.chestPic('open')}</div>
-        ${foundUR ? _t`<div class="ur-banner">🌟 宝箱发现收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : ''}
+        ${questRow + (foundUR ? _t`<div class="ur-banner">🌟 宝箱发现收藏菜谱：${D.rarity(foundUR.tier)} ${foundUR.name}</div>` : '')}
         ${drops.map(d => {
           const def = D.ITEMS[d.id];
           return `<div class="loot-row"><div class="ico">${itemIco(def)}</div><div class="info"><b>${D.rarity(d.tier)} · ${def.name} ×${d.qty}</b><div class="sub">${d.res.text}</div></div></div>`;
@@ -592,9 +600,10 @@
     if (mode!=='holes' || idx < 0) return;
     const hole = riftHoles[idx];
     riftHoles = [];
-    if (!hole.charged && !hole.sure && hole.portalType === 'rift') {
+    if (!hole.charged && !hole.sure && !hole.quest && hole.portalType === 'rift') {
       hole.kind = encounter(hole.level, Math.random());
     }
+    const step = hole.quest && QU.stepOf(state, hole.quest);
     if (!hole.charged && !hole.sure && hole.portalType !== 'merchant') tripDone();   // looking in at a trader is no trip
     saveState();
     lockedHoleId = null;
@@ -610,19 +619,19 @@
       mode = 'idle';
       noteGuide('ruin');
       setMainMode('hub');
-      adventure.startRuinRoute?.(hole.level);
+      adventure.startRuinRoute?.(hole.level, hole.quest);
     } else if (hole.kind === 'ambush') {
-      state.ambush = { level: hole.level, enemy: Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3 };
+      state.ambush = { level: hole.level, enemy: step ? step.foe ?? Math.floor(Math.random() * 3) : Math.floor(Math.random()*threats.length), elite: hole.tierInfo.id >= 3, ...(step ? { quest: hole.quest } : {}) };
       saveState();
       showAmbush();
       updateLensHud();
       cue('miss'); impact([40, 40, 60], true);
     } else if (hole.kind === 'merchant') {
-      hole.merchantTarget = {isMerchant:true, merchantType:D.MERCHANT_TYPES[Math.floor(Math.random()*D.MERCHANT_TYPES.length)], merchantLv:1+Math.floor(Math.random()*hole.level),tInfo:{color:'#f0a84b',name:_t('次元旅商')}};
+      hole.merchantTarget = {isMerchant:true, quest: hole.quest, merchantType:D.MERCHANT_TYPES[Math.floor(Math.random()*D.MERCHANT_TYPES.length)], merchantLv:1+Math.floor(Math.random()*hole.level),tInfo:{color:'#f0a84b',name:_t('次元旅商')}};
       showMerchantPrompt(hole);
     } else if (hole.kind === 'chest') {
       updateLensHud();
-      startChest(hole.level, hole.tierInfo);
+      startChest(hole.level, hole.tierInfo, hole.quest);
     } else {
       updateLensHud();
       startCapture(hole.itemTarget);

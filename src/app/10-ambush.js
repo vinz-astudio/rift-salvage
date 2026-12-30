@@ -58,6 +58,7 @@
   }
   function winAmbush(target, taps = 0) {
     const A = window.RIFT_ADVENTURE, b = target.battle, lv = state.ambush.level;
+    const quest = state.ambush.quest, raider = state.ambush.enemy < 3;   // read before finishAmbush clears it
     const elapsedSec = Math.max(.1, (target.battle?.spent || 0) / 1000);
     const rating = A.rateBattle({ elapsedSec, maxCombo: b.maxCombo, hits: b.hits, level: lv, misses: b.misses, par: target.tInfo.par, flawless: !b.broken });
     const pays = A.fightXp(lv), xp = Math.max(2, Math.round(pays.explore * rating.mult));
@@ -100,6 +101,9 @@
       card.appendChild(drop);
       card.appendChild(dest);
     }
+    // The mimic in a chest is no raider: it brings no quest.
+    const questRow = quest || raider ? questDone('fight', quest) : '';
+    if (questRow) (card.querySelector?.('.loot-head') || card).insertAdjacentHTML?.('afterend', questRow);   // under the title: the loot list can be long
     if (overflowed) settleStaging();
     rollRare('fight');
   }

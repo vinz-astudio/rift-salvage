@@ -26,7 +26,7 @@ try {
   await p.shot('guide-2-stopped');
   await sleep(1200); assert(!(await p.js(bar)).shown, 'it stays away');
   // Back on from the task page: the main quest row, then "go on".
-  await p.click('btnDaily', 800); await p.click('questRow', 800); await p.click('guideGo', 800);
+  await p.click('btnLessons', 800); await p.click('[data-qtab="main"]', 500); await p.click('questRow', 800); await p.click('guideGo', 800);
   s = await p.js(bar); assert(s.shown && !s.off, 'the main quest can be taken up again: ' + JSON.stringify(s));
   assert.deepEqual(p.logs, []);
   console.log('Tutorial bar stop passed');

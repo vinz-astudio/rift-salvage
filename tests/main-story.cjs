@@ -239,6 +239,12 @@ assert(read('src/app/05-defaults-migration.js').includes('save.story = tidyStory
 // A save that is broken does no harm.
 for (const bad of [null, 5, 'x', [], { seen: 'a', held: 3 }, { seen: [1, {}, 'open', 'x'.repeat(40)] }]) { const sv = plain(first.s); sv.story = bad; const b = boot({ [KEY]: JSON.stringify(sv) }); assert(Array.isArray(b.s.story.seen) && b.s.story.seen.every(x => typeof x === 'string' && x.length < 20), JSON.stringify(bad)); assert.equal(b.s.story.v, 2); drain(b); }
 
+// ---- The cruise quests never touch his mother. 「儿子」 is allowed in one of them only: it is the son of the grandmother with the shawl (her letters, told long before).
+{ const w = {}; vm.runInNewContext(read('talk-stories.js'), w); let n = 0;
+  for (const [id, s] of Object.entries(w.RIFT_TALK_STORIES)) if (s.quest) { const all = JSON.stringify(s.quest); n++;
+    assert(!(id === 'penman' ? /母亲|他娘|小男孩|那个孩子|无名|冒险者|阿禾|蛋炒饭/ : /妈|母亲|他娘|小男孩|那个孩子|儿子|无名|冒险者|阿禾|蛋炒饭/).test(all), 'quest ' + id + ' comes near the secret'); }
+  assert(n >= 3); }
+
 // ---- English for every text of the story.
 { const w = {}; vm.runInNewContext(read('lang-en.js'), { window: w }); const EN = w.RIFT_EN, HAN = /[\u3400-\u9fff\uff01-\uff5e\u3001-\u3011]/, keys = new Set();
   for (const [, a, b] of story.matchAll(/_t(?:\('([^']+)'\)|`([^`]+)`)/g)) { const t = a ?? b; let i = -1; keys.add(a ? t : t.replace(/\$\{[^}]*\}/g, () => `{${++i}}`)); }

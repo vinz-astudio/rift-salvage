@@ -119,6 +119,7 @@
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
     state.cruiseActive = true;
+    questTrip();
     saveState(); updateHUD();
     setMainMode('ar');
     cue('upgrade');
@@ -135,6 +136,7 @@
     // Whatever was going on out there ends with the cruise: an attack, a capture, a card.
     state.cruiseActive = false;
     state.ambush = null;
+    questTrip();
     restoreExploration();
     saveState(); updateHUD();
     setMainMode('rest');

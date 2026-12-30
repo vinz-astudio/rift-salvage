@@ -8,8 +8,8 @@ const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js'
 for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'/g)) assert(fs.existsSync(file), 'missing ' + file);
 for (const f of fs.readdirSync('art')) if (f !== 'story') assert(sw.includes('./art/' + f), f + ' is not cached offline');   // art/story: the pictures of the story are fetched when a scene opens (story.js)
 
-function boot(save, pixelCanvas) {
-  const els = {}, calls = [], said = [], timers = [], db = save ? { rift_bistro_v7: JSON.stringify(save) } : {};
+function boot(save, pixelCanvas, more = {}) {
+  const els = {}, calls = [], said = [], timers = [], db = { ...more.db, ...(save ? { rift_bistro_v7: JSON.stringify(save) } : {}) };
   let raf = null, ms = 0, at = null, tf = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
   const ctx = new Proxy({}, {
@@ -31,16 +31,17 @@ function boot(save, pixelCanvas) {
   };
   const c = vm.createContext({
     window: { addEventListener: noop }, navigator: { userAgent: '' }, performance, console,
-    document: { getElementById: get, createElement: tag => pixelCanvas && tag === 'canvas' ? pixelCanvas(get(tag)) : get(tag), querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
+    document: { getElementById: get, createElement: tag => pixelCanvas && tag === 'canvas' ? pixelCanvas(get(tag)) : get(tag), querySelector: () => null, querySelectorAll: () => [], addEventListener: noop, activeElement: null, hidden: false },
     localStorage: { getItem: k => db[k], setItem: (k, v) => { db[k] = v; } },
     setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
     Image: class { get src() { return this.file; } set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.complete = true; this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
   let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
-  for (const file of ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
+  for (const file of more.files || ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
+    more.before?.[file]?.(c);
     let src = fs.readFileSync(file + '.js', 'utf8');
-    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, undo: undoPlace, deselect, undoes: () => undoList.length, slots: outdoorTiles, hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
+    if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, window: openDrawer, windows: WINDOWS, tick: stepRestaurantTick, at: () => chefReady && chefStation?.id, where: () => staffPos, plan: methods => kitchenPlan(methods, getLayoutBonuses()), start: startRestaurantView, upgrades: renderRestaurantUpgrades, looks: renderWallLooks, buyWall: buyWallItem, craft: craftFurniture, pieceAt, fits: draftFits, postFree, cashierOk, hold: startDraft, drag: dragDraft, drop: dropDraft, store: storeDraft, undo: undoPlace, deselect, undoes: () => undoList.length, slots: outdoorTiles, ' + (more.expose || '') + 'hand: () => draft, pick: id => { draft = null; buildPick = id; liftSheet(true); renderBuild(); }, tab: id => { buildTab = id; renderBuild(); } };})();');
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
