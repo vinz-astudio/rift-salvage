@@ -9039,7 +9039,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
-  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questHeader, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
+  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questHeader, questStatus, questGo, questGoLabel, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
   // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
   // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
   const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
@@ -9050,11 +9050,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     : `<span class="face" aria-hidden="true" style="--s:${size}px;--c:${who % 8};--r:${who < 8 ? 0 : 2}"><i></i></span>`;
   const questTitle = id => QU.t(QU.byId[id].title), questGiver = id => QU.byId[id].ask.who;
   const QUEST_CATS = { meat: _t('肉类'), sea: _t('水产'), plant: _t('菌植'), season: _t('调味'), junk: _t('杂物') };
+  function questPlace(id) {
+    const s = QU.stepOf(state, id);
+    if (!s) return _t('店内');
+    if (s.do === 'ruin') return _t('巡航 › 遗迹');
+    if (s.do === 'trader') return _t('巡航 › 旅商');
+    if (s.do === 'chest') return _t('巡航 › 宝箱');
+    return _t('巡航');
+  }
   function questNext(id) {
     const s = QU.stepOf(state, id);
-    if (!s) return _t`等${questName(QU.byId[id].thanks.who)}上门`;
-    if (s.do === 'catch') return s.cat ? _t`捕获带标记的${QUEST_CATS[s.cat]}` : _t('捕获带标记的素材');
-    return { trader: _t('找带标记的旅商'), fight: _t('打赢带标记的遇袭'), chest: _t('撬开带标记的宝箱'), ruin: _t('走完带标记的遗迹') }[s.do];
+    if (!s) return _t`回店内 · 等${questName(QU.byId[id].thanks.who)}上门`;
+    if (s.do === 'catch') return s.cat ? _t`去巡航 · 捕获带标记的${QUEST_CATS[s.cat]}` : _t('去巡航 · 捕获带标记的素材');
+    return { trader: _t('去巡航 · 找带标记的旅商'), fight: _t('去巡航 · 打赢带标记的遇袭'), chest: _t('去巡航 · 撬开带标记的宝箱'), ruin: _t('去巡航 › 遗迹 · 走完带标记的遗迹') }[s.do];
+  }
+  function questGuide(id) {
+    const s = QU.stepOf(state, id);
+    if (!s) return _t`回到餐厅店内，等${questName(QU.byId[id].thanks.who)}上门道谢，也可以直接叫来。`;
+    if (s.do === 'catch') return s.cat ? _t`前往巡航扫描裂隙，找到带头像标记的${QUEST_CATS[s.cat]}裂隙并捕获。` : _t('前往巡航扫描裂隙，找到带头像标记的裂隙并捕获。');
+    return { trader: _t('前往巡航扫描裂隙，找到带头像标记的旅商并进店交易。'), fight: _t('前往巡航扫描裂隙，进入带头像标记的遇袭裂隙并打赢。'), chest: _t('前往巡航扫描裂隙，找到带头像标记的金色宝箱并撬开。'), ruin: _t('前往巡航扫描裂隙，进入带头像标记的遗迹并走完。') }[s.do];
   }
   function questNo(id) { const n = QU.byId[id].steps.length; return `${Math.min(state.quests.on[id].step + 1, n)}/${n}`; }
   const questCruising = () => QU ? QU.cruising(state) : [];
@@ -9066,7 +9080,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.quests.track = id; state.quests.barOff = false;
     delete state.lessons.on;                                               // one place on the bar: the later pick takes it
     saveState(); paintQuests(true);
-    if (QU.stepOf(state, id)) toast(_t`下一次扫描会出现${questMarkName(id)}`);
+    if (QU.stepOf(state, id)) toast(mainMode === 'ar' ? _t`下一次扫描会出现${questMarkName(id)}` : _t`已追踪：去巡航扫描会出现${questMarkName(id)}`);
   }
   function questMarkName(id) {
     const s = QU.stepOf(state, id);
@@ -9154,12 +9168,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const asking = Object.entries(q.ask).filter(([id, a]) => QU.byId[id] && !a.card).map(([id]) => id);
     const waiting = q.wait.filter(id => QU.byId[id] && (full || q.later[id] > now)), done = q.done.filter(id => QU.byId[id]);
     const block = (title, rows) => rows.length ? `<section class="quest-zone"><h3>${title}</h3>${rows.join('')}</section>` : '';
-    return (block(_t('正在找你'), asking.map(id => `<button class="quest-line visit-row" data-qvisit="${id}">${questFace(questGiver(id), 30)}<span><b>${questName(questGiver(id))} · ${_t('有事相托')}</b><small>${_t('点此叫来对话')}</small></span></button>`))
-      + block(_t`进行中（最多 ${QU.MOST} 条）`, going.map(id => `<div class="quest-line"><button class="quest-open" data-qread="${id}">${questLine(id)}</button><button class="pill-btn ${q.track === id && !q.barOff ? 'ok' : 'amber'}" data-qtrack="${id}">${q.track === id && !q.barOff ? _t('追踪中') : _t('追踪')}</button></div>`))
+    return (block(_t('正在找你'), asking.map(id => `<button class="quest-line visit-row" data-qvisit="${id}">${questFace(questGiver(id), 30)}<span><b>${questName(questGiver(id))} · ${_t('有事相托')}</b><small>${_t('店内 · 点此叫来对话')}</small></span></button>`))
+      + block(_t`进行中（最多 ${QU.MOST} 条）`, going.map(id => `<div class="quest-line"><button class="quest-open" data-qread="${id}">${questLine(id)}</button>${QU.stepOf(state, id) ? `<button class="pill-btn ${q.track === id && !q.barOff ? 'ok' : 'amber'}" data-qtrack="${id}">${q.track === id && !q.barOff ? _t('追踪中') : _t('追踪')}</button>` : `<button class="pill-btn amber" data-qvisit="${id}">${_t('叫来')}</button>`}</div>`))
       + block(_t('等候'), waiting.map(id => `<div class="quest-line">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${full ? _t`身上满 ${QU.MOST} 条，空出来就来` : _t('过一阵子会再来')}</small></span></div>`))
       + (done.length && (asking.length || going.length || waiting.length) ? '<hr class="quest-divider">' : '')
       + block(_t('已完成的委托'), done.map(id => `<button class="quest-line" data-qread="${id}">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${_t('点开重读')}</small></span></button>`)))
       || `<p class="exp-note">${_t('现在没有人托你办事。在店里听客人讲故事，或出去巡航，会遇到。')}</p>`;
+  }
+  const questGoLabel = id => !state.quests.on[id] ? '' : QU.stepOf(state, id) ? _t('去巡航') : _t('回店内叫来');
+  function questGo(id) {
+    if (!state.quests.on[id]) return;
+    if (!QU.stepOf(state, id)) { summonVisitor(id); return; }
+    pickQuest(id); closeDrawer(); setMainMode('ar');
   }
   const questStatus = id => state.quests.on[id] ? _t`进行中 ${questNo(id)}` : _t('已帮过');
   function questHeader(id) {
@@ -9172,9 +9192,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const on = state.quests.on[id];
     if (on) {
       const did = q.steps.slice(0, on.step || 0), next = QU.stepOf(state, id);
-      return part(q.ask.who, q.ask.lines)
-        + (did.length ? `<section class="quest-zone"><h3>${_t('已查到的线索')}</h3>${did.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` : '')
-        + `<section class="quest-zone"><h3>${_t('当前目标')}</h3><p>${questNext(id)}</p>${next?.see ? `<p class="quest-clue">${QU.t(next.see)}</p>` : ''}</section>`;
+      return `<section class="quest-zone"><h3>${_t('当前目标')}</h3><div class="quest-where"><span class="quest-place-tag">${questPlace(id)}</span><span>${questGuide(id)}</span></div>${next?.see ? `<p class="quest-clue">${QU.t(next.see)}</p>` : ''}</section>`
+        + part(q.ask.who, q.ask.lines)
+        + (did.length ? `<section class="quest-zone"><h3>${_t('已查到的线索')}</h3>${did.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` : '');
     }
     return part(q.ask.who, q.ask.lines) + `<section class="quest-zone">${q.steps.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` + part(q.thanks.who, q.thanks.lines);
   }
@@ -9258,7 +9278,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   if (QU) setInterval(questTick, 500);
 
-    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questHeader, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
+    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questHeader, questStatus, questGo, questGoLabel, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
   })();
   // The bosses of the fun week (art/fun-bosses.webp): cells of 400 in one row, in the order of RIFT_FUN.BOSSES. --cells: how many there are.
   const funIcon = i => { const n = window.RIFT_FUN.BOSSES.length; return `<span aria-hidden="true" class="game-sprite fun" style="--pos:${n > 1 ? i * 100 / (n - 1) : 0}% 0;--cells:${n}"></span>`; };
@@ -11137,7 +11157,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
     questHeard, questSaid, questTold,
-    quests: QU && { page: questPage, record: questRecord, header: questHeader, status: questStatus, summon: summonVisitor, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
+    quests: QU && { page: questPage, record: questRecord, header: questHeader, status: questStatus, go: questGo, goLabel: questGoLabel, summon: summonVisitor, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
       get news() { return state.quests.news.length; },
       picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,
       auto: () => { const id = !state.quests.barOff && QU.taken(state)[0]; return id ? questBar(id) : null; },
