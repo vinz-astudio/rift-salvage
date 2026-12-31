@@ -6,7 +6,7 @@ const boot = require('./scene.cjs');
 const json = x => JSON.parse(JSON.stringify(x)), HOUR = 3600000, noon = Date.parse('2027-01-05T04:00:00Z');   // 12:00 in UTC+8, the start of a six-hour slot
 
 const FILES = ['data', 'items-extra', 'recipes-ur', 'talk-people', 'talk-diner', 'talk-stories', 'talk', 'quests', 'iso-scene', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app'];
-const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
+const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, bindQuestVisits, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
 let now = noon;
 function game(save, { db, extra } = {}) {
   const g = boot(save, null, { files: FILES, expose: EXPOSE, db, before: { data: c => { c.wall = () => now; }, quests: c => extra && Object.assign(c.window.RIFT_TALK_STORIES, extra) } });
@@ -211,6 +211,17 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert.equal(v.questVisitor(), null, 'walked on'); assert.deepEqual(inside, [], 'never inside'); assert(v.state.quests.ask.sea, 'the asking waits');
     now += 2 * 60000; assert(v.questVisitor(), 'and comes by again');
     delete v.state.quests.ask.sea; v.state.quests.ask.blank = { at: 1, card: 0 }; assert.equal(v.questVisitor().passing, false);
+  }
+  // Explicitly summoning from 今日来访 bypasses same-sprite dining collision and enters the diner (passing: false).
+  {
+    now = noon; const v = game(); ready(v); v.state.quests.ask.sea = { at: now, card: 0 };
+    v.state.seats = [{ spriteId: 2, phase: 'eating' }];
+    assert.equal(v.questVisitor(), null, 'unrequested visit waits when same sprite is seated');
+    const btn = { dataset: { visit: 'sea' }, onclick: null };
+    v.bindQuestVisits({ querySelectorAll: () => [btn] });
+    btn.onclick();
+    const called = v.questVisitor();
+    assert(called && called.who === 2 && called.passing === false, 'summoned visit enters diner even if same sprite is seated');
   }
   // Left alone it goes home, and comes back later.
   {
