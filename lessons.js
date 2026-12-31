@@ -379,7 +379,10 @@
     box.querySelectorAll('[data-qtrack]').forEach(b => { b.onclick = () => { const at = box.scrollTop; quests.pick(b.dataset.qtrack); openHub('', 'quest'); box.scrollTop = at; }; });
     box.querySelectorAll('[data-qread]').forEach(b => { b.onclick = () => {
       const id = b.dataset.qread, head = quests.header ? quests.header(id) : 'quest';
-      Q.sheet(head, quests.header ? '' : (quests.status ? quests.status(id) : _t('已帮过')), quests.title(id), quests.record(id), _t('返回'), () => openHub('', 'quest'), '', null, Q.close);
+      const goText = quests.goLabel ? quests.goLabel(id) : '';
+      const small = quests.header ? '' : (quests.status ? quests.status(id) : _t('已帮过'));
+      if (goText) Q.sheet(head, small, quests.title(id), quests.record(id), goText, () => { Q.close(); quests.go?.(id); }, _t('返回'), null, () => openHub('', 'quest'));
+      else Q.sheet(head, small, quests.title(id), quests.record(id), _t('返回'), () => openHub('', 'quest'), '', null, Q.close);
     }; });
     box.querySelectorAll('[data-qvisit]').forEach(b => { b.onclick = () => { Q.close(); quests.summon?.(b.dataset.qvisit); }; });
     if (hubTab === 'quest') quests?.seen();

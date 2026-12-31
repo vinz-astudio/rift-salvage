@@ -6,7 +6,7 @@ const boot = require('./scene.cjs');
 const json = x => JSON.parse(JSON.stringify(x)), HOUR = 3600000, noon = Date.parse('2027-01-05T04:00:00Z');   // 12:00 in UTC+8, the start of a six-hour slot
 
 const FILES = ['data', 'items-extra', 'recipes-ur', 'talk-people', 'talk-diner', 'talk-stories', 'talk', 'quests', 'iso-scene', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app'];
-const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questHeader, questVisitsHtml, bindQuestVisits, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
+const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questHeader, questGo, questGoLabel, questVisitsHtml, bindQuestVisits, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, getMode: () => mainMode, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
 let now = noon;
 function game(save, { db, extra } = {}) {
   const g = boot(save, null, { files: FILES, expose: EXPOSE, db, before: { data: c => { c.wall = () => now; }, quests: c => extra && Object.assign(c.window.RIFT_TALK_STORIES, extra) } });
@@ -124,7 +124,7 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert.equal(g.get('arQuestPill').textContent, '委托 2');
     assert(g.get('cruiseQuests').innerHTML.includes('这趟可以办 2 件事')); assert.equal(count(g.get('cruiseQuests').innerHTML), 2);
     assert.equal(count(g.get('arQuestList').innerHTML), 2);
-    const page = g.questPage(); assert.equal(count(page), 3, 'two to do, one that waits for its thanks'); assert(page.includes('等草帽爷爷上门') && page.includes('打赢带标记的遇袭'));
+    const page = g.questPage(); assert.equal(count(page), 3, 'two to do, one that waits for its thanks'); assert(page.includes('回店内 · 等草帽爷爷上门') && page.includes('data-qvisit="sea"') && page.includes('叫来') && page.includes('去巡航 · 打赢带标记的遇袭'));
     assert.equal(g.G.quests.auto().id, 'sea', 'the bar: the one taken first'); g.pickQuest('penman'); assert.equal(g.G.quests.picked().id, 'penman'); assert.equal(g.QU.target(g.state), 'penman');
     g.state.lessons.on = 'x'; g.pickQuest('penman'); assert(!g.state.lessons.on, 'one place on the bar');
     g.G.quests.unpick(); assert.equal(g.G.quests.picked(), null); assert.equal(g.G.quests.auto(), null, '✕ takes the bar away'); assert(g.state.quests.on.penman, 'and keeps the quest');
@@ -132,14 +132,25 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     // Ongoing quest rows open their clue/story record without leaking thanks early.
     assert(page.includes('data-qread="penman"') && page.includes('data-qread="sea"'));
     const rec = g.questRecord('sea');
-    assert(rec.includes(QU.byId.sea.ask.lines[0][0]) && rec.includes('当前目标') && !rec.includes(QU.byId.sea.thanks.lines[0][0]), 'ongoing record shows ask and current goal without thanks');
+    assert(rec.includes(QU.byId.sea.ask.lines[0][0]) && rec.includes('当前目标') && rec.includes('quest-place-tag') && rec.includes('店内') && rec.includes('回到餐厅店内') && !rec.includes(QU.byId.sea.thanks.lines[0][0]), 'ongoing thanks record shows diner place badge and guide without thanks');
     g.state.quests.on.penman = { step: 1, n: 0, at: 1 };
     const penRec = g.questRecord('penman');
-    assert(penRec.includes('已查到的线索') && penRec.includes(QU.t(QU.byId.penman.steps[0].done)) && penRec.includes(QU.t(QU.byId.penman.steps[1].see)), 'ongoing record shows completed step clue and next clue');
+    assert(penRec.includes('已查到的线索') && penRec.includes('巡航') && penRec.includes('前往巡航扫描裂隙') && penRec.includes(QU.t(QU.byId.penman.steps[0].done)) && penRec.includes(QU.t(QU.byId.penman.steps[1].see)), 'ongoing record shows completed step clue and next clue');
     delete g.state.quests.on.penman;
+    g.state.quests.on.blank = { step: 2, n: 0, at: 2 };
+    const ruinRec = g.questRecord('blank');
+    assert(ruinRec.includes('巡航 › 遗迹') && ruinRec.includes('遗迹并走完'), 'ruin step shows ruin location badge');
+    assert.equal(g.questGoLabel('blank'), '去巡航');
+    assert.equal(g.questGoLabel('sea'), '回店内叫来');
+    g.questGo('blank');
+    assert.equal(g.getMode(), 'ar', 'questGo for cruise step switches to cruise mode');
+    assert.equal(g.state.quests.track, 'blank', 'questGo tracks the quest');
+    g.questGo('sea');
+    assert.equal(g.getMode(), 'rest', 'questGo for thanks step returns to diner');
+    delete g.state.quests.on.blank;
     g.state.quests.ask.blank = { at: now, card: 0 };
     const withAsk = g.questPage();
-    assert(withAsk.includes('正在找你') && withAsk.includes('data-qvisit="blank"'), 'waiting ask appears in quest tab');
+    assert(withAsk.includes('正在找你') && withAsk.includes('店内 · 点此叫来对话') && withAsk.includes('data-qvisit="blank"'), 'waiting ask appears in quest tab with diner hint');
     delete g.state.quests.ask.blank;
   }
 
