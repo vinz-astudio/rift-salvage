@@ -286,7 +286,7 @@
       const live = readRating(), ds = decorSum(), liveGoal = D.FAME.deserved(live.score);
       const specs = {
         dish: {
-          ico: '🍳', title: _t('菜品评分（满分 50）'),
+          ico: '<i class="rh-ico dish"></i>', title: _t('菜品评分（满分 50）'),
           now: _t`当前 ${Math.round(live.dish)} / 50（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
           how: _t('取最近最多 300 位吃过菜的客人的平均得分。按客人吃到的可食星级计分：0 星 0 分、1 星 10 分、2 星 20 分、3 星 28 分、4 星 36 分、5 星 43 分、6 星 50 分。'),
           tips: [
@@ -296,7 +296,7 @@
           ]
         },
         happy: {
-          ico: '😊', title: _t('满意度评分（满分 30）'),
+          ico: '<i class="rh-ico happy"></i>', title: _t('满意度评分（满分 30）'),
           now: _t`当前 ${Math.round(live.happy)} / 30（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
           how: _t('取最近最多 300 位客人的平均满意度。没有失误算完全满意（100%）；等位、上菜、结账任一太慢或菜/厨艺低于期待算半满意（50%）；失误 2 次以上、气走、没菜吃或中毒算 0%。'),
           tips: [
@@ -307,7 +307,7 @@
           ]
         },
         decor: {
-          ico: '🛋️', title: _t('装潢评分（满分 20）'),
+          ico: '<i class="rh-ico decor"></i>', title: _t('装潢评分（满分 20）'),
           now: _t`当前 ${Math.round(live.decor)} / 20（全店装潢值 ${ds} / 40）`,
           how: _t('每 2 点装潢值换 1 分，满 40 点即得 20 分满分。只看种类不看数量：同一种室内家具摆多件只算 1 次。'),
           tips: [
@@ -335,7 +335,7 @@
             const next = tabBtn.dataset.rhTab;
             if (!specs[next] || next === cur) return;
             cur = next;
-            if (icoEl) icoEl.textContent = specs[cur].ico;
+            if (icoEl) icoEl.innerHTML = specs[cur].ico;
             if (titleEl) titleEl.textContent = specs[cur].title;
             if (panelEl) panelEl.innerHTML = panelHtml(cur);
             card.querySelectorAll('[data-rh-tab]').forEach(b => {
