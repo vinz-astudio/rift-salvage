@@ -79,6 +79,7 @@
     { "file": "hall.webp", "size": [1024, 560], "source": "cut from greenhouse.webp by tools/build-hall.py" },
     { "file": "trip-back.webp", "size": [1254, 706], "source": "OpenAI image generation (Codex), 2026-12-28" },
     { "file": "trip-front.webp", "size": [1254, 706], "source": "OpenAI image generation (Codex), 2026-12-28" },
-    { "file": "trip-loot.webp", "cols": 4, "rows": 2, "cell": 200, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-28" }
+    { "file": "trip-loot.webp", "cols": 4, "rows": 2, "cell": 200, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-28" },
+    { "file": "rating-icons.webp", "cols": 3, "rows": 1, "cell": 128, "key": "alpha", "source": "OpenAI image generation (Codex), 2027-01-01" }
   ]
 }
