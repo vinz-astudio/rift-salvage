@@ -134,25 +134,37 @@
     return `<div class="rep-box"><span>${_t('今日来访')}</span></div><div class="visit-list">${list.map(v => `<button class="quest-line visit-row" data-visit="${v.id}">${questFace(v.who, 34)}<span><b>${questName(v.who)} · ${v.kind === 'thanks' ? _t('来道谢') : _t('有事相托')}</b><small>${here === v.id ? _t('正在门口') : _t('你在店里时会来')}</small></span></button>`).join('')}</div>`;
   }
   function bindQuestVisits(body) {
-    body.querySelectorAll('[data-visit]').forEach(b => { b.onclick = () => { visitorAway = 0; visitorFirst = b.dataset.visit; closeDrawer(); if (mainMode !== 'rest') setMainMode('rest'); }; });
+    body.querySelectorAll('[data-visit]').forEach(b => {
+      b.onclick = () => {
+        if (state.shut) { toast(_t('餐厅打烊中，开店后访客就会来')); return; }
+        const v = QU.visits(state, Date.now()).find(x => x.id === b.dataset.visit);
+        visitorAway = 0; visitorFirst = b.dataset.visit;
+        closeDrawer();
+        if (mainMode !== 'rest') setMainMode('rest');
+        if (v) {
+          const seated = state.seats.some(x => x && !x.me && x.spriteId === v.who);
+          toast(seated ? _t`${questName(v.who)} 正在店里坐着，点带微闪的客人对话` : _t`${questName(v.who)} 正往你这边走来，点带微闪的人物对话`);
+        }
+      };
+    });
   }
 
   // ---- The visitor of the live view, and the card with 「接下 / 以后再说」.
   let visitorOn = null, visitorAway = 0, visitorFirst = '', offerSnooze = 0;
   const VISIT_REST = 60000;   // gone home untapped: back after this long
   function questVisitor() {
-    let v = null;
+    let v = null, asked = false;
     if (QU && !state.shut && !visitScene && Date.now() >= visitorAway) {
       v = QU.visitor(state);
-      const asked = visitorFirst && QU.visits(state, Date.now()).find(x => x.id === visitorFirst);
-      if (asked) v = asked;
+      const picked = visitorFirst && QU.visits(state, Date.now()).find(x => x.id === visitorFirst);
+      if (picked) { v = picked; asked = true; }
     }
-    // Somebody of the same picture at a table or in the queue: the visit waits until they have left.
-    if (v && [...state.seats, ...state.queue, ...state.guests].some(x => x && x.spriteId === v.who)) v = null;
+    // Somebody of the same picture at a table or in the queue: an unrequested visit waits until they have left.
+    if (v && !asked && [...state.seats, ...state.queue, ...state.guests].some(x => x && x.spriteId === v.who)) v = null;
     visitorOn = v;
     // Who only has something to ask goes by, looks in and walks on: the player is left to notice. Who comes to say thanks comes in,
-    // and so does whoever a find on a cruise brought (they come on purpose).
-    return v && { uid: v.id + ':' + v.kind, who: v.who, quest: { id: v.id, kind: v.kind }, passing: v.kind === 'ask' && !QU.byId[v.id].start.cruise };
+    // and so does whoever a find on a cruise brought, or whoever the player explicitly summoned from 今日来访.
+    return v && { uid: v.id + ':' + v.kind, who: v.who, quest: { id: v.id, kind: v.kind }, passing: !asked && v.kind === 'ask' && !QU.byId[v.id].start.cruise, direct: asked };
   }
   function visitorLeft() { visitorAway = Date.now() + VISIT_REST; visitorFirst = ''; }
   // Heard to the last piece.

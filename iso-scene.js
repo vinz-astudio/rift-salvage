@@ -2185,20 +2185,36 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         // on. Else they take a free table if there is a picture of them sitting, or walk up to the counter; nobody tapped them in VISIT_WAIT
         // seconds: they go. Either way they come by again later.
         const due = st.visitor;
-        if (visitorActor && visitorActor.uid !== due?.uid && !talking(visitorActor)) {
+        const seatedHost = due?.direct ? (st.seats || []).findIndex(s => s && !s.me && s.spriteId === due.who) : -1;
+        const directSpot = () => (bossAtCounter && counter) ? talkSpot(counter)
+          : !outside(chef) ? nearestBeside(Math.floor(chef.x), Math.floor(chef.y), { x: dg.inTile[0] + .5, y: dg.inTile[1] + .5 })
+          : counter ? talkSpot(counter) : dg.inTile;
+        if (visitorActor && (seatedHost >= 0 || visitorActor.uid !== due?.uid) && !talking(visitorActor)) {
           visitorActor.path = leavePath(visitorActor, blocked, dg.exitPt); visitorActor.role = 'leave';
           leaving.push(visitorActor); visitorActor = null;
         }
-        if (!visitorActor && due && !leaving.some(a => a.uid === due.uid)) {
-          const way = sidewalk(true);
-          visitorActor = { ...way[0], uid: due.uid, id: due.who, quest: due.quest, passing: due.passing, walk: 0, path: way.slice(1), stage: 'come', waited: 0, flip: false, back: true };
+        if (due?.direct && seatedHost < 0) {
+          for (let i = leaving.length - 1; i >= 0; i--) if (leaving[i].uid === due.uid) leaving.splice(i, 1);
+        }
+        if (seatedHost < 0 && visitorActor && due?.direct && !visitorActor.direct && !talking(visitorActor)) {
+          Object.assign(visitorActor, { stage: 'in', direct: true, passing: false, waited: 0, goal: '' });
+        }
+        if (seatedHost < 0 && !visitorActor && due && (due.direct || !leaving.some(a => a.uid === due.uid))) {
+          if (due.direct) {
+            const onScreen = crowd.find(w => w.id === due.who && (() => { const p = px(w.x, w.y); return p.x >= edge.left && p.x <= edge.right; })());
+            const startPos = onScreen ? { x: onScreen.x, y: onScreen.y } : sidewalk(true)[0];
+            visitorActor = { ...startPos, uid: due.uid, id: due.who, quest: due.quest, passing: false, direct: true, walk: 0, path: [], stage: 'in', waited: 0, flip: false, back: true, goal: '' };
+          } else {
+            const way = sidewalk(true);
+            visitorActor = { ...way[0], uid: due.uid, id: due.who, quest: due.quest, passing: due.passing, walk: 0, path: way.slice(1), stage: 'come', waited: 0, flip: false, back: true };
+          }
         }
         if (visitorActor) {
           const a = visitorActor, sits = SIT.includes(a.id) || SIT_LOOKS.includes(a.id) || SIT_WALKERS.includes(a.id), still = talking(a);
           const available = (_, i) => !st.seats?.[i] && !dirtySet.has(i);
           const pinned = tables[a.seatedAt] && available(null, a.seatedAt);
-          const free = pinned ? a.seatedAt : sits ? tables.findIndex(available) : -1, tb = tables[free];
-          let arrived = still ? !a.path.length : advance(a, dt * 2.6);
+          const free = pinned ? a.seatedAt : sits ? tables.findIndex(available) : -1, tb = a.direct ? null : tables[free];
+          let arrived = still ? !a.path.length : advance(a, dt * (a.direct ? 3.4 : 2.6));
           if (a.stage === 'come' && arrived && !still) { a.stage = 'look'; a.pause = 2; }
           if (a.stage === 'look') {
             a.back = true; a.flip = dg.side === 'L';
@@ -2209,7 +2225,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             arrived = false;
           }
           if (a.stage === 'on' && arrived && !a.path.length) { on.visitorLeft?.(); visitorActor = null; }
-          const tile = tb ? beside(tb.gx, tb.gy, tb.seat) : counter ? talkSpot(counter) : dg.inTile, goal = (tb ? 't' : 'c') + tile;
+          const tile = a.direct ? directSpot() : tb ? beside(tb.gx, tb.gy, tb.seat) : counter ? talkSpot(counter) : dg.inTile, goal = (a.direct ? 'd' : tb ? 't' : 'c') + tile;
           if (a.stage === 'in' && !still && (moved || doorMoved || a.goal !== goal)) {
             a.goal = goal;
             a.path = [...(outside(a) ? enterPath(a, tile, blocked) : route(inside(a), tile, blocked)), ...(tb ? [{ ...tb.spot }] : [])];
@@ -2219,6 +2235,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           a.seatedAt = sitting ? free : -1;
           if (there) {
             if (sitting) [, , a.back, a.flip] = tb.seat;
+            else if (a.direct) faceTarget(a, Math.floor(chef.x), Math.floor(chef.y));
             else if (counter) { const dx = counter.x + .5 - a.x, dy = counter.y + .5 - a.y; a.back = dx < -.4 || dy < -.4; a.flip = dx < -.4 || dy > .4; }
             if (!still && (a.waited += dt) > VISIT_WAIT) on.visitorLeft?.();
           }
@@ -2375,6 +2392,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             a.fresh = false;
           }
           settle(a);
+          a.quest = (seatedHost === i) ? due.quest : null;
           meet(a, seat.me ? 'me' : seatRole(seat), { dish: seat.dishName, price: seat.price });
           const seated = advance(a, dt * (outside(a) ? 4 : 3.2));
           a.walk += dt * 13;
@@ -2383,7 +2401,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seated && a.back) objects.push({ z: a.x + a.y - .03, draw: () => farFoot(a, seat.phase === 'eating') });   // under the stool (-.02)
           if (seat.me) itsMe(a, seat.spriteId);
           if (seat.special) { const sp = px(a.x, a.y); labels.push(() => specialTag(seat, sp.x, sp.y)); }
-          if (seated && !st.editMode && !seat.me && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: seatRole(seat) }, st)) {
+          if (seated && seatedHost === i) {
+            const gp = px(a.x, a.y);
+            labels.push(() => glint(gp.x + 8, gp.y - 42, false));
+          } else if (seated && !st.editMode && !seat.me && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: seatRole(seat) }, st)) {
             const gp = px(a.x, a.y);
             labels.push(() => glint(gp.x + 8, gp.y - 42, true, a.id * 1.13));
           }

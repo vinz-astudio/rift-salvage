@@ -6,7 +6,7 @@ const boot = require('./scene.cjs');
 const json = x => JSON.parse(JSON.stringify(x)), HOUR = 3600000, noon = Date.parse('2027-01-05T04:00:00Z');   // 12:00 in UTC+8, the start of a six-hour slot
 
 const FILES = ['data', 'items-extra', 'recipes-ur', 'talk-people', 'talk-diner', 'talk-stories', 'talk', 'quests', 'iso-scene', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app'];
-const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
+const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, bindQuestVisits, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
 let now = noon;
 function game(save, { db, extra } = {}) {
   const g = boot(save, null, { files: FILES, expose: EXPOSE, db, before: { data: c => { c.wall = () => now; }, quests: c => extra && Object.assign(c.window.RIFT_TALK_STORIES, extra) } });
@@ -211,6 +211,38 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert.equal(v.questVisitor(), null, 'walked on'); assert.deepEqual(inside, [], 'never inside'); assert(v.state.quests.ask.sea, 'the asking waits');
     now += 2 * 60000; assert(v.questVisitor(), 'and comes by again');
     delete v.state.quests.ask.sea; v.state.quests.ask.blank = { at: 1, card: 0 }; assert.equal(v.questVisitor().passing, false);
+  }
+  // Explicitly summoning from 今日来访:
+  // 1. Seated case: stays seated, no duplicate walker, tapping the seated guest speaks the quest line.
+  {
+    now = noon; const v = game(); ready(v); v.state.floor = 3; v.state.quests.ask.sea = { at: now, card: 0 };
+    v.state.seats = [{ spriteId: 2, phase: 'eating', uid: 'seat-2' }];
+    assert.equal(v.questVisitor(), null, 'unrequested visit waits when same sprite is seated');
+    const btn = { dataset: { visit: 'sea' }, onclick: null };
+    v.bindQuestVisits({ querySelectorAll: () => [btn] });
+    btn.onclick();
+    const called = v.questVisitor();
+    assert(called && called.who === 2 && called.passing === false && called.direct === true, 'summoned visit enables direct mode');
+    await v.open(); v.frames(4);
+    const seatedHits = v.calls.filter(c => c[0] === 'sit.png' && c[1] === 1 * 200 && c.at?.[0]);
+    const standHits = v.calls.filter(c => c[0] === 'people.png' && c[1] === 2 * 200 && c[2] < 400 && c.at?.[0]);
+    assert(seatedHits.length > 0 && standHits.length === 0, 'seated host stays seated with no duplicate walker');
+    const hit = seatedHits.at(-1), [x, y] = hit.at, m = hit.m, canvas = v.get('restCanvas');
+    const e = { pointerId: 1, isPrimary: true, button: 0, clientX: (m[0] * x + m[4]) * 390 / canvas.width, clientY: (m[3] * (y - 60) + m[5]) * 585 / canvas.height, target: canvas, preventDefault() {} };
+    v.said.length = 0; canvas.on.pointerdown(e); canvas.on.pointerup(e); v.frames(2);
+    assert(v.said.join('').includes(v.QU.byId.sea.ask.lines[0][0].slice(0, 8)), 'seated guest speaks quest line: ' + v.said.join(''));
+  }
+  // 2. Off-screen walk-in case: starts off-screen along the walkable sidewalk and walks inside to the boss (no teleport to the door).
+  {
+    now = noon; const v = game(); ready(v); v.state.floor = 3; v.state.quests.ask.sea = { at: now, card: 0 };
+    const btn = { dataset: { visit: 'sea' }, onclick: null };
+    v.bindQuestVisits({ querySelectorAll: () => [btn] });
+    btn.onclick();
+    const spriteInside = () => v.calls.some(c => c[0] === 'people.png' && c[1] === 2 * 200 && c[2] < 400 && c.at?.[0] && v.S.tileAt(c.at[0], c.at[1] - 4));
+    await v.open(); v.frames(1);
+    assert(!spriteInside(), 'summoned visitor starts outside the door and walks in (no teleport)');
+    v.frames(450);
+    assert(spriteInside(), 'summoned visitor walks inside to the boss');
   }
   // Left alone it goes home, and comes back later.
   {
