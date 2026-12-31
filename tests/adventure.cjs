@@ -257,56 +257,71 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
   b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
   assert.deepEqual(rs, [[false, 10], [false, 11], [false, 12], [true, 21]]);
-  // Permanent pan: migrate once, keep the old attack/crit/combo and every preset.
+  // Meteor Star Pan: normal handR weapon with 3 reforge slots, active only when worn.
   {
     const old = { seed: 12, equip: { handR: 'star_pan' }, presets: [{ no: 1, equip: { handR: 'star_pan' } }] };
     const migrated = A.normalize(old), reload = A.normalize(J(migrated));
-    assert.equal(reload.gearInv.star_pan, 1);
-    assert.equal(reload.equipBag.length, 1);
-    assert.equal(reload.presets[0].equip.handR, reload.equip.handR);
-    assert(reload.locked.includes(reload.equip.handR));
+    assert.equal(reload.equip.handR, 'star_pan');
+    assert.equal(reload.gearInv.star_pan, undefined);
+    assert.equal(reload.equipBag.length, 0);
+    assert.equal(reload.presets[0].equip.handR, 'star_pan');
+    assert(reload.locked.includes('star_pan'));
+    assert.deepEqual(J(reload.panTraits), [null, null, null]);
     for (let weapon = 0; weapon <= 5; weapon++) {
-      const stats = D.calcEquipStats(reload.equip, { weapon }, reload.equipBag);
+      const stats = D.calcEquipStats(reload.equip, { weapon }, reload.equipBag, reload.panTraits);
       assert.deepEqual([stats.dmg, stats.crit, stats.comboDmg], [D.tenth(Math.max(8.4, weapon * 2.1)), .06, .02]);
     }
-    const full = A.normalize({ seed: 5, gearInv: { star_pan: 1, iron_shovel: 99 } });
-    assert.equal(full.gearWait.length, 0);
-    assert.equal(full.equipBag.length, 1);
-    assert.equal(full.gearInv.iron_shovel, 99);
-    assert.equal(A.normalize(J(full)).equipBag.length, 1);
-    assert.equal(A.normalize({ seed: 5, panTrait: { key: 'dmg', value: 99 } }).panTrait, null);
+    const legacySingle = A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTrait: { key: 'dmg', value: 5.6 } });
+    assert.deepEqual(J(legacySingle.panTraits), [{ key: 'dmg', value: 5.6 }, null, null]);
     const y = boot(), a = y.adv, t = y.T;
-    a.gearInv = { arc_cutter: 1, scrap_helm: 1 };
-    assert(!t.reforge('arc_cutter', 'dmg'));
+    a.gearInv = { arc_cutter: 1, scrap_helm: 1, star_cleaver: 1 };
+    assert(!t.reforge('arc_cutter', 'dmg', 0));
     a.gearInv.star_pan = 1;
-    assert(!t.equipItem('star_pan'));
+    assert(t.equipItem('star_pan'));
+    assert.equal(a.equip.handR, 'star_pan');
+    assert(!a.gearInv.star_pan);
     a.locked = ['arc_cutter'];
-    assert(!t.reforge('arc_cutter', 'dmg'));
+    assert(!t.reforge('arc_cutter', 'dmg', 0));
     a.locked = []; a.presets = [{ no: 1, equip: { handR: 'arc_cutter' } }];
-    assert(!t.reforge('arc_cutter', 'dmg'));
+    assert(!t.reforge('arc_cutter', 'dmg', 0));
     a.presets = [];
-    assert(!t.reforge('arc_cutter', 'lives'));
+    assert(!t.reforge('arc_cutter', 'lives', 0));
     const before = y.g.adventure.attackInfo().total;
-    assert(t.reforge('arc_cutter', 'dmg')); assert(!a.gearInv.arc_cutter);
-    close(y.g.adventure.attackInfo().total, before + 2.1);
-    assert(!t.reforge('arc_cutter', 'dmg'));
-    assert(t.reforge('scrap_helm', 'guard'));
-    assert.equal(y.g.adventure.attackInfo().total, before);
-    assert.deepEqual(J(A.normalize(J(a)).panTrait), { key: 'guard', value: 1 });
+    assert(t.reforge('arc_cutter', 'dmg', 0)); assert(!a.gearInv.arc_cutter);
+    close(y.g.adventure.attackInfo().total, before + 5.6);
+    assert(!t.reforge('star_cleaver', 'dmg', 1), 'cannot put same stat in another slot');
+    assert(t.reforge('scrap_helm', 'guard', 1));
     assert.equal(y.g.adventure.fighter(100).guard, 1);
     const roll = { uid: 'test_pan', slot: 'head', baseId: 'scrap_helm', crit: .22, v: 2, rolled: true };
     a.equipBag = [roll]; a.equip.head = roll.uid;
-    assert(!t.reforge(roll.uid, 'crit')); delete a.equip.head;
-    assert(t.reforge(roll.uid, 'crit')); assert.equal(a.equipBag.length, 0);
-    assert.deepEqual(J(a.panTrait), { key: 'crit', value: .06 });
-    for (const [key, cap] of Object.entries(D.PAN_CAPS)) assert.equal(D.panTrait(key, 999).value, cap);
+    assert(!t.reforge(roll.uid, 'crit', 2)); delete a.equip.head;
+    assert(t.reforge(roll.uid, 'crit', 2)); assert.equal(a.equipBag.length, 0);
+    assert.deepEqual(J(A.normalize(J(a)).panTraits), [{ key: 'dmg', value: 5.6 }, { key: 'guard', value: 1 }, { key: 'crit', value: .22 }]);
+    // Unequipping star_pan disables its reforge traits until re-equipped.
+    assert(t.unequipSlot('handR'));
+    assert.equal(y.g.adventure.fighter(100).guard, 0);
+    assert(t.equipItem('star_pan'));
+    assert.equal(y.g.adventure.fighter(100).guard, 1);
+    // Gear page layout order, sticky bonus bar, cap badges, and pan entry.
+    t.gearPick = 'handR';
+    y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
+    const gearHtml = y.get('tabTrip').innerHTML;
+    assert(gearHtml.includes('gear-bonus-sticky'));
+    assert(gearHtml.indexOf('gear-bonus-sticky') < gearHtml.indexOf('id="gearPick"'));
+    assert(gearHtml.includes('data-pan') && gearHtml.includes('data-open-pan'));
+    // Cap badges for crit >= 0.60 and multi >= 0.45.
+    a.equipBag = [{ uid: 'cap_test', slot: 'acc1', baseId: 'battery_charm', crit: .62, multi: .48, v: 2, rolled: true }];
+    a.equip.acc1 = 'cap_test';
+    y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
+    const capHtml = y.get('tabTrip').innerHTML;
+    assert.equal(capHtml.split(' at-cap"').length - 1, 2);
     assert.equal(D.panTrait('bad', 1), null); assert.equal(D.panTrait('guard', .5), null);
   }
   // Equipment: all ten slots add up, the field-crafted weapon and armour count when they beat the worn piece.
   assert.equal(D.EQUIP_SLOTS.length, 10); assert.deepEqual(J(D.EQUIP_SLOTS.map(s => s.id)), ['head', 'body', 'legs', 'boots', 'gloves', 'handL', 'handR', 'acc1', 'acc2', 'pet']);
   assert(Object.keys(D.EQUIP_ITEMS).length >= 20);
   for (const s of D.EQUIP_SLOTS) assert(Object.values(D.EQUIP_ITEMS).filter(i => i.slot === s.id).length >= 2, s.id);
-  for (const it of Object.values(D.EQUIP_ITEMS)) { assert((it.id === 'star_pan' ? it.slot === 'pan' : D.EQUIP_SLOTS.some(s => s.id === it.slot)) && it.name && it.ico && it.desc, it.id); for (const m of Object.keys(it.craftCost.items)) assert(D.ITEMS[m], it.id + ' needs ' + m); }
+  for (const it of Object.values(D.EQUIP_ITEMS)) { assert(D.EQUIP_SLOTS.some(s => s.id === it.slot) && it.name && it.ico && it.desc, it.id); for (const m of Object.keys(it.craftCost.items)) assert(D.ITEMS[m], it.id + ' needs ' + m); }
   const all = { head: 'scrap_helm', body: 'plate_coat', legs: 'rivet_greaves', boots: 'spring_boots', gloves: 'wire_fists', handL: 'mirror_buckler', handR: 'arc_cutter', acc1: 'battery_charm', acc2: 'glass_eye', pet: 'scav_drone' };
   const st = D.calcEquipStats(all, { weapon: 5, armor: 5 }); assert.deepEqual([st.dmg, st.guard, st.lives, st.petDmg], [14, 6, 2, 4.2]); close(st.crit, .15); close(st.comboDmg, .04); close(st.arc, 0);
   assert.deepEqual(J(D.calcEquipStats({}, { weapon: 2, armor: 5 })), { dmg: 4.2, arc: 0, crit: 0, guard: 3, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 });
