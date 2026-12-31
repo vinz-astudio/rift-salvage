@@ -149,9 +149,9 @@
     const id = Object.keys(s.quests.ask).find(x => byId[x] && !s.quests.ask[x].card);
     return id ? person(id, 'ask') : null;
   }
-  // 「今日来访」: whoever comes to say thanks, and whoever has asked since before today and was not tapped yet.
+  // 「今日来访」: whoever comes to say thanks, and whoever is waiting to ask and was not tapped yet.
   const visits = (s, now) => [...thanksDue(s).map(id => person(id, 'thanks')),
-    ...Object.entries(s.quests.ask).filter(([id, a]) => byId[id] && !a.card && day(a.at) < day(now)).map(([id]) => person(id, 'ask'))];
+    ...Object.entries(s.quests.ask).filter(([id, a]) => byId[id] && !a.card).map(([id]) => person(id, 'ask'))];
 
   // ---- What people say afterwards. key: a picture, or staff_waiter / staff_chef. The lines of every quest done, and which were never said a first time.
   const memory = (s, key) => s.quests.done.filter(id => byId[id]?.memory[key]).map(id => ({ id: id + ':' + key, rows: byId[id].memory[key], first: !s.quests.said.includes(id + ':' + key) }));

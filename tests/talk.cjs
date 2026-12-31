@@ -157,4 +157,29 @@ for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id
   assert.equal(after.done, true);
   assert.deepEqual(after.lines, letters.parts);
 }
+// 9. hasStory checks whether a character has a ready unheard story without mutating memory.
+{
+  const { T, D } = boot('zh'), st = sceneOf(D, { talk: home, dayPhase: 1 });
+  const before = JSON.stringify(T._test.memory);
+  assert.equal(T.hasStory({ id: 14, role: 'pass' }, st), true, 'letters is ready at day');
+  assert.equal(T.hasStory({ id: 3, role: 'pass' }, st), false, 'penman waits for letters');
+  assert.equal(T.hasStory({ id: 14, role: 'boss' }, st), false, 'boss tells no stories');
+  assert.equal(T.hasStory({ id: 14, role: 'trader' }, st), false, 'trader tells no stories');
+  assert.equal(T.hasStory({ id: 14, role: 'me' }, st), false, 'player guest tells no stories');
+  assert.equal(T.hasStory({ id: 14, role: 'pass', quest: { id: 'sea', kind: 'ask' } }, st), false, 'quest visitor excluded');
+  const staffStories = T._test.STORIES.some(s => s.who.includes('staff_chef') && (!s.when || s.when.includes('day')) && s.after.length === 0);
+  assert.equal(T.hasStory({ id: 5, role: 'chef' }, sceneOf(D, { dayPhase: 1 })), false, 'no staff story when visiting another diner');
+  assert.equal(T.hasStory({ id: 5, role: 'chef' }, st), staffStories, 'staff story matches own diner');
+  assert.equal(JSON.stringify(T._test.memory), before, 'hasStory must not mutate memory');
+  // Day phase check: verify hasStory matches STORIES.some for every phase on id 2.
+  for (let p = 0; p < 4; p++) {
+    const ph = ['dawn', 'day', 'dusk', 'night'][p];
+    const expect = T._test.STORIES.some(s => s.who.includes(2) && (!s.when || s.when.includes(ph)) && s.after.length === 0);
+    assert.equal(T.hasStory({ id: 2, role: 'pass' }, sceneOf(D, { talk: home, dayPhase: p })), expect, 'phase ' + ph);
+  }
+  const letters = T._test.STORIES.find(s => s.id === 'letters');
+  T._test.memory.told.letters = letters.parts.length;
+  const expect3 = T._test.STORIES.some(s => s.who.includes(3) && (!s.when || s.when.includes('day')) && s.after.every(id => id === 'letters'));
+  assert.equal(T.hasStory({ id: 3, role: 'pass' }, st), expect3, 'penman opens after letters');
+}
 console.log(`Talk passed: ${texts.length} lines, ${zh._test.pairs.length} exchanges, ${stories.length} stories`);

@@ -2839,6 +2839,8 @@ span.rarity {
 .story-library summary.story-lib-head b { font-size:15px; color:#ffcf8a; }
 .story-library .rare-thumb { width:56px; }
 .story-library .rare-thumb .kit.rare { font-size:38px; }
+.story-library .dish-thumb { width:56px; height:56px; aspect-ratio:1 / 1; background:radial-gradient(circle at 50% 45%, #fff7e5, #f2c97f); border:1px solid #8c5a37; }
+.story-library .story-dish { width:52px; height:52px; display:block; }
 #guideBody .story-entry[data-tasks="1"] { min-height:44px; margin:0; padding-block:5px; }
 
 .guide-sheet { max-width:370px; } .guide-sheet > small { color:var(--amber); font-weight:900; } .guide-sheet h2 { margin:-4px 0 0; font-size:21px; color:#fff0d2; }

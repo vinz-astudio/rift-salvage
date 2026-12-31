@@ -269,4 +269,13 @@ for (const bad of [null, 5, 'x', [], { seen: 'a', held: 3 }, { seen: [1, {}, 'op
 // ---- Every non-recipe Marvel (D.RARES) has an origin story in RARE_LORE.
 { const lore = first.T._test.RARE_LORE;
   for (const r of D.RARES.filter(x => x.tab !== 'recipe')) assert(Array.isArray(lore[r.id]) && lore[r.id].length >= 2 && lore[r.id].every(Boolean), 'missing RARE_LORE for ' + r.id); }
+// ---- Recipe story rows use explicit CSS canvas sizing inside a square dish-thumb box so 2x DPR canvases are not clipped.
+{ const b = boot();
+  b.D.DISH_NOTES = { ur_01: '试读笔记' };
+  b.s.urUnlocked = ['ur_01'];
+  b.T.open('recipe', true);
+  const html = b.els.guideBody.innerHTML;
+  assert(html.includes('class="story-thumb dish-thumb"'), 'recipe row uses dish-thumb');
+  assert(html.includes('data-plate="ur_01"') && html.includes('style="width:52px;height:52px"'), 'recipe canvas has explicit CSS size');
+  assert(read('styles.css').includes('.story-library .dish-thumb'), 'styles.css defines dish-thumb'); }
 console.log(`Main story passed: ${scenes.length} scenes, ${art.length} pictures, one for every level, order, once, gift, plan line, old saves, merge, English`);
