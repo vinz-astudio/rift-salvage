@@ -117,7 +117,9 @@ for (const s of [byId('open'), byId('plan'), ...LEVELS]) for (const [, lines] of
 { const b = boot(); assert.deepEqual(plain(b.s.story), { seen: [], v: 2 }); assert.deepEqual(plain(b.T.unread()), ['open']); assert(b.T.waiting());
   assert.deepEqual(drain(b), ['open']); assert.deepEqual(plain(b.s.story.seen), ['open']); assert(!b.T.waiting()); assert.deepEqual(drain(b), [], 'once');
   assert.deepEqual(plain(boot(b.db).s.story.seen), ['open'], 'kept in the save');
-  rich(b); assert(!drain(b).includes('plan'), 'no plan for a new game'); assert(b.T.row().includes(`/${ids.length - 1} ›`), 'nor in the count of the list'); }
+  rich(b);
+  assert.deepEqual([...b.T.categories().matchAll(/data-library="(\w+)"/g)].map(m => m[1]), ['main','side','rare','recipe']);
+  assert(!drain(b).includes('plan'), 'no plan for a new game'); assert(b.T.row().includes(`/${ids.filter(id => b.T._test.MAIN.test(id) || b.T._test.SET_ID.includes(id)).length - 1} ›`), 'nor in the count of the list'); }
 // Read to the end: every line takes one tap, and the last one closes the card.
 for (const s of scenes) {
   const b = boot(), n = s.pics.reduce((a, p) => a + p[1].length, 0); assert(b.T._test.play(s.id)); assert(b.T._test.cur);
@@ -208,7 +210,7 @@ assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.foundDish(r.id)
   assert.equal(b.s.floor, 12); assert.equal(st.v, 2); assert(!st.fill && !st.old, 'sorted once: ' + JSON.stringify(st)); assert.equal(st.plan, true, 'it read the opening of then');
   assert(st.seen.includes('f8') && !st.seen.includes('f9'), 'the old f9 (back to his diner) is f8 now');
   assert.deepEqual([...st.held].sort(), ['f10', 'f12', 'f13', 'f2', 'f4', 'f6', 'f9'], 'the levels it has reached wait in the list');
-  assert.deepEqual(drain(b), ['plan'], 'the short card of the plan, nothing else'); assert(b.T.row().includes(`/${ids.length} ›`), 'listed for this save');
+  assert.deepEqual(drain(b), ['plan'], 'the short card of the plan, nothing else'); assert(b.T.row().includes(`/${ids.filter(id => b.T._test.MAIN.test(id) || b.T._test.SET_ID.includes(id)).length} ›`), 'listed for this save');
   const again = boot(b.db); assert.deepEqual(plain(again.s.story), plain(b.s.story), 'sorted once: loading again changes nothing'); assert.deepEqual(drain(again), []);
   b.s.floor = 13; assert(b.T.grown(14)); assert.equal(T.cur.s.id, 'f14', 'the next level plays'); T.close(); assert.deepEqual(drain(b), []); }
 // The old f23 (chefs on holiday) is f17 now; the old f26, read, is not told again, and gives nothing.

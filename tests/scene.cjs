@@ -8,13 +8,29 @@ const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js'
 for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'/g)) assert(fs.existsSync(file), 'missing ' + file);
 for (const f of fs.readdirSync('art')) if (f !== 'story') assert(sw.includes('./art/' + f), f + ' is not cached offline');   // art/story: the pictures of the story are fetched when a scene opens (story.js)
 
+// Map the actual drawing coordinate back through the canvas transform at both edges.
+{
+  const source = fs.readFileSync('iso-scene.js','utf8');
+  const fn = source.slice(source.indexOf('function bubbleCenter('),source.indexOf('function atLabel('));
+  for (const k of [1,.75,.5,.25]) for (const x of [10,390]) {
+    const cx = vm.runInNewContext(fn+';bubbleCenter(x,100)',{x,view:[0,400],labelScale:()=>k,clamp:(v,l,h)=>Math.min(h,Math.max(l,v))});
+    const center = x + (cx-x)*k;
+    assert(center >= 106*k-1e-8 && center <= 400-106*k+1e-8);
+  }
+}
 function boot(save, pixelCanvas, more = {}) {
   const els = {}, calls = [], said = [], timers = [], db = { ...more.db, ...(save ? { rift_bistro_v7: JSON.stringify(save) } : {}) };
+  const labelSizes = [], scales = []; let scale = 1;
   let raf = null, ms = 0, at = null, tf = null;
   const finite = (k, a) => a.forEach(v => { if (typeof v === 'number') assert(Number.isFinite(v), k + ' got ' + v); });
   const ctx = new Proxy({}, {
     get: (t, k) => k in t ? t[k] : (...a) => {
       finite(String(k), a);
+      if (k === 'save') scales.push(scale);
+      if (k === 'restore' && scales.length) scale = scales.pop();
+      if (k === 'setTransform') scale = a[0];
+      if (k === 'scale') scale *= a[0];
+      if (k === 'fillText' && a[0] === '+999') labelSizes.push(scale);
       if (k === 'translate') at = a;
       if (k === 'setTransform') tf = a;
       if (k === 'fillText') said.push(a[0]);
@@ -45,7 +61,7 @@ function boot(save, pixelCanvas, more = {}) {
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
-  return { ...c.game, S, get, calls, said, away(sec) { skipped += sec * 1000; }, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
+  return { ...c.game, S, get, calls, said, labelSizes, away(sec) { skipped += sec * 1000; }, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
     frames(n) { for (let i = 0; i < n; i++) { ms += 40; calls.length = 0; raf(ms); } },
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
@@ -285,13 +301,20 @@ if (require.main === module) (async () => {
 
   // Two fingers zoom while building. The place under the fingers stays there, and lifting, dragging and tapping meet the right tile at any zoom.
   {
-    const q = boot(); stock(q.state); q.state.layout[0].x = 0; await q.open(); q.frames(1);
+    const q = boot(null,null,{expose:'seatPopups, '}); stock(q.state); q.state.layout[0].x = 0; await q.open(); q.frames(1);
     const g = q.get('restCanvas').on, piece = q.state.layout[2], at = () => [piece.x, piece.y].join(), M = [195, 330];
     const UP = 34 * 1.3 * 585 / 1152, below = e => ({ ...e, clientY: e.clientY + UP });   // a piece hangs this far above the finger, at every zoom
     const pt = (x, y, f = 1, up = 0) => { const p = q.S.px(x + .5, y + .5), X = ((p.x - 384) * 1.3 + 384) * 390 / 768, Y = ((p.y - up - 680) * 1.3 + 680) * 585 / 1152; return { clientX: M[0] + (X - M[0]) * f, clientY: M[1] + (Y - M[1]) * f }; };
     const one = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, isPrimary: true }), two = (x, y) => ({ clientX: x, clientY: y, pointerId: 2, isPrimary: false });
     const pinch = (from, to, leave = true) => { g.pointerdown(one(M[0] - from, M[1])); g.pointerdown(two(M[0] + from, M[1])); g.pointermove(one(M[0] - to, M[1])); g.pointermove(two(M[0] + to, M[1])); q.frames(1); if (leave) { g.pointerup(one(M[0] - to, M[1])); g.pointerup(two(M[0] + to, M[1])); } };
     const lifts = f => { g.pointerdown(pt(2, 2, f)); q.wait(); const got = q.hand()?.from; g.pointermove(below(pt(2, 2, f))); g.pointerup(below(pt(2, 2, f))); q.frames(1); q.deselect(); return got === piece; };   // letting go keeps the piece selected: put it down for the next try
+    q.seatPopups.push({ seatIdx:0, born:Date.now(), text:'+999' });
+    q.frames(1); const original = q.labelSizes.at(-1);
+    for (const span of [90,240,15]) {
+      q.labelSizes.length = 0; pinch(60,span);
+      assert(Math.abs(q.labelSizes.at(-1)-original)<1e-6,'cash text stays the same size at every zoom');
+    }
+    q.seatPopups.length = 0;
     pinch(60, 90); q.get('btnEditLayout').onclick(); q.frames(1); assert(lifts(1), 'building starts at the whole diner, also after zooming at work'); assert.equal(at(), '2,2');
     pinch(60, 90); assert.equal(q.hand(), null, 'two fingers lift nothing'); assert(lifts(1.5), 'zoomed in, the piece is where it is seen'); assert.equal(at(), '2,2');
     g.pointerdown(pt(2, 2, 1.5)); q.wait(); g.pointermove(below(pt(3, 0, 1.5))); q.frames(1); assert.equal([q.hand().x, q.hand().y].join(), '3,0', 'and goes where the finger goes');

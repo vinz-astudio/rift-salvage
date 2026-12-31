@@ -212,5 +212,38 @@
     remember(p.id); save();
     return p.text.map(t => answer(t));
   }
-  g.RIFT_TALK = { say, chat, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
+  const titles = {
+    parcel: ['包裹', 'The Long Delivery'],
+    letters: ['家书', 'Letters North'],
+    penman: ['代笔', 'The Ghostwriter'],
+    knock: ['敲门声', 'A Knock in the Dark'],
+    sea: ['找海', 'Looking for the Sea'],
+    bottle: ['瓶里的海', 'An Ocean in a Bottle'],
+    general: ['将军', 'General'],
+    seedling: ['花盆里的种子', 'The Seed in the Pot'],
+    button: ['第一颗纽扣', 'The First Button'],
+    buttonagain: ['纽扣发芽了', 'The Button Sprouts'],
+    jars: ['声音罐子', 'Jars of Sound'],
+    radio: ['晚上八点', 'Eight on the Radio'],
+    tower: ['请求降落', 'Requesting Clearance'],
+    band: ['末日噪音', 'Doomsday Noise'],
+    space: ['快上太空了', 'Almost in Space'],
+    lastpatch: ['最后一格', 'The Last Square'],
+    blank: ['最后一块空白', 'The Blank on the Map'],
+    club: ['地窖里的聚会', 'The Cellar Club'],
+    lunchbox: ['铁饭盒', 'The Tin Lunch Box'],
+    lullaby: ['星期天的吉他', 'Sunday Guitar'],
+    lantern: ['机场有灯了', 'Runway Lights'],
+    emptybowl: ['空碗', 'The Empty Bowl'],
+    clock: ['坏钟', 'The Broken Clock'],
+    soup: ['锅底汤', 'A Pot of Broth'],
+    tips: ['奇怪的小费', 'Unusual Tips'],
+    eggs: ['不响的闹钟', 'The Silent Alarm'],
+    jokes: ['一杯冰水的价钱', 'The Price of Ice Water'],
+    dinnercall: ['回家吃饭', 'Time for Dinner'],
+    raccoon: ['半夜的客人', 'Midnight Visitor'],
+    opening: ['最早来的人', 'The First to Arrive']
+  };
+  const heardStories = () => STORIES.filter(done).map(s => [titles[s.id]?.[EN] || s.id, ...s.parts]);
+  g.RIFT_TALK = { say, chat, heardStories, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
 })(typeof window !== 'undefined' ? window : globalThis);

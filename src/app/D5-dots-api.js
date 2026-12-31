@@ -103,6 +103,7 @@
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
     D, COIN, toast, cue, book, pageTop,
+    rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
     questHeard, questSaid, questTold,
     quests: QU && { page: questPage, record: questRecord, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },

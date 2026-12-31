@@ -469,7 +469,16 @@
   // One sheet for all of it: small line, title, body, main key, and a text key or none.
   function sheet(art, small, title, body, go, onGo, more = '', all = null, onMore = turnOff) {
     skipAsked = 0;
-    paint(art); $('guideStep').textContent = small; $('guideTitle').textContent = title; $('guideBody').innerHTML = body;
+    paint(art);
+    const heading = $('guideTitle'), tasks = title === _t('任务');
+    $('guideStep').textContent = tasks ? '' : small;
+    heading.textContent = title;
+    if (tasks && small) {
+      const count = document.createElement('small');
+      count.className = 'task-progress'; count.textContent = small;
+      heading.appendChild(count);
+    }
+    $('guideBody').innerHTML = body;
     $('guideGo').textContent = go; $('guideGo').onclick = onGo;
     $('guideAll').hidden = !all; $('guideAll').onclick = all;
     $('guideSkip').hidden = !more; $('guideSkip').textContent = more; $('guideSkip').onclick = onMore;
@@ -740,5 +749,5 @@
   // What the lessons (lessons.js) share with the main quest.
   const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toStock, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
   // The rows on the pages that list the quest: the quest itself, and the story of the diner beneath it (story.js).
-  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.row() || ''), over, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.categories?.() || window.RIFT_STORY?.row() || ''), over, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

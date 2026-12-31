@@ -70,6 +70,14 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     for (let i = 0; i < 8; i++) { many.questTick(); for (const id of Object.keys(many.state.quests.ask)) many.QU.accept(many.state, id, now); now += 6 * HOUR; }
     assert.equal(Object.keys(many.state.quests.on).length, 3); assert.equal(many.state.quests.wait.length, 1);
     const page = many.questPage(); assert(page.includes('进行中') && page.includes('身上满 3 条，空出来就来'));
+    assert(!page.includes('quest-divider'));
+    const finished = Object.keys(many.state.quests.on)[0];
+    const saved = many.state.quests.on[finished];
+    delete many.state.quests.on[finished]; many.state.quests.done.push(finished);
+    const mixed = many.questPage();
+    assert(mixed.indexOf('进行中') < mixed.indexOf('quest-divider') && mixed.indexOf('quest-divider') < mixed.indexOf('已完成的委托'));
+    assert(mixed.includes('data-qread="' + finished + '"'));
+    many.state.quests.done.pop(); many.state.quests.on[finished] = saved;
     assert.equal(many.G.quests && many.QU.cruise(many.state, 'fight', now), null, 'no room, nothing begins on a cruise either');
   }
 
