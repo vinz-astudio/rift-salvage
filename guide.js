@@ -203,7 +203,7 @@
     return toPage('rest', 'btnRest', 'rest', 'upg', _t('运作经营'), _t('餐厅升级')) || [`[data-upg="${key}"]`, _t`升级「${u.name}」`];
   }
   // A piece for a place that is still empty.
-  const spareGear = () => { const a = S().adv, own = Object.keys(a.gearInv).filter(k => a.gearInv[k] > 0).map(id => [id, D.EQUIP_ITEMS[id].slot]).concat(a.equipBag.map(e => [e.uid, e.slot])); return own.find(([, slot]) => !a.equip[slot]) || null; };
+  const spareGear = () => { const a = S().adv, own = Object.keys(a.gearInv).filter(k => a.gearInv[k] > 0).map(id => [id, D.EQUIP_ITEMS[id].slot]).concat(a.equipBag.map(e => [e.uid, e.slot])); return own.find(([, slot]) => slot !== 'pan' && !a.equip[slot]) || null; };
   function toGear() {
     const one = spareGear(), way = toPage('trip', 'btnTrip', 'trip', one ? 'gear' : 'make', _t('装备属性'), one ? _t('装备配置') : _t('装备制作'));
     if (way) return way;

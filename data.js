@@ -1052,8 +1052,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_ITEMS[id] = { id, slot, name, ico, tier, fine: gold >= 1800, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
   // Ultra-rare (RARES): never made and not a base of random gear. The recipe only says what taking it apart gives.
-  EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'handR', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 8.4, arc: 0, crit: .06, guard: 0, lives: 0, comboDmg: .02, petDmg: 0,
-    craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('天上掉下来的一口锅。敲一下，会听到很远的回声。') };
+  EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'pan', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0,
+    craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('专属锅位，不占右手。回锅消耗一件多余装备，保留一条属性。') };
   // The ultra-rare entries of the codex: 1 to 5 in 100 of every page, at least one. p: the chance each time `on` happens, until it is found.
   // 'story' with 0: never by chance, only the gift of the last scene of the story (owner, 2026-12-28).
   // own: the thing is also a real recipe, piece of furniture or gear with this id; the others are kept in the codex only.
@@ -1148,7 +1148,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true, v: 2
     };
   }
-  function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = []) {
+  // The pan is permanent, outside the ten wearable slots and their presets.
+  const PAN_CAPS = Object.freeze({ dmg: 2.1, petDmg: 2.1, crit: .06, comboDmg: .02, arc: .05, multi: .03, guard: 1, lives: 1 });
+  function panTrait(key, value) {
+    if (!Object.hasOwn(PAN_CAPS, key) || typeof key !== 'string' || !Number.isFinite(value) || value <= 0) return null;
+    const scale = ['guard', 'lives'].includes(key) ? 1 : ['dmg', 'petDmg'].includes(key) ? 10 : 100;
+    const n = Math.floor(Math.min(value, PAN_CAPS[key]) * scale + 1e-8) / scale;
+    return n ? { key, value: n } : null;
+  }
+  function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = [], pan = null) {
     const out = { dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, multi: 0 };
     equipMap = equipMap || {}; gearFallback = gearFallback || {};
     const bag = Array.isArray(equipBag) ? equipBag : [];
@@ -1161,6 +1169,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The field-crafted weapon and armour count whenever they beat the worn piece, so putting something on never makes a player weaker.
     const worn = (id, k) => { const it = resolve(equipMap[id]); return it?.slot === id ? it[k] || 0 : 0; };
     out.dmg += Math.max(0, WEAPON_ATTACK * (gearFallback.weapon || 0) - worn('handR', 'dmg'));
+    const extra = panTrait(pan?.key, pan?.value);
+    if (extra) out[extra.key] += extra.value;
     out.dmg = tenth(out.dmg); out.petDmg = tenth(out.petDmg);
     out.guard += Math.max(0, armorGuard(gearFallback.armor || 0) - worn('body', 'guard'));
     return out;
@@ -1720,7 +1730,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, ORDER_WEIGHT, dishOrderWeight, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
     getExpectedChefSkill, CREW_TOP, WAGE, staffWage, getQueuePatienceSec, FOOTFALL, CROWD, DOOR, LINGER, POISON_REP, FAME, dishWorth, oldSuggestedPrice, dishRate, thriftChance, COUNTER_BACK, cashierTile, stoveTile, isRug, footprint, covers, floorCells, roomFits, roomDoor, cutOff, fitLargePieces,
     normalizeShape, rotateShape, flipShape, shapeBounds, goodsDef, SUPPLIES, GEAR, FIELD, armorGuard,
-    EQUIP_SLOTS, EQUIP_ITEMS, RARES, CURIO_DROP, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
+    EQUIP_SLOTS, EQUIP_ITEMS, RARES, CURIO_DROP, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, PAN_CAPS, panTrait, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
     LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, texPair, texFits, texHome, labOwn, labTextures, labGained, labGives, labClash, labChanges, TEX_OPPOSITE, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish

@@ -1360,7 +1360,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return [got.foods.length && { title: _t('新食材（各 2 份）'), count: got.foods.length, html: got.foods.map(id => `<i title="${plainName(D.ITEMS[id].name)}">${itemIco(D.ITEMS[id])}</i>`).join('') },
       got.recipes.length && { ...giftGroup(0, got.recipes), title: _t('首领招牌菜') },
       got.marks.length && { title: _t('称号、头像框和勋章'), count: got.marks.length, html: got.marks.map(id => `<i class="gift">${H.prize(id, 30)}<b>${H.MARKS.find(m => m.id === id).name}<small>${_t('在「头像」里领取')}</small></b></i>`).join('') },
-      got.pan && { title: _t('奇珍'), count: 1, html: `<i class="gift">${D.rarePic('star_pan')}<b>${D.EQUIP_ITEMS.star_pan.name}<small>${_t('已放进装备仓库，并且上了锁。')}</small></b></i>` }].filter(Boolean);
+      got.pan && { title: _t('奇珍'), count: 1, html: `<i class="gift">${D.rarePic('star_pan')}<b>${D.EQUIP_ITEMS.star_pan.name}<small>${_t('已放入专属锅位。打开装备页，选择回锅。')}</small></b></i>` }].filter(Boolean);
   }
   const groupHtml = g => `<span class="opens-group"><b>${g.title}<em>${g.count}</em></b>${g.html ? `<span class="opens-pics">${g.html}</span>` : ''}</span>`;
   // After a win by hand: the gifts of its difficulty, as the block of the result page.
@@ -1477,7 +1477,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (r.own && r.tab === 'gear') { window.RIFT_ADVENTURE.gainGear(state.adv, r.id); if (!state.adv.locked.includes(r.id)) state.adv.locked.push(r.id); }
     saveState();
     const { name, desc } = rareText(r), page = Object.values(CODEX).flat().find(([tab]) => tab === r.tab)[1];
-    const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
+    const where = { recipe: _t('已加入你的菜谱。'), furn: _t('已放进布置库存。'), gear: r.id === 'star_pan' ? _t('已放入专属锅位。打开装备页，选择回锅。') : _t('已放进装备仓库，并且上了锁。') }[r.own ? r.tab : ''] || _t('已收进图鉴。');
     pushEvent(_t`✨ 找到奇珍「${name}」`);
     window.RIFT_STORY?.holdDish(r.id);   // the story of a rare dish follows the news of it
     setTimeout(() => { cue('upgrade'); impact([60, 50, 60, 50, 140], true); ASK.sure({ only: true, rare: true, html: true, icon: r.tab === 'recipe' ? recipePage(D.UR_RECIPES.find(x => x.id === r.id), 104) : D.rarePic(r.id), title: name, text: `<b>${_t`奇珍 · ${page}`}</b><br>${desc}<br><small>${where}</small>`, yes: _t('收下') }).then(() => window.RIFT_STORY?.foundDish(r.id)); paintPages(); }, 700);
@@ -7885,9 +7885,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function codexGear() {
     const a = state.adv, worn = Object.values(a.equip || {}), statText = adventure.statLine;
-    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
+    return [...Object.values(D.EQUIP_ITEMS).map(e => ({ id: e.id, ico: D.kitPic(e.id) || e.ico, name: e.name, tier: e.tier, sec: e.slot === 'pan' ? _t('专属锅位') : D.EQUIP_SLOTS.find(x => x.id === e.slot)?.name || '',
         have: (a.gearInv?.[e.id] || 0) + worn.filter(id => id === e.id).length + (a.equipBag || []).concat(a.gearWait || []).filter(x => x.baseId === e.id).length,
-        about: () => [statText(e), e.desc], ways: () => [['🔨', _t('制作'), _t('在「装备属性」的「装备制作」：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`],
+        about: () => e.id === 'star_pan' ? [e.desc, a.panTrait ? statText({ [a.panTrait.key]: a.panTrait.value }) : _t('未回锅')] : [statText(e), e.desc], ways: () => e.id === 'star_pan' ? [['👑', _t('首领'), _t('全部首领达到困难或更高难度后获得。')]] : [['🔨', _t('制作'), _t('在「装备属性」的「装备制作」：') + partList(e.craftCost.items) + ` ${COIN}${D.money(e.craftCost.gold)}`],
           ['👑', _t('首领'), _t('每位首领都可能掉，评级 S 以上才有。难度越高，品质越好。')], window.RIFT_GUIDE?.gifts.includes(e.id) && ['📜', _t('主线任务'), _t('途中会送 1 件。')]].filter(Boolean) }))];
   }
   const codexSkills = () => Object.entries(window.RIFT_ADVENTURE.SKILLS).map(([id, k]) => { const lv = adventure.rankOf(id), A = window.RIFT_ADVENTURE;

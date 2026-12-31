@@ -1,6 +1,23 @@
 // English text. Key: the Chinese text in the code (see i18n.js for the key rule).
 // tests/i18n.cjs fails when a Chinese text in the code has no entry here.
 window.RIFT_EN = {
+  "专属锅位": "Pan slot",
+  "回锅": "Reforge",
+  "未回锅": "No trait",
+  "选择多余装备": "Choose spare gear",
+  "确认回锅？": "Reforge?",
+  "消耗并回锅": "Consume and reforge",
+  "消耗后无法找回，不返还材料。": "This item will be lost. No materials will be returned.",
+  "只保留新词条。": "Only the new trait stays.",
+  "装备已变化，请重新选择。": "Gear changed. Choose again.",
+  "（上限）": " (cap)",
+  "传承 · 星铁剁刀": "Legacy · Star Cleaver",
+  "旧锅的战斗属性已保留在传承星铁剁刀上。": "Your old pan’s stats now belong to the Legacy Star Cleaver.",
+  "没有多余装备。已锁定、穿戴中或预设需要的装备会保留。": "No spare gear. Locked, worn and required preset items are kept.",
+  "专属锅位，不占右手。回锅消耗一件多余装备，保留一条属性。": "Always active in its own slot. Consume one spare item to keep one trait. Your right hand stays free.",
+  "已放入专属锅位。打开装备页，选择回锅。": "In the pan slot. Choose Reforge on the Gear page.",
+  "全部首领达到困难或更高难度后获得。": "Defeat every boss on Hard or higher.",
+
   "{0} 道菜": "Dishes: {0}",
   "按菜谱采购": "Buy by recipe",
   "本小时已花": "Spent this hour",
