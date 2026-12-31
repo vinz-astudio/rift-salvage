@@ -279,9 +279,74 @@
     const warn = state.closed ? _t('已手动打烊，不接待新客人') : vessels < seats ? _t`器皿只有 ${vessels} 件，同时最多做 ${vessels} 份菜` : waiting ? _t`${waiting} 位客人在等座，大家的耐心消耗快到 ${D.CROWD.rush(waiting).toFixed(1)} 倍` : '', out = Math.round(atDoor.lure * 100);
     // The rating (D.FAME): its score in three parts, what it deserves, and which way the reputation goes. Always the same rows, so the height stays.
     const r = readRating(), goal = D.FAME.deserved(r.score), drift = D.FAME.pull(state.rep, r.score), weak = D.FAME.weakest(r);
-    const part = (name, n, most) => `<div class="rating-row"><span>${name}</span><div class="books-bar" aria-hidden="true"><i class="left" style="width:${100 * n / most}%"></i></div><b>${Math.round(n)}/${most}</b></div>`;
+    const part = (key, name, n, most) => `<button type="button" class="rating-row" data-rating-help="${key}" aria-label="${_t`查看「${name}」评分说明`}"><span>${name}</span><div class="books-bar" aria-hidden="true"><i class="left" style="width:${100 * n / most}%"></i></div><b>${Math.round(n)}/${most}</b><i class="rating-go" aria-hidden="true">›</i></button>`;
     const way = state.rateHold > 0 ? _t`再接待 ${state.rateHold} 位客人后开始评分` : drift > 0 && state.rep < goal ? _t('名声在上升，慢慢升到应得名声') : drift < 0 && state.rep > goal ? _t('名声在下降，最多每天 5%') : _t('名声稳定');
     const tip = !state.ratings ? _t('评分看菜、满意度和装潢') : weak === 'dish' ? _t('评分里最弱的是菜：做星级更高的菜') : weak === 'happy' ? _t('评分里最弱的是满意度：别让客人等太久') : _t('评分里最弱的是装潢：摆上不同种类的家具');
+    const showRatingHelp = initialKind => {
+      const live = readRating(), ds = decorSum(), liveGoal = D.FAME.deserved(live.score);
+      const specs = {
+        dish: {
+          ico: '<i class="rh-ico dish"></i>', title: _t('菜品评分（满分 50）'),
+          now: _t`当前 ${Math.round(live.dish)} / 50（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
+          how: _t('取最近最多 300 位吃过菜的客人的平均得分。按客人吃到的可食星级计分：0 星 0 分、1 星 10 分、2 星 20 分、3 星 28 分、4 星 36 分、5 星 43 分、6 星 50 分。'),
+          tips: [
+            _t('在「菜品实验」配齐食材喜欢的味道和口感，做出更高星级的菜（高稀有食材可达 4～6 星）。'),
+            _t('在「菜单定价」暂停贩卖低星菜，让客人尽量点高星菜。'),
+            _t('保持高星菜的食材充足，避免缺料断供。')
+          ]
+        },
+        happy: {
+          ico: '<i class="rh-ico happy"></i>', title: _t('满意度评分（满分 30）'),
+          now: _t`当前 ${Math.round(live.happy)} / 30（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
+          how: _t('取最近最多 300 位客人的平均满意度。没有失误算完全满意（100%）；等位、上菜、结账任一太慢或菜/厨艺低于期待算半满意（50%）；失误 2 次以上、气走、没菜吃或中毒算 0%。'),
+          tips: [
+            _t('多摆餐桌、多请厨师和服务员，减少等位、上菜和结账耗时。'),
+            _t('升级下方「餐厅装潢」，并摆放减慢耐心消耗的家具或门面。'),
+            _t('在「菜单定价」开启「缺料自动停业」，避免客人点不到菜离开。'),
+            _t('安排高厨艺厨师上岗、卖与当前名声相称的高星菜，避免普通客人吃到有毒菜。')
+          ]
+        },
+        decor: {
+          ico: '<i class="rh-ico decor"></i>', title: _t('装潢评分（满分 20）'),
+          now: _t`当前 ${Math.round(live.decor)} / 20（全店装潢值 ${ds} / 40）`,
+          how: _t('每 2 点装潢值换 1 分，满 40 点即得 20 分满分。只看种类不看数量：同一种室内家具摆多件只算 1 次。'),
+          tips: [
+            _t('打开「布置餐厅」，摆放不同种类、标有「装潢 +N」的室内家具（摆设、餐桌、炉灶、地毯都算）。'),
+            _t('在「布置 → 门面」换成带装潢加成的门面（复古拱门 +1、霓虹门楼 +3）。'),
+            _t('扩建店面腾出更多格子，就能摆下更多种家具。'),
+            _t('注意：墙面/地面/窗与挂饰、带「暗黑客」的暗黑摆设，以及下方的「餐厅装潢」升级（减慢耐心消耗用）都不加装潢分。')
+          ]
+        }
+      };
+      let cur = specs[initialKind] ? initialKind : 'dish';
+      const foot = _t`总分（菜 50 + 满意度 30 + 装潢 20 = 100）决定「应得名声」（当前 ${state.rateHold > 0 ? '—' : D.money(liveGoal)}）。每位客人走后名声朝应得名声微调，下降每天最多 5%。`;
+      const panelHtml = k => {
+        const s = specs[k];
+        return `<div class="rh-now">${s.now}</div><div class="rh-sec"><b>${_t('怎么评分')}</b><p>${s.how}</p></div><div class="rh-sec"><b>${_t('怎么提升')}</b><ul class="rh-list">${s.tips.map(t => `<li>${t}</li>`).join('')}</ul></div><div class="rh-foot">${foot}</div>`;
+      };
+      const tabs = [['dish', _t('菜')], ['happy', _t('满意度')], ['decor', _t('装潢')]];
+      const tabsHtml = `<div class="rh-tabs" role="tablist">${tabs.map(([k, label]) => `<button type="button" class="rh-tab${k === cur ? ' on' : ''}" role="tab" aria-selected="${k === cur}" data-rh-tab="${k}">${label}</button>`).join('')}</div>`;
+      ASK.sure({ only: true, html: true, cls: 'rating-help-card', icon: specs[cur].ico, title: specs[cur].title, text: `<div class="rh-body">${tabsHtml}<div class="rh-panel">${panelHtml(cur)}</div></div>`, yes: _t('知道了') }).catch(() => {});
+      const card = document.querySelector('.ask-card.rating-help-card');
+      if (card) {
+        const icoEl = card.querySelector('.ask-icon'), titleEl = card.querySelector('h3'), panelEl = card.querySelector('.rh-panel');
+        card.querySelectorAll('[data-rh-tab]').forEach(tabBtn => {
+          tabBtn.onclick = () => {
+            const next = tabBtn.dataset.rhTab;
+            if (!specs[next] || next === cur) return;
+            cur = next;
+            if (icoEl) icoEl.innerHTML = specs[cur].ico;
+            if (titleEl) titleEl.textContent = specs[cur].title;
+            if (panelEl) panelEl.innerHTML = panelHtml(cur);
+            card.querySelectorAll('[data-rh-tab]').forEach(b => {
+              const on = b.dataset.rhTab === cur;
+              b.classList.toggle('on', on);
+              b.setAttribute('aria-selected', on ? 'true' : 'false');
+            });
+          };
+        });
+      }
+    };
     $('dinerInfo').innerHTML = `
       <section class="diner-card">
         <div class="diner-face">${H.face(state.bossSprite, H.of(state).frame, 60)}
@@ -302,13 +367,16 @@
         </div>
         <div class="diner-rating">
           <div class="rating-head"><span>${_t('评分')} <b>${Math.round(r.score)}</b> / 100</span><span>${_t('应得名声')} <b>${state.rateHold > 0 ? '—' : D.money(goal)}</b></span></div>
-          ${part(_t('菜'), r.dish, 50) + part(_t('满意度'), r.happy, 30) + part(_t('装潢'), r.decor, 20)}
+          ${part('dish', _t('菜'), r.dish, 50) + part('happy', _t('满意度'), r.happy, 30) + part('decor', _t('装潢'), r.decor, 20)}
           <p class="rating-way">${way}</p>
         </div>
         <div class="books-day"><span>${fame.today.net < 0 ? _t('今天净减') : _t('今天净增')} <b class="${sign(fame.today.net)}">${net(fame.today.net)}</b></span><span>${_t('增加')} <b>${short(fame.today.up)}</b> &nbsp;${_t('减少')} <b>${short(fame.today.down)}</b></span>${duels ? `<span>${_t('踢馆')} <b class="${sign(duels)}">${net(duels)}</b></span>` : ''}</div>
         <div class="diner-facts">${fact(_t('餐桌'), seats) + fact(_t('器皿'), vessels) + fact(_t('同时做菜'), Math.min(seats, vessels)) + fact(_t('每小时客流'), state.closed ? 0 : D.money(Math.round(guestsPerHour()))) + fact(_t('门外可排'), D.FOOTFALL.queueMax(state.rep, seats))}</div>
         <p class="diner-tip${warn ? ' warn' : ''}">${warn || (out ? _t`服务员在门口招客，客流 +${out}%` : tip)}</p>
       </section>`;
+    $('dinerInfo').querySelectorAll('[data-rating-help]').forEach(btn => {
+      btn.onclick = () => showRatingHelp(btn.dataset.ratingHelp);
+    });
     const toggleBtn = $('btnToggleOpen');
     if (toggleBtn) toggleBtn.onclick = () => {
       state.closed = !state.closed;
