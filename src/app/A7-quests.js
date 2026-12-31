@@ -1,4 +1,4 @@
-  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
+  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questHeader, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
   // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
   // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
   const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
@@ -121,6 +121,10 @@
       || `<p class="exp-note">${_t('现在没有人托你办事。在店里听客人讲故事，或出去巡航，会遇到。')}</p>`;
   }
   const questStatus = id => state.quests.on[id] ? _t`进行中 ${questNo(id)}` : _t('已帮过');
+  function questHeader(id) {
+    const who = questGiver(id), ongoing = !!state.quests.on[id];
+    return { giver: `${questFace(who, 52)}<span class="quest-giver-info"><small>${_t('委托人')}</small><b>${questName(who)}</b></span><em class="quest-giver-tag ${ongoing ? 'on' : 'done'}">${questStatus(id)}</em>` };
+  }
   // Everything that was said so far (ongoing: ask + completed clues + current goal; done: full record).
   function questRecord(id) {
     const q = QU.byId[id], part = (who, lines) => `<section class="quest-zone"><h3>${questFace(who, 26)} ${questName(who)}</h3>${lines.map(l => `<p>${QU.t(l)}</p>`).join('')}</section>`;
@@ -213,5 +217,5 @@
   }
   if (QU) setInterval(questTick, 500);
 
-    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
+    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questHeader, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
   })();

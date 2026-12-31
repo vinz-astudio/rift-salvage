@@ -6,7 +6,7 @@ const boot = require('./scene.cjs');
 const json = x => JSON.parse(JSON.stringify(x)), HOUR = 3600000, noon = Date.parse('2027-01-05T04:00:00Z');   // 12:00 in UTC+8, the start of a six-hour slot
 
 const FILES = ['data', 'items-extra', 'recipes-ur', 'talk-people', 'talk-diner', 'talk-stories', 'talk', 'quests', 'iso-scene', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app'];
-const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questVisitsHtml, bindQuestVisits, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
+const EXPOSE = 'setView: (edit, offline) => { editMode = edit; away = offline; }, tableVacant, vacantTables, say: id => window.RIFT_TALK.say({ id, role: "pass" }, {}, { talk: () => ({ dishes: [] }) }).text, markQuestHoles, questDone, questTick, questPage, questRecord, questHeader, questVisitsHtml, bindQuestVisits, questVisitor, paintQuests, pickQuest, winAmbush, loseAmbush, ambushProfile, threats, enterRiftHole, finishReturnCruise, openQuestList, mergeSaves: (a, b) => QU.merge(a, b), holes: h => { riftHoles = h; mode = "holes"; }, ask: f => { ASK.sure = f; }, get QU() { return QU; }, get G() { return window.RIFT_GAME; }, ';
 let now = noon;
 function game(save, { db, extra } = {}) {
   const g = boot(save, null, { files: FILES, expose: EXPOSE, db, before: { data: c => { c.wall = () => now; }, quests: c => extra && Object.assign(c.window.RIFT_TALK_STORIES, extra) } });
@@ -271,6 +271,16 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert(v.questVisitor()); await v.open(); v.frames(3000);
     assert.equal(v.questVisitor(), null, 'gone home'); now += 2 * 60000; assert(v.questVisitor(), 'back again'); assert(v.state.quests.on.sea);
     v.state.shut = true; assert.equal(v.questVisitor(), null, 'not while the diner is closed');
+  }
+  // 4. Compact quest-giver header for ongoing and done quests.
+  {
+    now = noon; const h = game(); ready(h);
+    h.state.quests.on.sea = { step: 1, n: 0, at: 1 };
+    const onHead = h.questHeader('sea');
+    assert(onHead && onHead.giver.includes('粉发姑娘') && onHead.giver.includes('进行中 2/3') && onHead.giver.includes('quest-giver-tag on'), 'ongoing quest header');
+    h.state.quests.done = ['penman'];
+    const doneHead = h.questHeader('penman');
+    assert(doneHead && doneHead.giver.includes('白机器人') && doneHead.giver.includes('已帮过') && doneHead.giver.includes('quest-giver-tag done'), 'done quest header');
   }
   console.log('Quests passed: ' + QU.LIST.length + ' quests, gate, queue, steps, merge, four ways in, visits and memory');
 })().catch(e => { console.error(e); process.exit(1); });

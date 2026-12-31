@@ -369,14 +369,18 @@
       : hubTab === 'quest' ? quests?.page() || ''
       : `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做到了就能领奖。')}</p><div class="lesson-grid">${TOPICS.map(cardOf).join('')}</div>`;
     const claim = hubTab === 'lessons' && many;
-    Q.sheet('floor', hubTab === 'lessons' ? _t`已完成 ${taken(ALL)}/${ALL.length}` : '', _t('任务'), tabs + (news ? `<div class="lesson-news">✓ ${news}</div>` : '') + body,
+    const hubArt = hubTab === 'main' ? 'last' : hubTab === 'quest' ? 'quest' : 'floor';
+    Q.sheet(hubArt, hubTab === 'lessons' ? _t`已完成 ${taken(ALL)}/${ALL.length}` : '', _t('任务'), tabs + (news ? `<div class="lesson-news">✓ ${news}</div>` : '') + body,
       claim ? allKey(many) : on && hubTab === 'lessons' ? _t`继续「${on.title}」` : _t('继续营业'), claim ? () => claimAll() : Q.close, claim ? _t('关上') : '', null, Q.close);
     const box = $('guideBody');
     box.querySelectorAll('[data-qtab]').forEach(b => { b.onclick = () => openHub('', b.dataset.qtab); });
     if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
     box.querySelectorAll('[data-lessons]').forEach(b => { b.onclick = () => openTopic(b.dataset.lessons); });
     box.querySelectorAll('[data-qtrack]').forEach(b => { b.onclick = () => { const at = box.scrollTop; quests.pick(b.dataset.qtrack); openHub('', 'quest'); box.scrollTop = at; }; });
-    box.querySelectorAll('[data-qread]').forEach(b => { b.onclick = () => Q.sheet('guest', quests.status ? quests.status(b.dataset.qread) : _t('已帮过'), quests.title(b.dataset.qread), quests.record(b.dataset.qread), _t('返回'), () => openHub('', 'quest'), '', null, Q.close); });
+    box.querySelectorAll('[data-qread]').forEach(b => { b.onclick = () => {
+      const id = b.dataset.qread, head = quests.header ? quests.header(id) : 'quest';
+      Q.sheet(head, quests.header ? '' : (quests.status ? quests.status(id) : _t('已帮过')), quests.title(id), quests.record(id), _t('返回'), () => openHub('', 'quest'), '', null, Q.close);
+    }; });
     box.querySelectorAll('[data-qvisit]').forEach(b => { b.onclick = () => { Q.close(); quests.summon?.(b.dataset.qvisit); }; });
     if (hubTab === 'quest') quests?.seen();
   }
