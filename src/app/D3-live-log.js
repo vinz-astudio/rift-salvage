@@ -1,3 +1,4 @@
+  const { logWrite, logVisit, logClose, logRows, logClock, logHash } = (() => {
   // ---- The log under the live view ----
   // The line under the diner stays one line. A tap opens the last LOG_MAX entries above it; a tap on the line or outside shuts it.
   // state.events stays the list of lines. What comes with them lives in state.eventLog: one [minute, hash of the line, note] per line, newest first.
@@ -82,3 +83,6 @@
     if (typeof MutationObserver === 'function') new MutationObserver(() => logSaw(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
   }
   logInit();
+
+    return { logWrite, logVisit, logClose, logRows, logClock, logHash };
+  })();

@@ -1,3 +1,4 @@
+  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, seeQuestNews, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
   // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
   // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
   const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
@@ -190,3 +191,6 @@
     offerQuest();
   }
   if (QU) setInterval(questTick, 500);
+
+    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, seeQuestNews, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
+  })();

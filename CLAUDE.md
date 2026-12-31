@@ -1,5 +1,7 @@
 # Claude Code Project Instructions (`rift-salvage`)
 
+Start with [INDEX.md](INDEX.md) for scope, dependencies and preflight checks.
+
 See `AGENTS.md` for the full repository contract. Key non-negotiable rule for art work:
 
 ## Art–Mechanics Decoupling & In-Place Pixel Replacement (v13.36+)

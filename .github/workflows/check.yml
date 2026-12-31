@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -11,8 +12,22 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
       - run: pip install pillow numpy scipy opencv-python-headless
-      - run: CHROME=$(which google-chrome) node tools/check.mjs
+      - name: Run focused or full checks
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            CHROME=$(which google-chrome) node tools/check.mjs --focus --base="origin/$BASE_REF"
+          elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            CHROME=$(which google-chrome) node tools/check.mjs --focus --base="$BEFORE_SHA"
+          else
+            CHROME=$(which google-chrome) node tools/check.mjs
+          fi
