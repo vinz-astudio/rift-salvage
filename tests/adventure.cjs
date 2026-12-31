@@ -302,11 +302,12 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     assert.equal(y.g.adventure.fighter(100).guard, 0);
     assert(t.equipItem('star_pan'));
     assert.equal(y.g.adventure.fighter(100).guard, 1);
-    // Gear page layout order, sticky bonus bar, cap badges, and pan entry.
+    // Gear page layout order, collapsible top sticky bonus strip, cap badges, and pan entry.
     t.gearPick = 'handR';
     y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
     const gearHtml = y.get('tabTrip').innerHTML;
-    assert(gearHtml.includes('gear-bonus-sticky'));
+    assert(gearHtml.includes('gear-bonus-sticky') && gearHtml.includes('bonus-strip-grid') && gearHtml.includes('bonus-body'));
+    assert(gearHtml.indexOf('gear-bonus-sticky') < gearHtml.indexOf('gear-doll'));
     assert(gearHtml.indexOf('gear-bonus-sticky') < gearHtml.indexOf('id="gearPick"'));
     assert(gearHtml.includes('data-pan') && gearHtml.includes('data-open-pan'));
     // Cap badges for crit >= 0.60 and multi >= 0.45.
@@ -314,7 +315,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     a.equip.acc1 = 'cap_test';
     y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
     const capHtml = y.get('tabTrip').innerHTML;
-    assert.equal(capHtml.split(' at-cap"').length - 1, 2);
+    assert.equal(capHtml.split(' at-cap"').length - 1, 4);
     assert.equal(D.panTrait('bad', 1), null); assert.equal(D.panTrait('guard', .5), null);
   }
   // Equipment: all ten slots add up, the field-crafted weapon and armour count when they beat the worn piece.

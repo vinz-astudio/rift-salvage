@@ -13,6 +13,7 @@ window.RIFT_EN = {
   "上限 {0}": "Cap {0}",
   "（已满）": " (MAX)",
   "来自身上穿的装备。暴击率总上限 65%（含基础 5% 与 10 连击 +40%）；全部触发上限 50%（含基础 5%）；判定范围按战斗场景有最大角度。": "From worn gear. Total crit rate caps at 65% (incl. 5% base and +40% at 10-combo); All-trigger caps at 50% (incl. 5% base); Hit arc is capped per battle scene.",
+  "暴击总上限 65%（含基础 5% 与 10 连击 +40%）；全部触发上限 50%。": "Crit caps at 65% (incl. 5% base + 40% at 10-combo); All-trigger caps at 50%.",
   "选择多余装备": "Choose spare gear",
   "确认回锅？": "Reforge?",
   "消耗并回锅": "Consume and reforge",
