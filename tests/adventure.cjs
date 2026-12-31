@@ -257,6 +257,66 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
   b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
   assert.deepEqual(rs, [[false, 10], [false, 11], [false, 12], [true, 21]]);
+  // Meteor Star Pan: normal handR weapon with 3 reforge slots, active only when worn.
+  {
+    const old = { seed: 12, equip: { handR: 'star_pan' }, presets: [{ no: 1, equip: { handR: 'star_pan' } }] };
+    const migrated = A.normalize(old), reload = A.normalize(J(migrated));
+    assert.equal(reload.equip.handR, 'star_pan');
+    assert.equal(reload.gearInv.star_pan, undefined);
+    assert.equal(reload.equipBag.length, 0);
+    assert.equal(reload.presets[0].equip.handR, 'star_pan');
+    assert(reload.locked.includes('star_pan'));
+    assert.deepEqual(J(reload.panTraits), [null, null, null]);
+    for (let weapon = 0; weapon <= 5; weapon++) {
+      const stats = D.calcEquipStats(reload.equip, { weapon }, reload.equipBag, reload.panTraits);
+      assert.deepEqual([stats.dmg, stats.crit, stats.comboDmg], [D.tenth(Math.max(8.4, weapon * 2.1)), .06, .02]);
+    }
+    const legacySingle = A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTrait: { key: 'dmg', value: 5.6 } });
+    assert.deepEqual(J(legacySingle.panTraits), [{ key: 'dmg', value: 5.6 }, null, null]);
+    const y = boot(), a = y.adv, t = y.T;
+    a.gearInv = { arc_cutter: 1, scrap_helm: 1, star_cleaver: 1 };
+    assert(!t.reforge('arc_cutter', 'dmg', 0));
+    a.gearInv.star_pan = 1;
+    assert(t.equipItem('star_pan'));
+    assert.equal(a.equip.handR, 'star_pan');
+    assert(!a.gearInv.star_pan);
+    a.locked = ['arc_cutter'];
+    assert(!t.reforge('arc_cutter', 'dmg', 0));
+    a.locked = []; a.presets = [{ no: 1, equip: { handR: 'arc_cutter' } }];
+    assert(!t.reforge('arc_cutter', 'dmg', 0));
+    a.presets = [];
+    assert(!t.reforge('arc_cutter', 'lives', 0));
+    const before = y.g.adventure.attackInfo().total;
+    assert(t.reforge('arc_cutter', 'dmg', 0)); assert(!a.gearInv.arc_cutter);
+    close(y.g.adventure.attackInfo().total, before + 5.6);
+    assert(!t.reforge('star_cleaver', 'dmg', 1), 'cannot put same stat in another slot');
+    assert(t.reforge('scrap_helm', 'guard', 1));
+    assert.equal(y.g.adventure.fighter(100).guard, 1);
+    const roll = { uid: 'test_pan', slot: 'head', baseId: 'scrap_helm', crit: .22, v: 2, rolled: true };
+    a.equipBag = [roll]; a.equip.head = roll.uid;
+    assert(!t.reforge(roll.uid, 'crit', 2)); delete a.equip.head;
+    assert(t.reforge(roll.uid, 'crit', 2)); assert.equal(a.equipBag.length, 0);
+    assert.deepEqual(J(A.normalize(J(a)).panTraits), [{ key: 'dmg', value: 5.6 }, { key: 'guard', value: 1 }, { key: 'crit', value: .22 }]);
+    // Unequipping star_pan disables its reforge traits until re-equipped.
+    assert(t.unequipSlot('handR'));
+    assert.equal(y.g.adventure.fighter(100).guard, 0);
+    assert(t.equipItem('star_pan'));
+    assert.equal(y.g.adventure.fighter(100).guard, 1);
+    // Gear page layout order, sticky bonus bar, cap badges, and pan entry.
+    t.gearPick = 'handR';
+    y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
+    const gearHtml = y.get('tabTrip').innerHTML;
+    assert(gearHtml.includes('gear-bonus-sticky'));
+    assert(gearHtml.indexOf('gear-bonus-sticky') < gearHtml.indexOf('id="gearPick"'));
+    assert(gearHtml.includes('data-pan') && gearHtml.includes('data-open-pan'));
+    // Cap badges for crit >= 0.60 and multi >= 0.45.
+    a.equipBag = [{ uid: 'cap_test', slot: 'acc1', baseId: 'battery_charm', crit: .62, multi: .48, v: 2, rolled: true }];
+    a.equip.acc1 = 'cap_test';
+    y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
+    const capHtml = y.get('tabTrip').innerHTML;
+    assert.equal(capHtml.split(' at-cap"').length - 1, 2);
+    assert.equal(D.panTrait('bad', 1), null); assert.equal(D.panTrait('guard', .5), null);
+  }
   // Equipment: all ten slots add up, the field-crafted weapon and armour count when they beat the worn piece.
   assert.equal(D.EQUIP_SLOTS.length, 10); assert.deepEqual(J(D.EQUIP_SLOTS.map(s => s.id)), ['head', 'body', 'legs', 'boots', 'gloves', 'handL', 'handR', 'acc1', 'acc2', 'pet']);
   assert(Object.keys(D.EQUIP_ITEMS).length >= 20);

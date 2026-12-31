@@ -1,6 +1,27 @@
 // English text. Key: the Chinese text in the code (see i18n.js for the key rule).
 // tests/i18n.cjs fails when a Chinese text in the code has no entry here.
 window.RIFT_EN = {
+  "回锅": "Reforge",
+  "回锅词条": "Reforge traits",
+  "尚未回锅": "Not reforged",
+  "空槽": "Empty slot",
+  "第 {0} 槽": "Slot {0}",
+  "作为右手武器穿戴时生效。共 3 个回锅槽，消耗多余装备吸收 1 条指定词条，同类词条不重复。": "Active while worn in the right hand. Holds 3 reforge slots—consume spare gear to absorb one stat per slot without repeating stat types.",
+  "（已在其他槽）": " (in another slot)",
+  "（不高于当前）": " (not higher)",
+  "已满": "MAX",
+  "上限 {0}": "Cap {0}",
+  "（已满）": " (MAX)",
+  "来自身上穿的装备。暴击率总上限 65%（含基础 5% 与 10 连击 +40%）；全部触发上限 50%（含基础 5%）；判定范围按战斗场景有最大角度。": "From worn gear. Total crit rate caps at 65% (incl. 5% base and +40% at 10-combo); All-trigger caps at 50% (incl. 5% base); Hit arc is capped per battle scene.",
+  "选择多余装备": "Choose spare gear",
+  "确认回锅？": "Reforge?",
+  "消耗并回锅": "Consume and reforge",
+  "消耗后无法找回，不返还材料，只保留新词条。": "This item will be lost with no material refund. Only the new trait stays.",
+  "装备已变化，请重新选择。": "Gear changed. Choose again.",
+  "没有多余装备。已锁定、穿戴中或预设需要的装备会保留。": "No spare gear. Locked, worn and required preset items are kept.",
+  "天上掉下来的一口锅。自带 3 个回锅槽，可消耗多余装备吸收指定词条。": "A pan that fell from the sky. Has 3 reforge slots to absorb chosen stats from consumed spare gear.",
+  "全部首领达到困难或更高难度后获得。": "Defeat every boss on Hard or higher.",
+
   "{0} 道菜": "Dishes: {0}",
   "按菜谱采购": "Buy by recipe",
   "本小时已花": "Spent this hour",
