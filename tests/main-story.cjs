@@ -266,4 +266,7 @@ for (const bad of [null, 5, 'x', [], { seen: 'a', held: 3 }, { seen: [1, {}, 'op
 { const html = read('index.html'), sw = read('sw.js'); assert(html.indexOf('./story.js?v=') > html.indexOf('./guide.js?v=') && /'\.\/story\.js\?v=[\d.]+'/.test(sw));
   assert(html.match(/story\.js\?v=([\d.]+)/)[1] === sw.match(/story\.js\?v=([\d.]+)/)[1], 'same version in both');
   assert(read('src/app/D5-dots-api.js').includes('data-story'), 'the dot on a new story'); }
+// ---- Every non-recipe Marvel (D.RARES) has an origin story in RARE_LORE.
+{ const lore = first.T._test.RARE_LORE;
+  for (const r of D.RARES.filter(x => x.tab !== 'recipe')) assert(Array.isArray(lore[r.id]) && lore[r.id].length >= 2 && lore[r.id].every(Boolean), 'missing RARE_LORE for ' + r.id); }
 console.log(`Main story passed: ${scenes.length} scenes, ${art.length} pictures, one for every level, order, once, gift, plan line, old saves, merge, English`);

@@ -245,5 +245,6 @@
     opening: ['最早来的人', 'The First to Arrive']
   };
   const heardStories = () => STORIES.filter(done).map(s => [titles[s.id]?.[EN] || s.id, ...s.parts]);
-  g.RIFT_TALK = { say, chat, heardStories, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
+  const storyBook = () => STORIES.map(s => ({ id: s.id, who: s.who?.[0], name: titles[s.id]?.[EN] || s.id, done: done(s), lines: done(s) ? s.parts : [] }));
+  g.RIFT_TALK = { say, chat, heardStories, storyBook, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
 })(typeof window !== 'undefined' ? window : globalThis);

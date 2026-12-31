@@ -429,26 +429,117 @@
     return `<button class="story-row${fresh ? ' new' : ''}" data-story="${s.id}"><span class="story-thumb" aria-hidden="true"><img src="${thumb(s.pics[0][0])}" alt="" loading="lazy" decoding="async" onerror="this.remove()"></span>`
       + `<span><b>${s.title}</b><small>${fresh ? `<em>${_t('新')}</em> ` : ''}${s.when}</small></span></button>`;
   }
-  const titles = { main: _t('餐厅故事'), side: _t('支线故事'), rare: _t('奇珍故事'), recipe: _t('菜谱故事') };
+  const titles = { main: _t('餐厅故事'), side: _t('废土轶事'), rare: _t('奇珍故事'), recipe: _t('菜谱故事') };
   const section = s => MAIN.test(s.id) || SET_ID.includes(s.id) ? 'main' : s.id.startsWith('r_') ? 'rare' : s.id === 'all' ? 'recipe' : 'side';
   const scenesIn = key => shown().filter(s => section(s) === key);
   const escapeText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  const faceOf = who => {
+    if (!window.RIFT_HONORS?.face) return '';
+    const n = Number.isInteger(who) ? Math.min(15, Math.max(0, who - 1)) : who === 'staff_chef' ? 8 : 1;
+    return window.RIFT_HONORS.face(n, '', 44);
+  };
+  const RARE_LORE = {
+    x_carrot: [
+      _t('废墟菜地里总传出断断续续的哼歌声，起初大家都以为是风吹过旧水管。'),
+      _t('直到你把它连土拔起来，它还正好唱到副歌。整个厨房看了它半天，谁都没舍得动刀。')
+    ],
+    x_moonfish: [
+      _t('老渔夫说，天塌下来的那一晚，水面亮得像多了一盏白灯。'),
+      _t('大家捞起它时，它的肚皮还泛着柔和的银光，好像把那一晚的月亮藏进了身体里。')
+    ],
+    x_dino_egg: [
+      _t('它在旧巢里滚了不知多少个冬天，却依然温热得像刚从被窝里抱出来。'),
+      _t('路过的人怕它受凉，替它织了条红围巾。夜深静下来时，壳里偶尔会传出轻轻的呼噜声。')
+    ],
+    x_gold_screw: [
+      _t('铁皮城里的每一颗零件都带着锈痕和划口，只有它亮得像昨天才刚出厂。'),
+      _t('拾荒者们转传了很久，最后都舍不得拿它去修门，只把它摆在窗台上当个好兆头。')
+    ],
+    x_spatula: [
+      _t('这把锅铲原属于一间早就关张的老馆子，柄上被无数只手磨得发亮。'),
+      _t('它总比任何厨师都早一秒察觉火候，却从不听人指挥，只肯安安静静待在架子上看热闹。')
+    ],
+    f_starglobe: [
+      _t('旧天文馆塌掉的那天，玻璃球滚进了满地灰尘的箱子底，一点也没裂。'),
+      _t('摇一摇，里面的碎星就会慢慢落下来，让店里的夜晚看起来比窗外的天空温柔得多。')
+    ],
+    f_sakura: [
+      _t('在什么都干枯的荒地里，只有这一株樱花树还记得春天应该是什么颜色。'),
+      _t('只要有人用心照料土地，它就会在风吹过时抖落几片花瓣，落在来往客人的肩上。')
+    ],
+    x_hen: [
+      _t('发条一圈圈上紧后，它就会拍着铁皮翅膀，郑重其事地转上两圈。'),
+      _t('它下的不是鸡蛋，而是一颗颗光洁的螺帽，每次都要盯着你点头夸它才肯停下。')
+    ],
+    star_pan: [
+      _t('铁匠用坠落在荒野里的碎星铁打成了这口锅，锅底还留着淡淡的星纹。'),
+      _t('它不急着替谁赢下比试，却记得每一件旧厨具的手感，把最好的火候都留给下一道菜。')
+    ],
+    x_scroll: [
+      _t('这卷纸发黄得快要碎了，大家都以为上面藏着什么了不得的招式。'),
+      _t('真正摊开一看，画的却只是一碗冒着热气的汤。看懂的人都笑了，管这一式叫先吃饱。')
+    ],
+    x_cat: [
+      _t('它总挑在街角最安静的时候出现，把破布往箱子上一铺就开始打盹。'),
+      _t('它从不喊价，也从不催人挑货。奇怪的是，离开的客人都说心情变好了，却忘了自己买了什么。')
+    ],
+    x_cloud: [
+      _t('它像一团被风忘在地上的棉花，趁着大家忙着交战，悄悄蜷在石头边睡着了。'),
+      _t('从开打到结束它都没睁眼，只在你收拾东西离开时，迷迷糊糊地翻了个身。')
+    ],
+    x_carousel: [
+      _t('游乐园的电线早断了好多年，锈迹爬满了栏杆，只有它还在轻轻地打转。'),
+      _t('你跨上一只掉漆的木马，听着风声走了一圈。下马的那一刻，仿佛连路途都不那么累了。')
+    ],
+    f_abyss_altar: [
+      _t('它曾沉在裂隙深处的暗影里，冷蓝的晶石默默映照着所有迷路者的影子。'),
+      _t('搬进餐厅后，它收起了令人发冷的气息，反而给暗黑料理系的客人点亮了一角神秘的座位。')
+    ]
+  };
+  const rareName = r => {
+    if (!r.own) return r.name;
+    const x = r.tab === 'recipe' ? D.UR_RECIPES?.find(y => y.id === r.id)
+      : r.tab === 'furn' ? [...(D.FURNITURE || []), ...(D.WALL_ITEMS || []), ...(D.OUTDOOR_ITEMS || [])].find(y => y.id === r.id)
+      : D.EQUIP_ITEMS?.[r.id];
+    return (x?.name || r.name || r.id).replace(/^【UR】/, '');
+  };
   function library(key) {
-    if (key === 'side') return (window.RIFT_TALK?.heardStories?.() || []).map(([name, ...lines]) => ({name, lines}));
-    if (key === 'rare') return (G.rareStories?.() || []).filter(x => x.desc).map(x => ({name:x.name, lines:[x.desc]}));
-    if (key === 'recipe') return D.COLLECTION.filter(r => S().urUnlocked.includes(r.id) && D.DISH_NOTES?.[r.id])
-      .map(r => ({name:r.name, lines:[D.DISH_NOTES[r.id]]}));
+    if (key === 'side') {
+      const all = window.RIFT_TALK?.storyBook?.();
+      if (all) return all.map(s => ({ name: s.name, lines: s.lines, pic: faceOf(s.who), picRaw: true, locked: !s.done }));
+      return (window.RIFT_TALK?.heardStories?.() || []).map(([name, ...lines]) => ({ name, lines, locked: false }));
+    }
+    if (key === 'rare') return D.RARES.filter(r => r.tab !== 'recipe').map(r => ({
+      name: rareName(r),
+      lines: RARE_LORE[r.id] || (r.desc ? [r.desc] : []),
+      pic: D.rarePic ? D.rarePic(r.id) : '',
+      locked: !(S().rares || []).includes(r.id)
+    }));
+    if (key === 'recipe') return D.COLLECTION.filter(r => D.DISH_NOTES?.[r.id]).map(r => ({
+      name: r.name.replace(/^【UR】/, ''),
+      lines: [D.DISH_NOTES[r.id]],
+      pic: '<canvas class="vault-dish story-dish" data-plate="' + r.id + '" data-size="44" aria-hidden="true"></canvas>',
+      locked: !S().urUnlocked.includes(r.id)
+    }));
     return [];
   }
   function openPage(key = 'main', fromTasks = false) {
-    const list = scenesIn(key), notes = library(key);
+    const list = scenesIn(key), notes = library(key).slice().sort((a, b) => Number(!!a.locked) - Number(!!b.locked));
     const hint = { side:_t('听完旅人的故事后，可以在这里重读。'), rare:_t('找到奇珍后，可以在这里看它的故事。'), recipe:_t('学会菜谱后，可以在这里看冒险者的笔记。') };
-    const rows = notes.map(({name,lines}) => '<details><summary>' + escapeText(name) + '</summary>' +
-      lines.map(l => '<p>' + escapeText(l) + '</p>').join('') + '</details>').join('');
+    const lockHint = key === 'rare' ? _t('找到奇珍后解锁') : key === 'recipe' ? _t('学会菜谱后解锁') : _t('听完旅人的故事后解锁');
+    const rows = notes.map(({name,lines,pic,picRaw,locked}) => {
+      if (locked) return '<button class="story-row locked" disabled><span class="story-thumb" aria-hidden="true">' + _t('？') + '</span><span><b>' + _t('？？？') + '</b><small>' + lockHint + '</small></span></button>';
+      const head = pic && picRaw ? '<summary class="story-lib-head">' + pic + '<span><b>' + escapeText(name) + '</b></span></summary>'
+        : pic ? '<summary class="story-lib-head"><span class="story-thumb rare-thumb" aria-hidden="true">' + pic + '</span><span><b>' + escapeText(name) + '</b></span></summary>'
+        : '<summary>' + escapeText(name) + '</summary>';
+      return '<details>' + head + lines.map(l => '<p>' + escapeText(l) + '</p>').join('') + '</details>';
+    }).join('');
     const extra = rows ? '<div class="story-library">' + rows + '</div>' : hint[key] && !list.some(s => s.reach()) ? '<p class="exp-note">' + hint[key] + '</p>' : '';
-    const n = list.filter(s => seen(s.id)).length, all = list.length;
-    Q.tools.sheet('last', key === 'main' ? _t`已读 ${n}/${all}` : '', titles[key], extra + list.map(rowOf).join(''),
+    const n = list.filter(s => seen(s.id)).length, all = list.length, doneNotes = notes.filter(x => !x.locked).length;
+    const count = key === 'main' ? _t`已读 ${n}/${all}` : key === 'side' ? _t`已读 ${doneNotes}/${notes.length}` : (key === 'rare' || key === 'recipe') ? _t`已读 ${n + doneNotes}/${all + notes.length}` : '';
+    Q.tools.sheet('last', count, titles[key], extra + list.map(rowOf).join(''),
       fromTasks ? _t('返回') : _t('关上'), fromTasks ? () => window.RIFT_LESSONS.openHub('', 'main') : Q.tools.close);
+    if (key === 'recipe') window.Plating?.fill($('guideBody'), id => D.UR_RECIPES.find(r => r.id === id));
     $('guideBody').querySelectorAll('[data-story]').forEach(b => { b.onclick = () => replay(b.dataset.story,key,fromTasks); });
   }
   function replay(id,key,fromTasks) {
@@ -467,7 +558,12 @@
   // The row on the pages of the quest, and in Settings.
   function entry(key, fromTasks) {
     const list = scenesIn(key), fresh = list.some(s => s.reach() && !seen(s.id));
-    const count = key === 'main' ? list.filter(s => seen(s.id)).length + '/' + list.length : '';
+    const extraList = key === 'side' || key === 'rare' || key === 'recipe' ? library(key) : null;
+    const doneExtra = extraList ? extraList.filter(x => !x.locked).length : 0;
+    const count = key === 'main' ? list.filter(s => seen(s.id)).length + '/' + list.length
+      : key === 'side' ? doneExtra + '/' + extraList.length
+      : (key === 'rare' || key === 'recipe') ? (list.filter(s => seen(s.id)).length + doneExtra) + '/' + (list.length + extraList.length)
+      : '';
     return '<button class="quest-row story-entry" ' + (key === 'main' && !fromTasks ? 'id="storyRow" ' : '') + 'data-library="' + key +
       '" data-tasks="' + Number(fromTasks) + '"><span><b>' + titles[key] + '</b>' + (fresh ? '<small>' + _t('有新的故事可以看') + '</small>' : '') +
       '</span><i>' + count + ' ›</i></button>';
@@ -484,5 +580,5 @@
   settle();
   setInterval(tick, 250);
   window.RIFT_STORY = { row, categories, busy, before, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
-    _test: { SCENES, WHO, SET_ID, MAIN, planLine, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; delete st.fill; G.save(); } } };
+    _test: { SCENES, WHO, SET_ID, MAIN, RARE_LORE, planLine, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; delete st.fill; G.save(); } } };
 })();
