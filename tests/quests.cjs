@@ -223,7 +223,8 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     btn.onclick();
     const called = v.questVisitor();
     assert(called && called.who === 2 && called.passing === false && called.direct === true, 'summoned visit enables direct mode');
-    await v.open(); v.frames(4);
+    await v.open(); v.said.length = 0; v.frames(4);
+    assert(v.said.includes('!'), 'summoned seated guest shows clear overhead marker');
     const seatedHits = v.calls.filter(c => c[0] === 'sit.png' && c[1] === 1 * 200 && c.at?.[0]);
     const standHits = v.calls.filter(c => c[0] === 'people.png' && c[1] === 2 * 200 && c[2] < 400 && c.at?.[0]);
     assert(seatedHits.length > 0 && standHits.length === 0, 'seated host stays seated with no duplicate walker');
@@ -243,6 +244,14 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert(!spriteInside(), 'summoned visitor starts outside the door and walks in (no teleport)');
     v.frames(450);
     assert(spriteInside(), 'summoned visitor walks inside to the boss');
+    v.said.length = 0; v.frames(2);
+    assert(v.said.includes('!'), 'summoned walking visitor shows clear overhead marker');
+  }
+  // 3. Ambient (unrequested) quest visitor shows NO overhead marker.
+  {
+    now = noon; const v = game(); ready(v); v.state.floor = 3; v.state.quests.ask.sea = { at: now, card: 0 };
+    await v.open(); v.said.length = 0; v.frames(4);
+    assert(!v.said.includes('!'), 'ambient quest visitor stays subtle without overhead marker');
   }
   // Left alone it goes home, and comes back later.
   {
