@@ -141,7 +141,10 @@
         visitorAway = 0; visitorFirst = b.dataset.visit;
         closeDrawer();
         if (mainMode !== 'rest') setMainMode('rest');
-        if (v) toast(_t`${questName(v.who)} 正走进店里来找你`);
+        if (v) {
+          const seated = state.seats.some(x => x && !x.me && x.spriteId === v.who);
+          toast(seated ? _t`${questName(v.who)} 正在店里坐着，点带微闪的客人对话` : _t`${questName(v.who)} 正往你这边走来，点带微闪的人物对话`);
+        }
       };
     });
   }
