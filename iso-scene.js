@@ -1726,6 +1726,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.restore();
     }
 
+    // Clear warm-gold pin shown ONLY over a visitor explicitly summoned from「今日来访」, so players spot them at once.
+    function directMark(x, y) {
+      const bob = reduced ? 0 : Math.sin(t * 4) * 4;
+      atLabel(x, y + bob, () => {
+        const py = y + bob;
+        c.save();
+        halo(x, py - 14, 24, '#ff9d2e', reduced ? .35 : .35 + .2 * Math.sin(t * 5));
+        c.fillStyle = '#ffb946'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+        c.beginPath(); c.roundRect(x - 14, py - 30, 28, 28, 12); c.fill(); c.stroke();
+        c.beginPath(); c.moveTo(x - 6, py - 3); c.lineTo(x, py + 7); c.lineTo(x + 6, py - 3); c.closePath(); c.fill(); c.stroke();
+        c.fillStyle = '#ffb946'; c.fillRect(x - 5, py - 5, 10, 4);
+        c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
+        c.fillStyle = '#4a2c22'; c.fillText('!', x, py - 9);
+        c.restore();
+      });
+    }
+
     function frame(time) {
       if (stopped || paused) { raf = 0; return; }
       raf = requestAnimationFrame(frame);
@@ -2246,6 +2263,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (sitting && a.back) objects.push({ z: a.x + a.y - .03, draw: () => farFoot(a) });   // under the stool, as for a guest
           const vp = px(a.x, a.y);
           labels.push(() => glint(vp.x + 9, vp.y - (sitting ? 44 : 48)));
+          if (a.direct && !still) labels.push(() => directMark(vp.x, vp.y - (sitting ? 116 : 128)));
         }
         on.kitchenFrame(home || st.hasFullStaff, stove, bossReadyAtCounter, cleanIdx);
 
@@ -2404,6 +2422,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seated && seatedHost === i) {
             const gp = px(a.x, a.y);
             labels.push(() => glint(gp.x + 8, gp.y - 42, false));
+            if (!talking(a)) labels.push(() => directMark(gp.x, gp.y - 118));
           } else if (seated && !st.editMode && !seat.me && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: seatRole(seat) }, st)) {
             const gp = px(a.x, a.y);
             labels.push(() => glint(gp.x + 8, gp.y - 42, true, a.id * 1.13));
