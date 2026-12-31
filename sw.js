@@ -73,6 +73,7 @@ const PRECACHE_URLS = [
   './art/quest-cover-farm.webp',
   './art/icons.png',
   './art/social-icons.png',
+  './art/rating-icons.webp',
   './art/foes.png',
   './art/advfoes.png',
   './art/bosses.webp',
