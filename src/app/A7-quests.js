@@ -141,7 +141,7 @@
         visitorAway = 0; visitorFirst = b.dataset.visit;
         closeDrawer();
         if (mainMode !== 'rest') setMainMode('rest');
-        if (v) toast(_t`${questName(v.who)} 正在赶来，请留意门口带微闪的人物`);
+        if (v) toast(_t`${questName(v.who)} 正走进店里来找你`);
       };
     });
   }
@@ -161,7 +161,7 @@
     visitorOn = v;
     // Who only has something to ask goes by, looks in and walks on: the player is left to notice. Who comes to say thanks comes in,
     // and so does whoever a find on a cruise brought, or whoever the player explicitly summoned from 今日来访.
-    return v && { uid: v.id + ':' + v.kind, who: v.who, quest: { id: v.id, kind: v.kind }, passing: !asked && v.kind === 'ask' && !QU.byId[v.id].start.cruise };
+    return v && { uid: v.id + ':' + v.kind, who: v.who, quest: { id: v.id, kind: v.kind }, passing: !asked && v.kind === 'ask' && !QU.byId[v.id].start.cruise, direct: asked };
   }
   function visitorLeft() { visitorAway = Date.now() + VISIT_REST; visitorFirst = ''; }
   // Heard to the last piece.

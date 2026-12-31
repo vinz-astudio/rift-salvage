@@ -5438,5 +5438,5 @@ window.RIFT_EN = {
   "主线任务都完成了。": "The main quest is complete.",
   "取消追踪": "Stop tracking",
   "餐厅打烊中，开店后访客就会来": "The diner is closed. Visitors will come once you open.",
-  "{0} 正在赶来，请留意门口带微闪的人物": "{0} is on the way. Watch for the glinting visitor at the door."
+  "{0} 正走进店里来找你": "{0} is walking in to see you."
 };

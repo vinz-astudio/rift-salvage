@@ -212,16 +212,21 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     now += 2 * 60000; assert(v.questVisitor(), 'and comes by again');
     delete v.state.quests.ask.sea; v.state.quests.ask.blank = { at: 1, card: 0 }; assert.equal(v.questVisitor().passing, false);
   }
-  // Explicitly summoning from 今日来访 bypasses same-sprite dining collision and enters the diner (passing: false).
+  // Explicitly summoning from 今日来访 bypasses same-sprite dining collision and walks in from the doorway to the boss (passing: false, direct: true).
   {
-    now = noon; const v = game(); ready(v); v.state.quests.ask.sea = { at: now, card: 0 };
+    now = noon; const v = game(); ready(v); v.state.floor = 3; v.state.quests.ask.sea = { at: now, card: 0 };
     v.state.seats = [{ spriteId: 2, phase: 'eating' }];
     assert.equal(v.questVisitor(), null, 'unrequested visit waits when same sprite is seated');
     const btn = { dataset: { visit: 'sea' }, onclick: null };
     v.bindQuestVisits({ querySelectorAll: () => [btn] });
     btn.onclick();
     const called = v.questVisitor();
-    assert(called && called.who === 2 && called.passing === false, 'summoned visit enters diner even if same sprite is seated');
+    assert(called && called.who === 2 && called.passing === false && called.direct === true, 'summoned visit walks in directly to boss');
+    const spriteInside = () => v.calls.some(c => c[0] === 'people.png' && c[1] === 2 * 200 && c[2] < 400 && c.at?.[0] && v.S.tileAt(c.at[0], c.at[1] - 4));
+    await v.open(); v.frames(1);
+    assert(!spriteInside(), 'summoned visitor starts outside the door and walks in (no teleport)');
+    v.frames(300);
+    assert(spriteInside(), 'summoned visitor walks inside to the boss');
   }
   // Left alone it goes home, and comes back later.
   {
