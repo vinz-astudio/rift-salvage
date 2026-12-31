@@ -430,7 +430,7 @@
       + `<span><b>${s.title}</b><small>${fresh ? `<em>${_t('新')}</em> ` : ''}${s.when}</small></span></button>`;
   }
   const titles = { main: _t('餐厅故事'), side: _t('支线故事'), rare: _t('奇珍故事'), recipe: _t('菜谱故事') };
-  const section = s => MAIN.test(s.id) ? 'main' : s.id.startsWith('r_') ? 'rare' : s.id === 'all' ? 'recipe' : 'side';
+  const section = s => MAIN.test(s.id) || SET_ID.includes(s.id) ? 'main' : s.id.startsWith('r_') ? 'rare' : s.id === 'all' ? 'recipe' : 'side';
   const scenesIn = key => shown().filter(s => section(s) === key);
   const escapeText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   function library(key) {

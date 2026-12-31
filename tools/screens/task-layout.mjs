@@ -23,6 +23,7 @@ try {
      assert(await p.js("!!document.querySelector('#guideBody details')"));
      await p.click('#guideBody summary',300);
     }
+    if(name==='side') assert(await p.js("document.querySelector('#guideBody details p').textContent===RIFT_TALK._test.STORIES.find(s=>s.id==='letters').parts[0]"));
     await p.shot(name);
     await p.click('guideGo',350);
    }

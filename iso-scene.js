@@ -1112,7 +1112,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const text = _t`招客 +${Math.round(share * 100)}%`;
       c.font = 'bold 17px sans-serif'; c.textAlign = 'center';
       const w = c.measureText(text).width + 16;
-      x = clamp(x, view[0] + w / 2 + 6, view[1] - w / 2 - 6);
+      x = bubbleCenter(x, w / 2);
       c.fillStyle = '#4a2c22'; c.beginPath(); c.roundRect(x - w / 2, y - 19, w, 25, 9); c.fill();
       c.fillStyle = '#ffdb8a'; c.fillText(text, x, y);
     }
