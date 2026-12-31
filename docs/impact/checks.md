@@ -6,7 +6,10 @@
 
     node tools/impact.mjs --base=origin/main --allow=README.md --other=story.js --run
 
-4. 只有 README、总索引、此页的独立文字变更可精简为文档检查。其余已登记模块的局部改动走 `--focus` 精简检查（含 `code`、`impact` 与对应专项）。涉及共享核心（`data.js`、`items-extra.js`、`recipes-ur.js`、`cloud-sync.js`、`src/app/05-*`）、美术资产（`art/*`）、工具脚本、工作流或未知文件时，自动回退全量 71 项检查。上线前仍按项目要求对界面改动执行受影响页面的截图验收。
+4. 文档变更仅跑 `code` 与 `impact`；美术资源与切图工具仅跑 `art.py`、`angles.py`、`art-consistency.py`、`version.cjs`（加 `code`、`impact`）；全部业务 `src/app/*.js` 分区、非核心 `.js`、音乐、字体、规则/存档测试及独立截图/模拟脚本均走 `--focus` 精简检查。只有以下 16 个共享核心/门禁文件（及无 `src/app/` 改动的 `app.js`、未知文件）才回退全量检查：
+   - 数值与同步核心：`data.js`、`items-extra.js`、`recipes-ur.js`、`cloud-sync.js`、`src/app/05-defaults-migration.js`、`src/app/15-save-sync-marks.js`、`src/app/C5-cloud-sync.js`
+   - 门禁与共享测试底座：`tools/check.mjs`、`tools/impact.mjs`、`tools/parts.mjs`、`tools/smoke.mjs`、`tools/screens/cdp.mjs`、`tools/screens/serve.mjs`、`tools/screens/mock-cloud.js`、`tools/screens/drive-all.mjs`、`.github/workflows/check.yml`
+   `tests/impact.cjs` 会全量扫描 `git ls-files -z`，出现未登记文件直接报错拦截。上线前仍按项目要求对界面改动执行受影响页面的截图验收。
 5. 分支可独立开发。写同一路径或双方都涉及运行时，先核对双方读写集合，串行集成并在新基线重测。版本、缓存和部署不要并写。
 
 系统页用标识符和文件名匹配推测联系，优先测试仅供定位。短名、动态访问、别名和同名变量可能漏报或误报。完整检查自动比对生成页。
@@ -16,4 +19,4 @@
 
     node tools/check.mjs --focus --base=origin/main
 
-改动仅涉及已登记模块（委托、日志、故事、教程、对话、实况、装备冒险、样式、翻译、版本、引导、帮助、荣誉、活动、踢馆、社交、拜访、摆盘、趣味、触感及 `tests/*.cjs`）时，只运行受影响测试及 `code`、`impact`；遇到未知文件、共享核心、旧存档迁移、美术资产或工具改动时，自动回退完整 71 项检查。手动全量可在 GitHub Actions 触发 `workflow_dispatch` 或本地不加 `--focus`。
+`tools/check.mjs` 同时支持运行 `.js`/`.cjs`/`.mjs` 与 `.py` 精选检查。改动仅命中非 `FULL_ONLY` 文件时只跑对应检查及 `code`、`impact`；涉及上述 16 个共享核心/底座文件、手改 `app.js` 或未知文件时，自动回退全量检查。手动全量可在 GitHub Actions 触发 `workflow_dispatch` 或本地不加 `--focus`。
