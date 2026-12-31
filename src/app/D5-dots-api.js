@@ -19,7 +19,7 @@
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('[data-qtab="lessons"]', '#btnLessons', REST);
     if (QU) {
-      if (state.quests.news.length) add('[data-qtab="quest"]', '#btnLessons', REST);
+      if (state.quests.news.length || Object.entries(state.quests.ask).some(([id, a]) => QU.byId[id] && !a.card)) add('[data-qtab="quest"]', '#btnLessons', REST);
       if (QU.visits(state, Date.now()).length) inWindow('.visit-row', 'daily');
     }
     // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
@@ -106,7 +106,7 @@
     rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
     questHeard, questSaid, questTold,
-    quests: QU && { page: questPage, record: questRecord, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
+    quests: QU && { page: questPage, record: questRecord, status: questStatus, summon: summonVisitor, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
       get news() { return state.quests.news.length; },
       picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,
       auto: () => { const id = !state.quests.barOff && QU.taken(state)[0]; return id ? questBar(id) : null; },

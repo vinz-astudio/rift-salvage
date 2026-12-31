@@ -129,6 +129,18 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     g.state.lessons.on = 'x'; g.pickQuest('penman'); assert(!g.state.lessons.on, 'one place on the bar');
     g.G.quests.unpick(); assert.equal(g.G.quests.picked(), null); assert.equal(g.G.quests.auto(), null, '✕ takes the bar away'); assert(g.state.quests.on.penman, 'and keeps the quest');
     const visits = g.questVisitsHtml(); assert(visits.includes('草帽爷爷 · 来道谢') && visits.includes('你在店里时会来'));
+    // Ongoing quest rows open their clue/story record without leaking thanks early.
+    assert(page.includes('data-qread="penman"') && page.includes('data-qread="sea"'));
+    const rec = g.questRecord('sea');
+    assert(rec.includes(QU.byId.sea.ask.lines[0][0]) && rec.includes('当前目标') && !rec.includes(QU.byId.sea.thanks.lines[0][0]), 'ongoing record shows ask and current goal without thanks');
+    g.state.quests.on.penman = { step: 1, n: 0, at: 1 };
+    const penRec = g.questRecord('penman');
+    assert(penRec.includes('已查到的线索') && penRec.includes(QU.t(QU.byId.penman.steps[0].done)) && penRec.includes(QU.t(QU.byId.penman.steps[1].see)), 'ongoing record shows completed step clue and next clue');
+    delete g.state.quests.on.penman;
+    g.state.quests.ask.blank = { at: now, card: 0 };
+    const withAsk = g.questPage();
+    assert(withAsk.includes('正在找你') && withAsk.includes('data-qvisit="blank"'), 'waiting ask appears in quest tab');
+    delete g.state.quests.ask.blank;
   }
 
   // ---- 8. Two saves put together: nothing done or heard is lost, the further step wins.

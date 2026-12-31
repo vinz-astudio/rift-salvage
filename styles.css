@@ -4059,10 +4059,12 @@ button.live-ticker.open::after { rotate:180deg; }
 .quest-line{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:rgba(255,255,255,.04);color:inherit;font:inherit;text-align:left}
 button.quest-line{cursor:pointer}
 .quest-line > span:not(.face){flex:1;min-width:0;display:flex;flex-direction:column}
+.quest-open{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.quest-open > span:not(.face){flex:1;min-width:0;display:flex;flex-direction:column}
 .quest-line b{font-size:14px;line-height:1.3} .quest-line b em{font-style:normal;color:var(--amber);white-space:nowrap} .quest-line small{font-size:12px;line-height:1.35;color:var(--muted)}
 .quest-line .pill-btn{flex:none}
 .quest-line.on{border-color:var(--amber)}
-.quest-zone{display:grid;gap:6px;margin-bottom:12px} .quest-zone h3{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:#ffcf8a} .quest-zone p{margin:0;font-size:14px;line-height:1.6} .quest-zone p.quest-did{color:var(--muted)}
+.quest-zone{display:grid;gap:6px;margin-bottom:12px} .quest-zone h3{display:flex;align-items:center;gap:6px;margin:0;font-size:14px;color:#ffcf8a} .quest-zone p{margin:0;font-size:14px;line-height:1.6} .quest-zone p.quest-did{color:var(--muted)} .quest-zone p.quest-clue{color:#ffe2ad;border-left:3px solid #efad56;padding-left:8px}
 .visit-list{display:grid;gap:6px;margin-bottom:10px}
 .energy-box{margin-top:10px;flex-wrap:wrap;gap:4px 10px} .energy-box span:last-child{color:var(--muted);font-size:12px}
 .ar-quest-pill{font:inherit;font-size:12px;font-weight:800;cursor:pointer;pointer-events:auto;border-color:#efad56;color:#ffe2ad}

@@ -5439,5 +5439,10 @@ window.RIFT_EN = {
   "取消追踪": "Stop tracking",
   "餐厅打烊中，开店后访客就会来": "The diner is closed. Visitors will come once you open.",
   "{0} 正在店里坐着，点带微闪的客人对话": "{0} is seated inside. Tap the glinting guest to talk.",
-  "{0} 正往你这边走来，点带微闪的人物对话": "{0} is walking over to you. Tap the glinting visitor to talk."
+  "{0} 正往你这边走来，点带微闪的人物对话": "{0} is walking over to you. Tap the glinting visitor to talk.",
+  "正在找你": "Looking for you",
+  "点此叫来对话": "Tap to call them over",
+  "已查到的线索": "Clues found",
+  "当前目标": "Current goal",
+  "进行中 {0}": "In progress {0}"
 };
