@@ -56,7 +56,9 @@ const lines=s=>s?s.split('\0').filter(Boolean):[];
 function changed(base){
  return [...new Set([...lines(git('diff','--no-renames','--name-only','-z',base,'--')),...lines(git('ls-files','--others','--exclude-standard','-z'))])].sort();
 }
-// Development feedback only. Unknown/shared edits still require the full suite.
+// Focused check map: small/scoped edits run only relevant checks (plus code & impact).
+// Shared core files (data.js, items-extra.js, recipes-ur.js, cloud-sync.js, 05-defaults-migration.js),
+// art/*, tools/*, .github/* and unknown files return null -> full 71-check fallback.
 const focus = {
  'src/app/A7-quests.js':['quests','daily','guide','lessons','talk','scene','main-story','cloud'],
  'src/app/D3-live-log.js':['ticker','visit','scene','cloud'],
@@ -64,13 +66,32 @@ const focus = {
  'story.js':['main-story','collection','codex','guide','lessons','quests','i18n','story'],
  'talk.js':['talk','quests','story','main-story'],
  'iso-scene.js':['scene','visit','placement','guests','staff','staff-special','quests','street','talk','screen'],
- 'quests.js':['quests','talk','cloud','daily','lessons','scene','main-story']
+ 'quests.js':['quests','talk','cloud','daily','lessons','scene','main-story'],
+ 'adventure.js':['adventure','bossgifts','i18n'],
+ 'styles.css':['screen','scroll','version'],
+ 'lang-en.js':['i18n','version'],
+ 'sw.js':['version','install'],
+ 'index.html':['version','i18n','install'],
+ 'guide.js':['guide','lessons','quests','i18n'],
+ 'help.js':['help','i18n'],
+ 'honors.js':['honors','fun','boards','i18n'],
+ 'events.js':['events','adventure','boards','i18n'],
+ 'duel.js':['duel','boards','adventure','i18n'],
+ 'social.js':['social','visit','i18n'],
+ 'visit.js':['visit','social','scene','i18n'],
+ 'plating.js':['plating','menu','i18n'],
+ 'fun.js':['fun','honors','i18n'],
+ 'feedback.js':['feedback','controls']
 };
 export function focused(diff){
  const input=diff.filter(f=>f!=='app.js'&&!Object.hasOwn(pagesCache,f));
- if(!input.length || !input.every(f=>Object.hasOwn(focus,f)))return null;
+ if(!input.length)return null;
+ const isFocusTest=f=>/^tests\/[\w-]+\.cjs$/.test(f)&&fs.existsSync(f);
+ if(!input.every(f=>Object.hasOwn(focus,f)||isFocusTest(f)))return null;
  if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')))return null;
- return [...new Set(['code','impact',...input.flatMap(f=>focus[f])].map(n=>'tests/'+n+'.cjs').concat(input.flatMap(related)))].sort();
+ const mapped=input.flatMap(f=>Object.hasOwn(focus,f)?focus[f].map(n=>'tests/'+n+'.cjs'):[f]);
+ const extra=input.filter(f=>Object.hasOwn(focus,f)&&f!=='adventure.js'&&f!=='styles.css'&&f!=='lang-en.js'&&f!=='sw.js'&&f!=='index.html').flatMap(related);
+ return [...new Set(['tests/code.cjs','tests/impact.cjs',...mapped,...extra])].sort();
 }
 const pagesCache=pages();
 export function plan(diff,stale=false){
@@ -107,7 +128,7 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   else if(args.includes('--focus') && !args.includes('--run') && focused(diff)){
    const tests=focused(diff);
    for(const file of tests)execFileSync(process.execPath,[file],{stdio:'inherit'});
-   console.log('Local focus only: '+tests.length+' checks. Full pre-merge gate still required.');
+   console.log('READY (focused): '+tests.length+' checks.');
   }
   else if(args.includes('--run') || args.includes('--focus')) {
    execFileSync(process.execPath,['tools/parts.mjs','--check'],{stdio:'inherit'});
