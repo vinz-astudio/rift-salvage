@@ -171,7 +171,7 @@
     // Bosses, traders and the player as a guest tell no stories. Staff stories speak to the player as their boss.
     if (!block || (key === block && st.talk)) {
       const open = STORIES.filter(s => s.who.includes(key) && ready(s)), fresh = open.filter(s => !memory.told[s.id]);
-      if (open.length && Math.random() < .14) return tell(pick(fresh.length ? fresh : open), voice, st.talk);   // one that was cut short comes back after the others
+      if (open.length && Math.random() < .5) return tell(pick(fresh.length ? fresh : open), voice, st.talk);   // one that was cut short comes back after the others
     }
     const about = aboutDiner(who, st);
     const how = block && st.talk ? staffState(who.emp) : { keys: [], bad: false };
@@ -244,7 +244,17 @@
     raccoon: ['半夜的客人', 'Midnight Visitor'],
     opening: ['最早来的人', 'The First to Arrive']
   };
+  function hasStory(who, st) {
+    if (!who || who.quest) return false;
+    const block = STAFF[who.role], key = ['waiter', 'chef'].includes(who.role) ? block : who.id;
+    if (block && !(key === block && st?.talk)) return false;
+    const prev = phase;
+    phase = phaseOf(st || {});
+    const ok = STORIES.some(s => s.who.includes(key) && ready(s));
+    phase = prev;
+    return ok;
+  }
   const heardStories = () => STORIES.filter(done).map(s => [titles[s.id]?.[EN] || s.id, ...s.parts]);
   const storyBook = () => STORIES.map(s => ({ id: s.id, who: s.who?.[0], name: titles[s.id]?.[EN] || s.id, done: done(s), lines: done(s) ? s.parts : [] }));
-  g.RIFT_TALK = { say, chat, heardStories, storyBook, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
+  g.RIFT_TALK = { say, chat, hasStory, heardStories, storyBook, _test: { memory, STORIES, PEOPLE, SAYS, any, made, pairs, lists, fill } };
 })(typeof window !== 'undefined' ? window : globalThis);

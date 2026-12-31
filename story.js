@@ -518,7 +518,8 @@
     if (key === 'recipe') return D.COLLECTION.filter(r => D.DISH_NOTES?.[r.id]).map(r => ({
       name: r.name.replace(/^【UR】/, ''),
       lines: [D.DISH_NOTES[r.id]],
-      pic: '<canvas class="vault-dish story-dish" data-plate="' + r.id + '" data-size="44" aria-hidden="true"></canvas>',
+      pic: '<canvas class="vault-dish story-dish" data-plate="' + r.id + '" data-size="52" style="width:52px;height:52px" aria-hidden="true"></canvas>',
+      picCls: 'dish-thumb',
       locked: !S().urUnlocked.includes(r.id)
     }));
     return [];
@@ -527,10 +528,10 @@
     const list = scenesIn(key), notes = library(key).slice().sort((a, b) => Number(!!a.locked) - Number(!!b.locked));
     const hint = { side:_t('听完旅人的故事后，可以在这里重读。'), rare:_t('找到奇珍后，可以在这里看它的故事。'), recipe:_t('学会菜谱后，可以在这里看冒险者的笔记。') };
     const lockHint = key === 'rare' ? _t('找到奇珍后解锁') : key === 'recipe' ? _t('学会菜谱后解锁') : _t('听完旅人的故事后解锁');
-    const rows = notes.map(({name,lines,pic,picRaw,locked}) => {
+    const rows = notes.map(({name,lines,pic,picRaw,picCls,locked}) => {
       if (locked) return '<button class="story-row locked" disabled><span class="story-thumb" aria-hidden="true">' + _t('？') + '</span><span><b>' + _t('？？？') + '</b><small>' + lockHint + '</small></span></button>';
       const head = pic && picRaw ? '<summary class="story-lib-head">' + pic + '<span><b>' + escapeText(name) + '</b></span></summary>'
-        : pic ? '<summary class="story-lib-head"><span class="story-thumb rare-thumb" aria-hidden="true">' + pic + '</span><span><b>' + escapeText(name) + '</b></span></summary>'
+        : pic ? '<summary class="story-lib-head"><span class="story-thumb ' + (picCls || 'rare-thumb') + '" aria-hidden="true">' + pic + '</span><span><b>' + escapeText(name) + '</b></span></summary>'
         : '<summary>' + escapeText(name) + '</summary>';
       return '<details>' + head + lines.map(l => '<p>' + escapeText(l) + '</p>').join('') + '</details>';
     }).join('');

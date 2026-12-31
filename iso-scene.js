@@ -1708,13 +1708,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
 
     // The only mark of somebody with something to ask: a very small warm spark every few seconds. With reduced motion it stands still and faint.
-    function glint(x, y) {
-      const beat = (t % 3.4) / .7;
+    // soft=true is an even subtler pale-gold glint for characters carrying an unheard Wasteland Note.
+    function glint(x, y, soft = false, seed = 0) {
+      const period = soft ? 4.2 : 3.4, span = soft ? .75 : .7;
+      const beat = (soft ? (((t + seed) % period + period) % period) : (t % period)) / span;
       if (!reduced && beat > 1) return;
-      const k = reduced ? .6 : Math.sin(beat * Math.PI), r = 4 + 6 * k;
+      const k = reduced ? (soft ? .55 : .6) : Math.sin(beat * Math.PI);
+      const r = soft ? 2.6 + 3.8 * k : 4 + 6 * k;
+      const colors = soft ? [['#ffd48a', r], ['#fff9ea', r * .5]] : [['#ff9d2e', r], ['#fff6d8', r * .5]];
       c.save();
-      c.globalAlpha = reduced ? .75 : .95 * k;
-      for (const [colour, size] of [['#ff9d2e', r], ['#fff6d8', r * .5]]) {      // the warm edge shows on a pale floor, the pale middle on a dark coat
+      c.globalAlpha = reduced ? (soft ? .55 : .75) : (soft ? .72 : .95) * k;
+      for (const [colour, size] of colors) {      // the warm edge shows on a pale floor, the pale middle on a dark coat
         c.fillStyle = colour; c.beginPath(); c.moveTo(x, y - size);
         for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) c.quadraticCurveTo(x, y, x + dx * size, y + dy * size);
         c.fill();
@@ -1906,6 +1910,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         meet(a, 'pass');
         const at = a.step > .01 ? { ...a, x: a.x + a.step, y: a.y + a.step } : a;
         objects.push({ z: at.x + at.y, draw: () => person(at, !reduced && !a.held && !(a.pause > 0)) });
+        if (!st.editMode && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: 'pass' }, st)) {
+          const cp = px(at.x, at.y);
+          labels.push(() => glint(cp.x + 8, cp.y - 46, true, a.id * 1.13));
+        }
       }
 
       const COUNTER_BACK = global.RIFT_DATA.COUNTER_BACK;
@@ -2113,6 +2121,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             const service = kind === 'clean' || kind === 'greet' ? kind : calling ? 'greet' : '';
             meet(a, emp.role === 'chef' ? 'chef' : 'waiter', { emp }); a.plate = plateOf(st.seats[task?.seat]); a.loaded = kind === 'del';
             objects.push({ z: a.x + a.y, draw: () => person(a, !reached, false, kind === 'del', acting, reached && !acting && !service, reached ? service : '') });
+            if (!st.editMode && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: emp.role === 'chef' ? 'chef' : 'waiter' }, st)) {
+              const sp = px(a.x, a.y);
+              labels.push(() => glint(sp.x + 8, sp.y - 46, true, (emp.role === 'chef' ? 21 : 22) * 1.13));
+            }
             if (kind === 'fetch' || kind === 'lead') {
               const wp = px(a.x, a.y);
               labels.push(() => { c.font = 'bold 20px sans-serif'; c.textAlign = 'center'; atLabel(wp.x, wp.y - 122, () => c.fillText('🙋', wp.x, wp.y - 122)); });
@@ -2371,6 +2383,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seated && a.back) objects.push({ z: a.x + a.y - .03, draw: () => farFoot(a, seat.phase === 'eating') });   // under the stool (-.02)
           if (seat.me) itsMe(a, seat.spriteId);
           if (seat.special) { const sp = px(a.x, a.y); labels.push(() => specialTag(seat, sp.x, sp.y)); }
+          if (seated && !st.editMode && !seat.me && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: seatRole(seat) }, st)) {
+            const gp = px(a.x, a.y);
+            labels.push(() => glint(gp.x + 8, gp.y - 42, true, a.id * 1.13));
+          }
           if (seated) {
             const p = px(tb.gx + .5, tb.gy + .5), head = px(a.x, a.y);
             if (seat.me) head.y -= SIGN_ROOM;
