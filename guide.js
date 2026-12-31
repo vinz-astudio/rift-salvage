@@ -450,7 +450,19 @@
     const [file, cols, rows] = SHEETS[sheet], n = id === 'me' ? me() : id;
     return `<i style="${at}background:url('./art/${file}') ${cell(n % cols, cols)} ${cell(Math.floor(n / cols), rows)}/${cols * 100}% ${rows * 100}%"></i>`;
   }
-  const paint = id => { const [place, ...list] = SCENES[id]; $('guideArt').className = 'quest-art ' + place; $('guideArt').innerHTML = list.map(thing).join(''); };
+  const coverOf = id => id === 'last' || id === 'cover' ? 'cover'
+    : id === 'quest' ? 'quest'
+    : SCENES[id]?.[0] === 'green' ? 'farm'
+    : (SCENES[id]?.[0] === 'rift' || id === 'gear' || id === 'craft') ? 'trip'
+    : 'diner';
+  const paint = art => {
+    const box = $('guideArt');
+    if (art && typeof art === 'object' && art.giver) {
+      box.hidden = false; box.className = 'quest-giver-card'; box.innerHTML = art.giver; return;
+    }
+    if (art === 'none') { box.hidden = true; box.className = 'quest-art'; box.innerHTML = ''; return; }
+    box.hidden = false; box.className = 'quest-art theme-' + coverOf(art); box.innerHTML = '';
+  };
   const mini = id => { const list = SCENES[id].slice(1), one = list[MINI[id] ?? 0]; return `<span class="quest-mini">${thing([one[0], one[1], 100, 50, 0])}</span>`; };
   // Which thing of a scene stands for the step in the list.
   const MINI = { duel: 2, chest: 1, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, pantry: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };

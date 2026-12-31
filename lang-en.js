@@ -5444,5 +5444,6 @@ window.RIFT_EN = {
   "点此叫来对话": "Tap to call them over",
   "已查到的线索": "Clues found",
   "当前目标": "Current goal",
-  "进行中 {0}": "In progress {0}"
+  "进行中 {0}": "In progress {0}",
+  "委托人": "Client"
 };

@@ -2847,12 +2847,21 @@ span.rarity {
 .guide-sheet .help-lines { margin-top:0; font-size:15px; } .guide-sheet .craft-btn { min-height:48px; font-size:16px; }
 
 /* Every card of the main quest is equally high, however long its text: the reward sits at the foot of the body. */
-.guide-sheet { --art:clamp(92px, calc(var(--dvh) * 18), 150px); height:min(604px, calc(var(--dvh) * 92)); max-height:none; }
-.quest-art { flex:none; position:relative; height:var(--art); overflow:hidden; border-radius:10px; border:2px solid #6b4a3a; background:#e9a35c url('./art/plate.jpg') 50% 24%/100% auto no-repeat; }
-.quest-art.rift { background:linear-gradient(#5a2d6e80,#2c1a4a99), #e9a35c url('./art/plate.jpg') 60% 14%/130% auto no-repeat; }
-.quest-art.green { background:url('./art/greenhouse.webp') 50% 13%/100% auto no-repeat; }
-.quest-art.room { background:linear-gradient(transparent 0 70%,#4a2c22 70% 72%,#a8714a 72%), url('./art/walls.jpg') 50% 33.5%/100% auto; }
-.quest-art.cover { background:url('./art/cover.jpg') 50% 64%/100% auto no-repeat; }
+.guide-sheet { --art:clamp(96px, calc(var(--dvh) * 15), 128px); height:min(604px, calc(var(--dvh) * 92)); max-height:none; }
+.quest-art { flex:none; position:relative; height:var(--art); overflow:hidden; border-radius:10px; border:2px solid #6b4a3a; background:#2a1f24 url('./art/quest-cover-diner.webp') 50% 50%/cover no-repeat; box-shadow:inset 0 -18px 22px -12px rgba(24,17,25,.65), inset 0 1px 0 rgba(255,224,168,.22); }
+.quest-art.theme-cover { background:#2a1f24 url('./art/cover.jpg') 50% 62%/cover no-repeat; }
+.quest-art.theme-quest { background:#2a1f24 url('./art/quest-cover-quest.webp') 50% 50%/cover no-repeat; }
+.quest-art.theme-diner { background:#2a1f24 url('./art/quest-cover-diner.webp') 50% 50%/cover no-repeat; }
+.quest-art.theme-trip { background:#2a1f24 url('./art/quest-cover-trip.webp') 50% 50%/cover no-repeat; }
+.quest-art.theme-farm { background:#2a1f24 url('./art/quest-cover-farm.webp') 50% 50%/cover no-repeat; }
+.quest-giver-card { flex:none; display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:12px; border:1.5px solid #6b4a3a; background:linear-gradient(120deg, #3c2924, #271e29); box-shadow:inset 0 1px 0 rgba(255,224,168,.16); }
+.quest-giver-card .face i { box-shadow:0 0 0 2px #efad5699; }
+.quest-giver-info { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.quest-giver-info small { font-size:11px; color:var(--muted); letter-spacing:.04em; }
+.quest-giver-info b { font-size:16px; color:#fff0d2; line-height:1.25; }
+.quest-giver-tag { flex:none; font-style:normal; font-size:12px; font-weight:800; padding:4px 10px; border-radius:999px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.quest-giver-tag.on { color:#ffe2ad; background:rgba(239,173,86,.18); border:1px solid #efad5699; }
+.quest-giver-tag.done { color:#a8f0c8; background:rgba(137,223,187,.16); border:1px solid rgba(137,223,187,.55); }
 .quest-art i, .quest-mini i { position:absolute; width:calc(var(--art) * var(--s) / 100); height:calc(var(--art) * var(--s) / 100); transform:translateX(-50%) scaleX(var(--flip,1)); font-size:calc(var(--art) * var(--s) / 100); line-height:1; font-style:normal; filter:drop-shadow(0 3px 1px #0005); }
 .quest-art i.as-text, .quest-mini i.as-text { display:grid; place-items:center; } .quest-mini .item-art { font-size:1em; margin:0; }
 .chef-skip { margin:8px 2px 10px; color:#ffbd6b; font-size:13px; line-height:1.45; }
@@ -2868,7 +2877,7 @@ span.rarity {
 .quest-chapter li.done { opacity:.55; } .quest-chapter li.now { background:#efad5633; box-shadow:inset 0 0 0 2px #efad56; color:#fff; font-weight:900; }
 .quest-row { display:flex; align-items:center; gap:10px; width:100%; min-height:54px; margin-bottom:10px; padding:8px 12px; border:2px solid #efad56; border-radius:12px; background:#3a2a22; color:#fff0d2; font:inherit; text-align:left; cursor:pointer; }
 .quest-row span { flex:1; min-width:0; display:flex; flex-direction:column; } .quest-row small { font-size:13px; } .quest-row b { font-size:15px; color:#ffcf8a; } .quest-row i { flex:none; font-style:normal; font-weight:900; }
-@media(max-height:620px){ .guide-sheet { --art:80px; height:96%; gap:6px; padding-block:9px; } .guide-sheet h2 { font-size:19px; } .guide-sheet #guideBody { gap:7px; } .guide-sheet .help-lines { font-size:14px; line-height:1.45; } .guide-sheet .help-lines li { margin-bottom:3px; } .guide-gift { padding-block:7px; } .guide-gift ul { margin-top:4px; } }
+@media(max-height:620px){ .guide-sheet { --art:80px; height:96%; gap:6px; padding-block:9px; } .guide-sheet h2 { font-size:19px; } .guide-sheet #guideBody { gap:7px; } .guide-sheet .help-lines { font-size:14px; line-height:1.45; } .guide-sheet .help-lines li { margin-bottom:3px; } .guide-gift { padding-block:7px; } .guide-gift ul { margin-top:4px; } .quest-giver-card { padding:7px 10px; } }
 .quest-chapter h3 { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:44px; } .quest-chapter h3 .pill-btn { min-height:40px; } .quest-chapter h3 small { font-size:13px; color:#fff0d2; }
 /* The story of the diner (story.js): a card with a picture (3:2, never cropped) and lines told one tap at a time, and the page that lists all stories.
    The card is equally high for every line; earlier lines of a picture stay above the new one only while they fit. */
