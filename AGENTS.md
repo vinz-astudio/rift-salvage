@@ -1,5 +1,7 @@
 # Repository Guidelines for AI Agents (`rift-salvage`)
 
+Start with [INDEX.md](INDEX.md) for scope, dependencies and preflight checks.
+
 ## Code: where things are, and what must pass
 - **`app.js` is made, not written.** Edit the parts in `src/app/`, then run `node tools/parts.mjs`. The parts share one function scope and run in name order; `tests/code.cjs` fails when `app.js` was edited by hand.
 - **Before every merge**: `node tools/check.mjs` must end with `READY`. GitHub runs the same on every pull request (`.github/workflows/check.yml`): wait for it with `gh pr checks --watch`, and merge only when it is green.

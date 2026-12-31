@@ -17,7 +17,7 @@ const KNOWN = new Set(`globalThis window document navigator location history scr
   Object Array String Number Boolean Symbol BigInt Math JSON Date RegExp Error TypeError RangeError SyntaxError Promise Map Set WeakMap WeakSet WeakRef Proxy Reflect Intl ArrayBuffer DataView Uint8Array Uint8ClampedArray Uint16Array Uint32Array
   _t Plating MouseEvent DOMRect Int8Array Int16Array Int32Array Float32Array Float64Array isNaN isFinite parseInt parseFloat encodeURIComponent decodeURIComponent encodeURI decodeURI undefined NaN Infinity arguments module require process`.split(/\s+/));
 
-function check(name, src) {
+function check(name, src, link = () => {}) {
   const faults = [], globals = new Set(), at = n => `${name}:${n.loc.start.line}`;
   const scope = (up, fn) => ({ up, fn, names: new Map() });
   const say = (scp, id, kind) => {
@@ -50,7 +50,7 @@ function check(name, src) {
     switch (n.type) {
       case 'ImportDeclaration': n.specifiers.forEach(q => say(scp, q.local, 'import')); return;
       case 'ExportNamedDeclaration': walk(n.declaration, scp); return;
-      case 'Identifier': for (let s = scp; s; s = s.up) if (s.names.has(n.name)) return; if (!KNOWN.has(n.name)) globals.add(n.name + '\n' + at(n)); return;
+      case 'Identifier': for (let s = scp; s; s = s.up) if (s.names.has(n.name)) { link(n, s.names.get(n.name).id); return; } if (!KNOWN.has(n.name)) globals.add(n.name + '\n' + at(n)); return;
       case 'Program': { const s = scope(null); hoist(n.body, s); vars(n, s); n.body.forEach(q => walk(q, s)); return; }
       case 'BlockStatement': case 'StaticBlock': { const s = scope(scp); hoist(n.body, s); n.body.forEach(q => walk(q, s)); return; }
       case 'SwitchStatement': { walk(n.discriminant, scp); const s = scope(scp); n.cases.forEach(q => hoist(q.consequent, s)); n.cases.forEach(q => { walk(q.test, s); q.consequent.forEach(r => walk(r, s)); }); return; }
@@ -84,6 +84,23 @@ assert.deepEqual(of('function a() { return missing(1); }'), ['missing']);
 assert.deepEqual(of('function a() {} function a() {}'), ['function']);
 assert.deepEqual(of('const { a, b: [c = 1], ...d } = {}; for (const [k, v] of d) { k + v + a + c; } const f = ({ x, y = x }, ...z) => x + y + z.length; class Q { m() { return f; } } try { new Q(); } catch { } x: for (;;) break x;'), []);
 
+if (process.argv.includes('--dependencies')) {
+  let src = '';
+  const ends = fs.readdirSync('src/app').filter(f => f.endsWith('.js')).sort().map(f => {
+    const path = 'src/app/' + f;
+    src += fs.readFileSync(path, 'utf8').replaceAll('\r', '');
+    return { path, end: src.length };
+  });
+  const part = n => ends.find(p => n.start < p.end).path;
+  const edges = new Set();
+  const failures = check('app.js', src, (use, def) => {
+    const from = part(use), to = part(def);
+    if (from !== to) edges.add([from, to, use.name].join(' '));
+  });
+  assert.deepEqual(failures, []);
+  process.stdout.write(JSON.stringify([...edges]));
+  return;
+}
 const files = fs.readdirSync('.').filter(f => f.endsWith('.js')), faults = files.flatMap(f => check(f, fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n')));
 const parts = fs.readdirSync('src/app').sort();
 parts.forEach((f, i) => {                                                // the first opens the function of the game, the last closes it

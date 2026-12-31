@@ -9039,6 +9039,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
+  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, seeQuestNews, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
   // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
   // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
   const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
@@ -9230,6 +9231,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     offerQuest();
   }
   if (QU) setInterval(questTick, 500);
+
+    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, seeQuestNews, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
+  })();
   // The bosses of the fun week (art/fun-bosses.webp): cells of 400 in one row, in the order of RIFT_FUN.BOSSES. --cells: how many there are.
   const funIcon = i => { const n = window.RIFT_FUN.BOSSES.length; return `<span aria-hidden="true" class="game-sprite fun" style="--pos:${n > 1 ? i * 100 / (n - 1) : 0}% 0;--cells:${n}"></span>`; };
   // ---- Direct encounters (adventure.js). The AR state is set aside during a fight and put back afterwards.
@@ -10911,6 +10915,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('btnCoverGoogle').onclick = () => { if (window.RiftCloud?.user) openAccountModal('account'); else googleSignIn(); };
   }
 
+  const { logWrite, logVisit, logClose, logRows, logClock, logHash } = (() => {
   // ---- The log under the live view ----
   // The line under the diner stays one line. A tap opens the last LOG_MAX entries above it; a tap on the line or outside shuts it.
   // state.events stays the list of lines. What comes with them lives in state.eventLog: one [minute, hash of the line, note] per line, newest first.
@@ -10995,6 +11000,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (typeof MutationObserver === 'function') new MutationObserver(() => logSaw(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true });
   }
   logInit();
+
+    return { logWrite, logVisit, logClose, logRows, logClock, logHash };
+  })();
   // ---- Red dots: things that wait for the player's next step, and every key on the way to them.
   // One list feeds both, so a key never shows a dot without a thing behind it. Only steps that can be taken right now count.
   // Each entry: [the thing (a CSS selector), ...the keys that lead to it].
