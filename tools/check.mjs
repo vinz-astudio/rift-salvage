@@ -35,7 +35,7 @@ if (useFocus) {
 }
 
 const jobs = selected
-  ? selected.map(f => [process.execPath, f])
+  ? selected.map(f => [f.endsWith('.py') ? py : process.execPath, f])
   : [...fs.readdirSync('tests').filter(f => f.endsWith('.cjs')).map(f => [process.execPath, 'tests/' + f]), ...['art', 'angles', 'art-consistency'].map(f => [py, `tests/${f}.py`])];
 
 const failed = [], run = ([cmd, file]) => new Promise(done => {

@@ -56,12 +56,58 @@ const lines=s=>s?s.split('\0').filter(Boolean):[];
 function changed(base){
  return [...new Set([...lines(git('diff','--no-renames','--name-only','-z',base,'--')),...lines(git('ls-files','--others','--exclude-standard','-z'))])].sort();
 }
-// Focused check map: small/scoped edits run only relevant checks (plus code & impact).
-// Shared core files (data.js, items-extra.js, recipes-ur.js, cloud-sync.js, 05-defaults-migration.js),
-// art/*, tools/*, .github/* and unknown files return null -> full 71-check fallback.
+// Focused check map: every business src/app partition and non-core runtime file runs only relevant checks
+// (plus tests/code.cjs & tests/impact.cjs). Only FULL_ONLY (shared core, save migration, sync, CI harness)
+// and unknown files or hand-edited app.js return null -> full-suite fallback.
+export const FULL_ONLY = [
+ 'data.js','items-extra.js','recipes-ur.js','cloud-sync.js',
+ 'src/app/05-defaults-migration.js','src/app/15-save-sync-marks.js','src/app/C5-cloud-sync.js',
+ 'tools/check.mjs','tools/impact.mjs','tools/parts.mjs','tools/smoke.mjs',
+ 'tools/screens/cdp.mjs','tools/screens/serve.mjs','tools/screens/mock-cloud.js','tools/screens/drive-all.mjs',
+ '.github/workflows/check.yml'
+];
+const fullOnlySet = new Set(FULL_ONLY);
 const focus = {
+ 'src/app/00-start-screen-fit.js':['screen','scroll','install','i18n'],
+ 'src/app/10-ambush.js':['adventure','exploration','controls'],
+ 'src/app/20-helpers-daily.js':['daily','quests','codex','i18n'],
+ 'src/app/25-camera.js':['camera','controls','exploration','screen'],
+ 'src/app/30-scan-rift.js':['exploration','adventure','rarity','rares'],
+ 'src/app/35-ring-effects.js':['adventure','bossgifts','exploration'],
+ 'src/app/40-ring-fight.js':['adventure','bossgifts','exploration'],
+ 'src/app/45-grid-loot-merchant.js':['exploration','economy','rares','rarity'],
+ 'src/app/50-bag-crafting.js':['exploration','menu','plating','collection'],
+ 'src/app/55-kitchen-walls.js':['placement','furniture','scene','rugs'],
+ 'src/app/60-lab.js':['lab','menu','dark-cuisine','plating'],
+ 'src/app/65-diner-kitchen.js':['menu','guests','staff','scene','rating','economy'],
+ 'src/app/70-staff-books.js':['staff','staff-special','books','economy'],
+ 'src/app/75-guests-service.js':['guests','scene','rating','street','specials','ledger'],
+ 'src/app/80-buying.js':['economy','stock','furniture','furniture-values','menu'],
+ 'src/app/85-staff-pages.js':['staff','staff-special','i18n','scroll'],
+ 'src/app/90-menu-market-pages.js':['menu','economy','plating','i18n','scroll'],
+ 'src/app/92-stock-page.js':['stock','economy','i18n','scroll'],
+ 'src/app/95-codex-daily.js':['codex','collection','daily','rares','i18n','scroll'],
+ 'src/app/A0-build.js':['placement','furniture','front','rugs','scene','screen'],
+ 'src/app/A5-clock-hud.js':['idle','screen','ticker','i18n'],
  'src/app/A7-quests.js':['quests','daily','guide','lessons','talk','scene','main-story','cloud'],
+ 'src/app/B0-factory.js':['farm','economy','rares','i18n'],
+ 'src/app/B5-modes-windows.js':['screen','scroll','controls','unlocks','i18n'],
+ 'src/app/C0-account-gm.js':['social','cloud','diner-name','i18n'],
+ 'src/app/D0-looks-diner-view.js':['scene','placement','front','i18n'],
  'src/app/D3-live-log.js':['ticker','visit','scene','cloud'],
+ 'src/app/D5-dots-api.js':['dots','quests','daily','social','lessons','guide','codex'],
+ 'boards.js':['boards','honors','fun','duel','events','i18n'],
+ 'dish-notes.js':['codex','collection','menu','i18n'],
+ 'duel-stage.js':['duel','i18n'],
+ 'i18n.js':['i18n','version'],
+ 'install.js':['install','version','i18n'],
+ 'manifest.webmanifest':['install','version'],
+ 'plating-data.js':['plating','menu','collection'],
+ 'talk-diner.js':['talk','story','main-story','quests','i18n'],
+ 'talk-people.js':['talk','story','main-story','quests','i18n'],
+ 'talk-stories.js':['talk','story','main-story','quests','i18n'],
+ 'firestore.rules':['cloud','social'],
+ 'firebase.json':['cloud','social'],
  'lessons.js':['lessons','quests','guide','i18n','main-story','daily'],
  'story.js':['main-story','collection','codex','guide','lessons','quests','i18n','story'],
  'talk.js':['talk','quests','story','main-story'],
@@ -83,15 +129,39 @@ const focus = {
  'fun.js':['fun','honors','i18n'],
  'feedback.js':['feedback','controls']
 };
+const DOC_FILES = new Set(['README.md','AGENTS.md','CLAUDE.md','INDEX.md','.gitignore','music/CREDITS.md','fonts/OFL.txt']);
+const STANDALONE_TOOLS = new Set(['tools/pan-balance.cjs','tools/event-sim.cjs','tools/event-kits.cjs','tools/fun-sim.cjs','tools/i18n-keys.cjs','tools/build-bosses.cjs']);
+const ART_TESTS = ['tests/art.py','tests/angles.py','tests/art-consistency.py','tests/version.cjs'];
+const isArtFile = f => f.startsWith('art/') || f === 'art-sums.json' || f === 'icon-192.png' || f === 'icon-512.png'
+ || /^tests\/(art|angles|art-consistency|footprint|pack)\.py$/.test(f)
+ || f === 'tools/art-sums.py' || /^tools\/build-.*\.py$/.test(f) || /^tools\/pack.*\.py$/.test(f)
+ || f.startsWith('tools/pack/') || f.startsWith('tools/furniture-base/')
+ || /^tools\/(cut-sheets|harmonize-art|level-tones|lower-tables|plating_.*|split-feet|story-thumbs)\.py$/.test(f);
+function testsFor(f){
+ if(fullOnlySet.has(f))return null;
+ if(Object.hasOwn(focus,f))return focus[f].map(n=>'tests/'+n+'.cjs');
+ if(DOC_FILES.has(f) || f.startsWith('docs/'))return [];
+ if(isArtFile(f))return ART_TESTS;
+ if(f.startsWith('music/') || f.startsWith('tools/music/'))return ['tests/feedback.cjs','tests/version.cjs'];
+ if(f.startsWith('fonts/'))return ['tests/version.cjs','tests/install.cjs'];
+ if(/^tests\/[\w-]+\.cjs$/.test(f) && fs.existsSync(f))return [f];
+ if(/^tests\/rules\/[\w-]+\.mjs$/.test(f))return ['tests/duel.cjs'];
+ if(/^tests\/saves\/[\w.-]+\.json$/.test(f))return ['tests/v12.cjs','tools/smoke.mjs'];
+ if(f.startsWith('tools/screens/') || STANDALONE_TOOLS.has(f))return [];
+ return null;
+}
 export function focused(diff){
+ if(!diff.length)return null;
  const input=diff.filter(f=>f!=='app.js'&&!Object.hasOwn(pagesCache,f));
- if(!input.length)return null;
- const isFocusTest=f=>/^tests\/[\w-]+\.cjs$/.test(f)&&fs.existsSync(f);
- if(!input.every(f=>Object.hasOwn(focus,f)||isFocusTest(f)))return null;
+ if(!input.length)return diff.includes('app.js')?null:['tests/code.cjs','tests/impact.cjs'];
  if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')))return null;
- const mapped=input.flatMap(f=>Object.hasOwn(focus,f)?focus[f].map(n=>'tests/'+n+'.cjs'):[f]);
- const extra=input.filter(f=>Object.hasOwn(focus,f)&&f!=='adventure.js'&&f!=='styles.css'&&f!=='lang-en.js'&&f!=='sw.js'&&f!=='index.html').flatMap(related);
- return [...new Set(['tests/code.cjs','tests/impact.cjs',...mapped,...extra])].sort();
+ const out=new Set(['tests/code.cjs','tests/impact.cjs']);
+ for(const f of input){
+  const mapped=testsFor(f);
+  if(mapped===null)return null;
+  for(const t of mapped)out.add(t);
+ }
+ return [...out].sort();
 }
 const pagesCache=pages();
 export function plan(diff,stale=false){
@@ -126,8 +196,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   console.log(JSON.stringify({base:git('rev-parse',base),diff,stale,outside,collision,...result},null,2));
   if(stale.length||outside.length||collision.length||!allow)process.exitCode=1;
   else if(args.includes('--focus') && !args.includes('--run') && focused(diff)){
-   const tests=focused(diff);
-   for(const file of tests)execFileSync(process.execPath,[file],{stdio:'inherit'});
+   const tests=focused(diff), py=process.platform==='win32'?'python':'python3';
+   for(const file of tests)execFileSync(file.endsWith('.py')?py:process.execPath,[file],{stdio:'inherit'});
    console.log('READY (focused): '+tests.length+' checks.');
   }
   else if(args.includes('--run') || args.includes('--focus')) {
