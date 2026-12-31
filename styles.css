@@ -3008,7 +3008,7 @@ html[lang="en"] .story-line { font-size:18px; }
 .rh-tabs > .key-wrap { display:block; width:100%; }
 .rh-tab { width:100%; padding:6px 4px; border:0; border-radius:8px; background:transparent; color:#6b422d; font:800 13px/1.2 inherit; cursor:pointer; white-space:nowrap; }
 .rh-tab.on { background:#5e3929; color:#ffebc1; box-shadow:0 2px 0 #3b221a; }
-.rh-body { text-align:left; max-height:calc(56 * var(--dvh)); overflow-y:auto; font-size:13.5px; line-height:1.5; color:#5e3d30; }
+.rh-body { text-align:left; max-height:calc(62 * var(--dvh)); overflow-y:auto; font-size:13.5px; line-height:1.5; color:#5e3d30; }
 .rh-now { margin-bottom:8px; padding:6px 9px; border-radius:9px; background:#f6d48a; border:1.5px solid #b88142; font-weight:800; color:#4a2620; text-align:center; }
 .rh-sec { margin-bottom:8px; }
 .rh-sec b { display:block; margin-bottom:3px; color:#4a2620; font-size:13.5px; }
