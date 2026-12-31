@@ -2833,6 +2833,12 @@ span.rarity {
 .story-library details { background:#3a2a22; border:1px solid #a97645; border-radius:12px; padding:12px; color:#fff0d2; }
 .story-library summary { cursor:pointer; font-weight:800; color:#ffcf8a; }
 .story-library p { line-height:1.55; margin:10px 0 0; }
+.story-library summary.story-lib-head { display:flex; align-items:center; gap:10px; list-style:none; }
+.story-library summary.story-lib-head::-webkit-details-marker { display:none; }
+.story-library summary.story-lib-head > span:last-child { flex:1; min-width:0; }
+.story-library summary.story-lib-head b { font-size:15px; color:#ffcf8a; }
+.story-library .rare-thumb { width:56px; }
+.story-library .rare-thumb .kit.rare { font-size:38px; }
 #guideBody .story-entry[data-tasks="1"] { min-height:44px; margin:0; padding-block:5px; }
 
 .guide-sheet { max-width:370px; } .guide-sheet > small { color:var(--amber); font-weight:900; } .guide-sheet h2 { margin:-4px 0 0; font-size:21px; color:#fff0d2; }

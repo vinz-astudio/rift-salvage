@@ -145,4 +145,16 @@ for (const s of stories) for (const id of s.after) assert(stories.some(x => x.id
   assert.equal(count(sceneOf(D, { hostExcuse: () => '' })), 0);
   assert.equal(T.say({ id: 1, role: 'pass' }, {}, sceneOf(D, { hostExcuse: () => '嘎，风太大了！' })).text === '嘎，风太大了！', false, 'a guest in their diner never says it');
 }
+// 8. storyBook exposes every traveler story (30): unheard stories are locked with empty lines; heard ones include full text.
+{
+  const { T } = boot('zh');
+  const fresh = T.storyBook();
+  assert.equal(fresh.length, 30);
+  assert(fresh.every(s => !s.done && s.lines.length === 0));
+  const letters = T._test.STORIES.find(s => s.id === 'letters');
+  T._test.memory.told.letters = letters.parts.length;
+  const after = T.storyBook().find(s => s.id === 'letters');
+  assert.equal(after.done, true);
+  assert.deepEqual(after.lines, letters.parts);
+}
 console.log(`Talk passed: ${texts.length} lines, ${zh._test.pairs.length} exchanges, ${stories.length} stories`);
