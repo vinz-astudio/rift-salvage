@@ -286,7 +286,7 @@
       const live = readRating(), ds = decorSum(), liveGoal = D.FAME.deserved(live.score);
       const specs = {
         dish: {
-          ico: '<i class="rh-ico dish"></i>', title: _t('菜品评分（满分 50）'),
+          ico: D.kitPic('feast'), title: _t('菜品评分（满分 50）'),
           now: _t`当前 ${Math.round(live.dish)} / 50（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
           how: _t('取最近最多 300 位吃过菜的客人的平均得分。按客人吃到的可食星级计分：0 星 0 分、1 星 10 分、2 星 20 分、3 星 28 分、4 星 36 分、5 星 43 分、6 星 50 分。'),
           tips: [

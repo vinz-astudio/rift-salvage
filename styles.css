@@ -2998,10 +2998,10 @@ html[lang="en"] .story-line { font-size:18px; }
 .ask-card.rating-help-card { width:min(100%,352px); gap:10px; }
 .ask-card.rating-help-card .ask-keys { grid-template-columns:1fr; }
 .ask-card.rating-help-card > p:empty { display:none; }
-.rh-ico { display:block; width:40px; height:40px; background:url('./art/icons.png') 0 0/400% 400% no-repeat; }
-.rh-ico.dish { background-position:66.6667% 33.3333%; }
-.rh-ico.happy { background-position:33.3333% 66.6667%; }
-.rh-ico.decor { background-position:33.3333% 100%; }
+.ask-card.rating-help-card .ask-icon .kit { font-size:40px; }
+.rh-ico { display:block; width:40px; height:40px; background:url('./art/social-icons.png') 0 0/300% 100% no-repeat; }
+.rh-ico.happy { background-position:100% 0; }
+.rh-ico.decor { background-position:50% 0; }
 .rh-tabs { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; margin-bottom:10px; }
 .rh-tabs > .key-wrap { display:block; width:100%; }
 .rh-tab { width:100%; padding:6px 4px; border:1.5px solid #c69152; border-radius:9px; background:#f7e2b6; color:#5e3d30; font:800 13px/1.2 inherit; cursor:pointer; white-space:nowrap; }
