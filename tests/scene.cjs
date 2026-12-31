@@ -8,6 +8,16 @@ const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js'
 for (const [, file] of sw.matchAll(/'\.\/((?:art\/)?[^'?]+\.[a-z]+)(?:\?[^']*)?'/g)) assert(fs.existsSync(file), 'missing ' + file);
 for (const f of fs.readdirSync('art')) if (f !== 'story') assert(sw.includes('./art/' + f), f + ' is not cached offline');   // art/story: the pictures of the story are fetched when a scene opens (story.js)
 
+// Map the actual drawing coordinate back through the canvas transform at both edges.
+{
+  const source = fs.readFileSync('iso-scene.js','utf8');
+  const fn = source.slice(source.indexOf('function bubbleCenter('),source.indexOf('function atLabel('));
+  for (const k of [1,.75,.5,.25]) for (const x of [10,390]) {
+    const cx = vm.runInNewContext(fn+';bubbleCenter(x,100)',{x,view:[0,400],labelScale:()=>k,clamp:(v,l,h)=>Math.min(h,Math.max(l,v))});
+    const center = x + (cx-x)*k;
+    assert(center >= 106*k-1e-8 && center <= 400-106*k+1e-8);
+  }
+}
 function boot(save, pixelCanvas, more = {}) {
   const els = {}, calls = [], said = [], timers = [], db = { ...more.db, ...(save ? { rift_bistro_v7: JSON.stringify(save) } : {}) };
   const labelSizes = [], scales = []; let scale = 1;

@@ -1096,6 +1096,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Over a waiter who calls guests in: how many more come.
     // Keep the world anchor, cancel only the camera magnification of the overlay.
     const labelScale = () => fit / zoom;
+    // Clamp in view space, then invert the scale around the actor before drawing.
+    function bubbleCenter(x, half) {
+      const k = labelScale(), margin = (half + 6) * k;
+      return x + (clamp(x, view[0] + margin, view[1] - margin) - x) / k;
+    }
     function atLabel(x, y, draw) {
       const k = labelScale();
       if (k === 1) return draw();
@@ -1636,7 +1641,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     function shoutOut(x, y, text) {
       c.font = 'bold 25px sans-serif'; c.textAlign = 'center';
       const CLOSE = String.fromCharCode(0x300d), lines = text.split('\n').map(q => { let t = Array.from(q); while (t.length > 3 && c.measureText(t.join('')).width > 340) t = t.slice(0, t.at(-2) === '…' ? -3 : -2).concat('…', q.endsWith(CLOSE) ? CLOSE : ''); return t.join(''); });
-      const half = Math.max(...lines.map(q => c.measureText(q).width)) / 2 + 16, h = lines.length * 30 + 14, cx = clamp(x, view[0] + (half + 6)*labelScale(), view[1] - (half + 6)*labelScale());
+      const half = Math.max(...lines.map(q => c.measureText(q).width)) / 2 + 16, h = lines.length * 30 + 14, cx = bubbleCenter(x, half);
       c.fillStyle = '#ffe2a8'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
       c.beginPath(); c.roundRect(cx - half, y - h - 2, half * 2, h, 14); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x - 9, y - 4); c.lineTo(x, y + 9); c.lineTo(x + 9, y - 4); c.fill(); c.stroke();
@@ -1650,7 +1655,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (c.measureText(say()).width > 300) {
         while (dish.length > 1 && c.measureText(say()).width > 300) dish = dish.slice(0, dish.at(-1) === '…' ? -2 : -1).concat('…');
       }
-      const text = say(), half = c.measureText(text).width / 2 + 14, cx = clamp(x, view[0] + (half + 6)*labelScale(), view[1] - (half + 6)*labelScale());
+      const text = say(), half = c.measureText(text).width / 2 + 14, cx = bubbleCenter(x, half);
       c.fillStyle = '#fff6e4'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
       c.beginPath(); c.roundRect(cx - half, y - 44, half * 2, 42, 14); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(x - 8, y - 3.5); c.lineTo(x, y + 9); c.lineTo(x + 8, y - 3.5); c.fill(); c.stroke();
@@ -2603,7 +2608,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       for (const [x, y, name] of orders.sort((a, b) => b[1] - a[1])) {
         let top = y;
         const half = Math.min(164, (Array.from(String(name || '')).length + 5) * 12.5 + 14);
-        const onSign = () => mySign && Math.abs(mySign.x - x) < half + 26 && top + 9 > mySign.y - 157 && top - 44 < mySign.y - 104;   // nobody's order hides our sign
+        const onSign = () => mySign && Math.abs(mySign.x - x) < (half + 26)*labelScale() && top + 9*labelScale() > mySign.y - 107 - 50*labelScale() && top - 44*labelScale() < mySign.y - 107 + 3*labelScale();   // nobody's order hides our sign
         while (onSign() || taken.some(([tx, ty]) => Math.abs(tx - x) < 300*labelScale() && Math.abs(ty - top) < 48*labelScale())) top -= 6;
         taken.push([x, top]); atLabel(x, top, () => speak(x, top, name));
       }

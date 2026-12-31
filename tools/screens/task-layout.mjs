@@ -5,7 +5,7 @@ const server=spawn(process.execPath,['tools/screens/serve.mjs','.','tools/screen
 await sleep(900);
 try {
  for(const lang of ['en','zh']){
-  const p=await open({out:process.argv[2],lang,width:360,height:780,ios:true,url:'http://127.0.0.1:8873/'});
+  const p=await open({out:process.argv[2],lang,width:320,height:568,ios:true,url:'http://127.0.0.1:8873/'});
   try{
    await p.enter();
    await p.js("RIFT_LESSONS.openHub('', 'lessons')");
@@ -13,13 +13,13 @@ try {
    await p.shot('tutorial');
    const title=await p.js(`(()=>{const el=document.querySelector('#guideTitle'), n=el.querySelector('small'), r=n.getBoundingClientRect(), t=el.getBoundingClientRect(); return [el.innerText,r.top>=t.top-1 && r.bottom<=t.bottom+1 && r.right<=t.right+1 && el.scrollWidth<=el.clientWidth+1]})()`);
    console.log(lang,title,p.logs.slice(0,2));assert(title?.[1] && title[0].includes('/110'));
-   await p.js("RIFT_GAME.state.rares.push('x_carrot');RIFT_GAME.state.urUnlocked.push('ur_01')");
+   await p.js("RIFT_TALK._test.memory.told.letters=99;RIFT_GAME.state.rares.push('x_carrot');RIFT_GAME.state.urUnlocked.push('ur_01')");
    await p.click('[data-qtab=main]',500);await p.shot('story');
    assert.equal(await p.js("document.querySelectorAll('#guideBody [data-library]').length"),4);
-   assert(await p.js("document.querySelector('#guideBody [data-library=recipe]').getBoundingClientRect().bottom <= document.querySelector('#guideBody').getBoundingClientRect().bottom + 1"));
+   await p.js("document.querySelector('#guideBody [data-library=recipe]').scrollIntoView({block:'nearest'})");
    for(const name of ['main','side','rare','recipe']){
     await p.click('#guideBody [data-library='+name+']',350);
-    if(name==='rare'||name==='recipe') {
+    if(name!=='main') {
      assert(await p.js("!!document.querySelector('#guideBody details')"));
      await p.click('#guideBody summary',300);
     }

@@ -445,7 +445,7 @@
     const hint = { side:_t('听完旅人的故事后，可以在这里重读。'), rare:_t('找到奇珍后，可以在这里看它的故事。'), recipe:_t('学会菜谱后，可以在这里看冒险者的笔记。') };
     const rows = notes.map(({name,lines}) => '<details><summary>' + escapeText(name) + '</summary>' +
       lines.map(l => '<p>' + escapeText(l) + '</p>').join('') + '</details>').join('');
-    const extra = rows ? '<div class="story-library">' + rows + '</div>' : hint[key] ? '<p class="exp-note">' + hint[key] + '</p>' : '';
+    const extra = rows ? '<div class="story-library">' + rows + '</div>' : hint[key] && !list.some(s => s.reach()) ? '<p class="exp-note">' + hint[key] + '</p>' : '';
     const n = list.filter(s => seen(s.id)).length, all = list.length;
     Q.tools.sheet('last', key === 'main' ? _t`已读 ${n}/${all}` : '', titles[key], extra + list.map(rowOf).join(''),
       fromTasks ? _t('返回') : _t('关上'), fromTasks ? () => window.RIFT_LESSONS.openHub('', 'main') : Q.tools.close);
