@@ -9039,7 +9039,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
   });
 
-  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, seeQuestNews, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
+  const { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick } = (() => {
   // ---- Cruise quests on screen. Rules and the record: quests.js. Every place that shows them reads state.quests through here:
   // the task page (lessons.js), the cruise key and its list, the departure card, the task bar (guide.js), 今日来访 and the live view.
   const QUEST_NAMES = [_t('老矿工'), _t('粉发姑娘'), _t('白机器人'), _t('紫斗篷'), _t('草帽爷爷'), _t('雨衣孩子'), _t('修车姐姐'), _t('飞行员'), _t('织披风的人'), _t('包头巾商人'), _t('送货机器人'), _t('辫子女孩'), _t('朋克青年'), _t('披肩奶奶'), _t('宇航员'), _t('黄围巾养花人'), _t('地图机器人')];   // by picture, from 1
@@ -9151,22 +9151,43 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- The 委托 tab of the task page (lessons.js draws the page round it).
   function questPage() {
     const q = state.quests, now = Date.now(), going = QU.taken(state), full = going.length + Object.keys(q.ask).length >= QU.MOST;
+    const asking = Object.entries(q.ask).filter(([id, a]) => QU.byId[id] && !a.card).map(([id]) => id);
     const waiting = q.wait.filter(id => QU.byId[id] && (full || q.later[id] > now)), done = q.done.filter(id => QU.byId[id]);
     const block = (title, rows) => rows.length ? `<section class="quest-zone"><h3>${title}</h3>${rows.join('')}</section>` : '';
-    return (block(_t`进行中（最多 ${QU.MOST} 条）`, going.map(id => `<div class="quest-line">${questLine(id)}<button class="pill-btn ${q.track === id && !q.barOff ? 'ok' : 'amber'}" data-qtrack="${id}">${q.track === id && !q.barOff ? _t('追踪中') : _t('追踪')}</button></div>`))
+    return (block(_t('正在找你'), asking.map(id => `<button class="quest-line visit-row" data-qvisit="${id}">${questFace(questGiver(id), 30)}<span><b>${questName(questGiver(id))} · ${_t('有事相托')}</b><small>${_t('点此叫来对话')}</small></span></button>`))
+      + block(_t`进行中（最多 ${QU.MOST} 条）`, going.map(id => `<div class="quest-line"><button class="quest-open" data-qread="${id}">${questLine(id)}</button><button class="pill-btn ${q.track === id && !q.barOff ? 'ok' : 'amber'}" data-qtrack="${id}">${q.track === id && !q.barOff ? _t('追踪中') : _t('追踪')}</button></div>`))
       + block(_t('等候'), waiting.map(id => `<div class="quest-line">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${full ? _t`身上满 ${QU.MOST} 条，空出来就来` : _t('过一阵子会再来')}</small></span></div>`))
-      + (done.length && (going.length || waiting.length) ? '<hr class="quest-divider">' : '')
+      + (done.length && (asking.length || going.length || waiting.length) ? '<hr class="quest-divider">' : '')
       + block(_t('已完成的委托'), done.map(id => `<button class="quest-line" data-qread="${id}">${questFace(questGiver(id), 30)}<span><b>${questTitle(id)}</b><small>${_t('点开重读')}</small></span></button>`)))
       || `<p class="exp-note">${_t('现在没有人托你办事。在店里听客人讲故事，或出去巡航，会遇到。')}</p>`;
   }
-  // Everything that was said about one that is done, to read again.
+  const questStatus = id => state.quests.on[id] ? _t`进行中 ${questNo(id)}` : _t('已帮过');
+  // Everything that was said so far (ongoing: ask + completed clues + current goal; done: full record).
   function questRecord(id) {
     const q = QU.byId[id], part = (who, lines) => `<section class="quest-zone"><h3>${questFace(who, 26)} ${questName(who)}</h3>${lines.map(l => `<p>${QU.t(l)}</p>`).join('')}</section>`;
+    const on = state.quests.on[id];
+    if (on) {
+      const did = q.steps.slice(0, on.step || 0), next = QU.stepOf(state, id);
+      return part(q.ask.who, q.ask.lines)
+        + (did.length ? `<section class="quest-zone"><h3>${_t('已查到的线索')}</h3>${did.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` : '')
+        + `<section class="quest-zone"><h3>${_t('当前目标')}</h3><p>${questNext(id)}</p>${next?.see ? `<p class="quest-clue">${QU.t(next.see)}</p>` : ''}</section>`;
+    }
     return part(q.ask.who, q.ask.lines) + `<section class="quest-zone">${q.steps.map(s => `<p class="quest-did">${QU.t(s.done)}</p>`).join('')}</section>` + part(q.thanks.who, q.thanks.lines);
   }
   function seeQuestNews() { if (QU && state.quests.news.length) { state.quests.news = []; saveState(); } }
 
-  // ---- 今日来访, on the daily page.
+  // ---- 今日来访, on the daily page (and summoned directly from the 委托 tab).
+  function summonVisitor(id) {
+    if (state.shut) { toast(_t('餐厅打烊中，开店后访客就会来')); return; }
+    const v = QU.visits(state, Date.now()).find(x => x.id === id);
+    visitorAway = 0; visitorFirst = id;
+    closeDrawer();
+    if (mainMode !== 'rest') setMainMode('rest');
+    if (v) {
+      const seated = state.seats.some(x => x && !x.me && x.spriteId === v.who);
+      toast(seated ? _t`${questName(v.who)} 正在店里坐着，点带微闪的客人对话` : _t`${questName(v.who)} 正往你这边走来，点带微闪的人物对话`);
+    }
+  }
   function questVisitsHtml() {
     if (!QU) return '';
     const list = QU.visits(state, Date.now());
@@ -9175,19 +9196,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `<div class="rep-box"><span>${_t('今日来访')}</span></div><div class="visit-list">${list.map(v => `<button class="quest-line visit-row" data-visit="${v.id}">${questFace(v.who, 34)}<span><b>${questName(v.who)} · ${v.kind === 'thanks' ? _t('来道谢') : _t('有事相托')}</b><small>${here === v.id ? _t('正在门口') : _t('你在店里时会来')}</small></span></button>`).join('')}</div>`;
   }
   function bindQuestVisits(body) {
-    body.querySelectorAll('[data-visit]').forEach(b => {
-      b.onclick = () => {
-        if (state.shut) { toast(_t('餐厅打烊中，开店后访客就会来')); return; }
-        const v = QU.visits(state, Date.now()).find(x => x.id === b.dataset.visit);
-        visitorAway = 0; visitorFirst = b.dataset.visit;
-        closeDrawer();
-        if (mainMode !== 'rest') setMainMode('rest');
-        if (v) {
-          const seated = state.seats.some(x => x && !x.me && x.spriteId === v.who);
-          toast(seated ? _t`${questName(v.who)} 正在店里坐着，点带微闪的客人对话` : _t`${questName(v.who)} 正往你这边走来，点带微闪的人物对话`);
-        }
-      };
-    });
+    body.querySelectorAll('[data-visit]').forEach(b => { b.onclick = () => summonVisitor(b.dataset.visit); });
   }
 
   // ---- The visitor of the live view, and the card with 「接下 / 以后再说」.
@@ -9245,7 +9254,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   if (QU) setInterval(questTick, 500);
 
-    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, seeQuestNews, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
+    return { questFace, questTitle, questGiver, questBar, pickQuest, markQuestHoles, questDone, questTrip, paintQuests, openQuestList, questPage, questRecord, questStatus, seeQuestNews, summonVisitor, questVisitsHtml, bindQuestVisits, questVisitor, visitorLeft, questTold, questHeard, questSaid, questTick };
   })();
   // The bosses of the fun week (art/fun-bosses.webp): cells of 400 in one row, in the order of RIFT_FUN.BOSSES. --cells: how many there are.
   const funIcon = i => { const n = window.RIFT_FUN.BOSSES.length; return `<span aria-hidden="true" class="game-sprite fun" style="--pos:${n > 1 ? i * 100 / (n - 1) : 0}% 0;--cells:${n}"></span>`; };
@@ -11037,7 +11046,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const floor = D.FLOORS[state.floor + 1];
     if (window.RIFT_LESSONS?.ready) add('[data-qtab="lessons"]', '#btnLessons', REST);
     if (QU) {
-      if (state.quests.news.length) add('[data-qtab="quest"]', '#btnLessons', REST);
+      if (state.quests.news.length || Object.entries(state.quests.ask).some(([id, a]) => QU.byId[id] && !a.card)) add('[data-qtab="quest"]', '#btnLessons', REST);
       if (QU.visits(state, Date.now()).length) inWindow('.visit-row', 'daily');
     }
     // A story of the diner that is not read yet: its row on the pages that list the quest, and its place in the list of stories.
@@ -11124,7 +11133,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
     questHeard, questSaid, questTold,
-    quests: QU && { page: questPage, record: questRecord, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
+    quests: QU && { page: questPage, record: questRecord, status: questStatus, summon: summonVisitor, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
       get news() { return state.quests.news.length; },
       picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,
       auto: () => { const id = !state.quests.barOff && QU.taken(state)[0]; return id ? questBar(id) : null; },

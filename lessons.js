@@ -376,7 +376,8 @@
     if ($('questRow')) $('questRow').onclick = () => window.RIFT_GUIDE.openList();
     box.querySelectorAll('[data-lessons]').forEach(b => { b.onclick = () => openTopic(b.dataset.lessons); });
     box.querySelectorAll('[data-qtrack]').forEach(b => { b.onclick = () => { const at = box.scrollTop; quests.pick(b.dataset.qtrack); openHub('', 'quest'); box.scrollTop = at; }; });
-    box.querySelectorAll('[data-qread]').forEach(b => { b.onclick = () => Q.sheet('guest', _t('已帮过'), quests.title(b.dataset.qread), quests.record(b.dataset.qread), _t('返回'), () => openHub('', 'quest'), '', null, Q.close); });
+    box.querySelectorAll('[data-qread]').forEach(b => { b.onclick = () => Q.sheet('guest', quests.status ? quests.status(b.dataset.qread) : _t('已帮过'), quests.title(b.dataset.qread), quests.record(b.dataset.qread), _t('返回'), () => openHub('', 'quest'), '', null, Q.close); });
+    box.querySelectorAll('[data-qvisit]').forEach(b => { b.onclick = () => { Q.close(); quests.summon?.(b.dataset.qvisit); }; });
     if (hubTab === 'quest') quests?.seen();
   }
 
