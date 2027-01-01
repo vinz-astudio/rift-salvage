@@ -59,10 +59,14 @@ function changed(base){
 // Focused check map: every business src/app partition and non-core runtime file runs only relevant checks
 // (plus tests/code.cjs & tests/impact.cjs). Only FULL_ONLY (shared core, save migration, sync, CI harness)
 // and unknown files or hand-edited app.js return null -> full-suite fallback.
+// Numbers and save conversions: every unit test, the art checks and the old saves, without the browser playthroughs (the owner's choice, 2027-01-01).
+export const DATA_SAVE = [
+ 'data.js','items-extra.js','recipes-ur.js','src/app/05-defaults-migration.js','src/app/15-save-sync-marks.js'
+];
+const dataSaveSet = new Set(DATA_SAVE);
 export const FULL_ONLY = [
- 'data.js','items-extra.js','recipes-ur.js','cloud-sync.js',
- 'src/app/05-defaults-migration.js','src/app/15-save-sync-marks.js','src/app/C5-cloud-sync.js',
- 'tools/check.mjs','tools/impact.mjs','tools/parts.mjs','tools/smoke.mjs',
+ 'cloud-sync.js','src/app/C5-cloud-sync.js',
+ 'tools/check.mjs','tools/impact.mjs','tools/parts.mjs','tools/smoke.mjs','tools/smoke-saves.mjs',
  'tools/screens/cdp.mjs','tools/screens/serve.mjs','tools/screens/mock-cloud.js','tools/screens/drive-all.mjs',
  '.github/workflows/check.yml',
  'tests/saves/older.cjs'
@@ -147,7 +151,7 @@ function testsFor(f){
  if(f.startsWith('fonts/'))return ['tests/version.cjs','tests/install.cjs'];
  if(/^tests\/[\w-]+\.cjs$/.test(f) && fs.existsSync(f))return [f];
  if(/^tests\/rules\/[\w-]+\.mjs$/.test(f))return ['tests/duel.cjs'];
- if(/^tests\/saves\/[\w.-]+\.json$/.test(f))return ['tests/v12.cjs','tools/smoke.mjs'];
+ if(/^tests\/saves\/[\w.-]+\.json$/.test(f))return ['tests/v12.cjs','tools/smoke-saves.mjs'];
  if(f.startsWith('tools/screens/') || STANDALONE_TOOLS.has(f))return [];
  return null;
 }
@@ -158,7 +162,7 @@ export function focused(diff){
  if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')))return null;
  const out=new Set(['tests/code.cjs','tests/impact.cjs']);
  for(const f of input){
-  const mapped=testsFor(f);
+  const mapped=dataSaveSet.has(f)?[...suites,...ART_TESTS,'tools/smoke-saves.mjs']:testsFor(f);
   if(mapped===null)return null;
   for(const t of mapped)out.add(t);
  }

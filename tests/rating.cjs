@@ -42,6 +42,8 @@ const times = (n, f) => { for (let i = 0; i < n; i++) f(i); };
   reset({ layout: [{ id: 'f_rust_cat', x: 0, y: 0 }, { id: 'f_rust_cat', x: 1, y: 0 }, { id: 'f_scrap_table', x: 2, y: 2 }] });
   assert.equal(g.decor(), 5, 'the same piece twice counts once'); assert.equal(g.readRating().decor, 2.5);
   const was = s.front.styleId; s.front.styleId = 'neon'; assert.equal(g.decor(), 8, 'the front counts'); s.front.styleId = was;
+  s.layout = [{ id: 'f_dark_candles', x: 0, y: 0 }, { id: 'f_dark_candles', x: 1, y: 0 }, { id: 'f_abyss_altar', x: 2, y: 0 }];
+  assert.equal(g.decor(), 5, 'dark indoor furniture counts once per kind');
   s.layout = D.FURNITURE.filter(f => f.repBonus).map(f => ({ id: f.id, x: 0, y: 0 })); assert(g.decor() > 40); assert.equal(g.readRating().decor, 20);
   assert(D.FURNITURE.find(f => f.id === 'f_rust_cat').bonusText.includes('装潢 +5'));
 }

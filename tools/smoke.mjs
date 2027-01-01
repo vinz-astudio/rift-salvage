@@ -1,5 +1,6 @@
 // Plays the real game in a headless Chrome and fails on any script error, missing file or key that is not there.
 //   node tools/smoke.mjs            needs Chrome (another place: CHROME=/path/to/chrome)
+//   node tools/smoke-saves.mjs      the old saves only (part 2), for changes to numbers and to save conversions
 // 1. A new player: every page opened, one fight.
 // 2. Old saves (tests/saves, written by the versions they are named after): each loads, and nobody loses gold, fame, goods, dishes, staff or furniture.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ const game = async (name, play) => {
   faults.push(...new Set(p.logs.map(l => `${name}: ${l.slice(0, 500)}`))); await p.close(); console.log(name, 'done');
   if (fs.readdirSync(out).length) faults.push(`${name}: the browser left files in ${out}`);
 };
-await game('new player', async (p, press) => {
+if (process.env.SMOKE !== 'saves') await game('new player', async (p, press) => {
   await p.enter(false);
   // Features open one at a time: a new diner shows none of the keys of a closed one. Then everything is opened, for the rest of this tour.
   const early = ['btnDuel', 'btnFriends', 'btnRankDiner', 'btnFarm', 'btnModeMap', 'btnMenu', 'btnKitchen'], shown = () => p.js(`${JSON.stringify(early)}.filter(id => document.getElementById(id)?.offsetParent).join()`);
