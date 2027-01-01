@@ -10472,7 +10472,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       root.style.setProperty('--foot', dock.offsetHeight + 'px');
       root.style.setProperty('--dock', dock.offsetHeight + bar.offsetHeight + 'px');
       root.style.setProperty('--build', build.offsetHeight + 'px');
-      root.style.setProperty('--col', $('app').offsetWidth / 2 + 'px');
+      root.style.setProperty('--col', Math.min(430, $('app').offsetWidth / 2) + 'px');
     });
     for (const el of [dock, bar, build, $('app')]) sizes.observe(el, { box: 'border-box' });
   }

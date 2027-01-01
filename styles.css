@@ -4233,28 +4233,29 @@ button.quest-line{cursor:pointer}
 .cover-screen:not(.hidden)~#socialModal{z-index:61}
 #socialModal:has(#socialTabs[data-page=move]) .help-btn{display:none}
 
-/* Two columns: a computer with a wide window (html.wide, seatColumns in src/app/B5-modes-windows.js). The diner on the left, all else on the right. */
-html.wide { --vw:calc(var(--col,680px) / 100); }
+/* Two columns: a computer with a wide window (html.wide, seatColumns in src/app/B5-modes-windows.js). The diner on the left, all else on the right,
+   no wider than a large phone (--col): posters, fights and cards are drawn for a phone, and the room left over is the diner's. */
+html.wide { --vw:calc(var(--col,430px) / 100); }
 html.wide .app { max-width:1360px; }
-html.wide .main-stage > .rest-view { position:absolute; left:0; top:0; bottom:0; width:50%; box-sizing:border-box; border-right:4px solid #08060c; }
-html.wide .main-stage > :is(.ar-view,.farm-view,.adv-view,.codex-view) { margin-left:50%; margin-bottom:var(--dock,0px); }
-html.wide .drawer { left:50%; bottom:var(--dock,0px); }
-html.wide .bottom-dock { position:absolute; right:0; bottom:0; width:50%; box-sizing:border-box; }
-html.wide .guide-bar, html.wide .key-wrap:has(> .guide-bar) { position:absolute; right:0; bottom:var(--foot,0px); width:50%; }
+html.wide .main-stage > .rest-view { position:absolute; left:0; top:0; bottom:0; right:var(--col,430px); box-sizing:border-box; border-right:4px solid #08060c; }
+html.wide .main-stage > :is(.ar-view,.farm-view,.adv-view,.codex-view) { margin-left:calc(100% - var(--col,430px)); margin-bottom:var(--dock,0px); }
+html.wide .drawer { left:calc(100% - var(--col,430px)); bottom:var(--dock,0px); }
+html.wide .bottom-dock { position:absolute; right:0; bottom:0; width:var(--col,430px); box-sizing:border-box; }
+html.wide .guide-bar, html.wide .key-wrap:has(> .guide-bar) { position:absolute; right:0; bottom:var(--foot,0px); width:var(--col,430px); }
 html.wide #app:has(#drawer #tabRest.on) #closeDrawer { visibility:hidden; }
-html.wide :is(.merchant-modal,.ask-modal,.duel-stage) { left:50%; top:var(--bar,47px); }
+html.wide :is(.merchant-modal,.ask-modal,.duel-stage) { left:calc(100% - var(--col,430px)); top:var(--bar,47px); }
 html.wide #app .cover-screen:not(.hidden) ~ :is(.merchant-modal,.ask-modal) { left:0; top:0; }
-html.wide #app .toast { left:75%; max-width:calc(50% - 24px); }
+html.wide #app .toast { left:calc(100% - var(--col,430px) / 2); max-width:calc(var(--col,430px) - 24px); }
 html.wide #app .cover-screen:not(.hidden) ~ .toast { left:50%; max-width:calc(100% - 24px); }
-html.wide .away-card { left:25%; }
-html.wide .live-log { right:calc(50% + 10px); }
-html.wide .adv-view .adv-card.settle:not([hidden]) { left:calc(50% + var(--col) / 2); }
+html.wide .away-card { left:calc(50% - var(--col,430px) / 2); }
+html.wide .live-log { right:calc(var(--col,430px) + 10px); }
+html.wide .adv-view .adv-card.settle:not([hidden]) { left:calc(100% - var(--col,430px) / 2); }
 #accountModal .key-set .pill-btn { min-width:88px; min-height:44px; }
 /* The cover is a tall picture: shown whole in the middle. */
 html.wide .cover-screen { background-size:auto 100%; }
 html.wide #coverCanvas { object-fit:contain; }
 /* Furniture is placed on the left, under the picture. The right column waits, dimmed; it also waits while another diner is visited. */
-html.wide .build-panel { position:absolute; left:0; bottom:0; width:50%; }
+html.wide .build-panel { position:absolute; left:0; bottom:0; right:var(--col,430px); }
 html.wide #app.building .main-stage > .rest-view { bottom:var(--build,0px); }
 html.wide #app.building .bottom-dock { display:flex !important; }
 html.wide #app.building :is(.drawer,.bottom-dock) { filter:brightness(.4); pointer-events:none; }

@@ -278,7 +278,7 @@
     if (!sheets) { if (now >= again) { again = now + 20000; load().catch(() => {}); } return null; }
     let one = minis.get(dish);
     if (!one || one.look !== dish.look) minis.set(dish, one = { look: dish.look });
-    const key = empty ? 'empty' : 'full';
+    const key = (empty ? 'empty' : 'full') + S;          // each size asked for is painted once
     if (!one[key] && now >= rested) {
       const cv = document.createElement('canvas');
       paint(cv, { ...describe({ ...dish, methods: dish.methods?.length ? dish.methods : methods }, D()), ...(empty ? { empty, broth: null, sauce: null, bits: null, top: null } : {}) }, S);
