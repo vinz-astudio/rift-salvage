@@ -200,6 +200,40 @@ assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.foundDish(r.id)
 { const b = boot(); b.s.floor = lastFloor(b); b.T._test.play('f26'); for (let i = 0; i < 40; i++) b.T._test.next(); assert(!b.T._test.cur); assert(b.s.rares.includes('ur_rice'), 'read to the end: the gift is there'); }
 { const b = boot(); b.s.floor = lastFloor(b); b.s.urUnlocked.push('ur_rice'); b.T._test.play('f26'); b.T._test.close(); assert(!b.s.rares.includes('ur_rice'), 'owned: nothing is given'); assert.equal(b.s.urUnlocked.filter(x => x === 'ur_rice').length, 1); assert(plain(b.s.story.seen).includes('f26')); }
 
+// ---- Reviewing from the story list: "End" stays on the last line, alongside "Next" whenever another unlocked story follows.
+{ const b = boot(), T = b.T._test, { els } = b;
+  b.s.floor = 1; b.s.urUnlocked.push('ur_04', 'ur_30'); // unlocks open and f2, and the rare scenes r_lobster and r_cure (r_soup between them stays locked)
+  let closed = 0; T.play('open', () => closed++);
+  while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) {
+    assert.equal(els.storyMore.hidden, true);
+    T.next();
+  }
+  assert.equal(els.storyNext.textContent, '完');
+  assert.equal(els.storyMore.hidden, true, 'non-review play never shows Next story');
+  T.next(); assert.equal(closed, 1);
+
+  T.replay('open');
+  assert.equal(els.storyNext.textContent, '下一步');
+  assert.equal(els.storyMore.hidden, true, 'hidden before the last line');
+  while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
+  assert.equal(els.storyNext.textContent, '完');
+  assert.equal(els.storyMore.hidden, false);
+  assert.equal(els.storyMore.textContent, '下一篇');
+  T.more();
+  assert.equal(T.cur.s.id, 'f2', 'advances to the next unlocked story in list order');
+  while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
+  assert.equal(els.storyMore.hidden, true, 'the next story stays on the same page of the list');
+  T.next(); assert(!T.cur);
+  T.replay('r_lobster'); assert.equal(els.storyMore.hidden, true);
+  while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
+  assert.equal(els.storyMore.hidden, false);
+  T.more();
+  assert.equal(T.cur.s.id, 'r_cure', 'skips locked scenes in between');
+  while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
+  assert.equal(els.storyNext.textContent, '完');
+  assert.equal(els.storyMore.hidden, true, 'last unlocked story hides Next story');
+  T.next(); assert(!T.cur); }
+
 // ---- Who found the rice by luck in an old version is told nothing early: the end comes at the last floor, without a second gift.
 { const b = boot(); b.s.story.seen = ['open']; b.s.urUnlocked.push('ur_rice'); assert.deepEqual(drain(b), []); assert.equal(b.T.sceneOf('ur_rice'), null); assert(!ids.includes('r_rice')); }
 

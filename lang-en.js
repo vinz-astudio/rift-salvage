@@ -4762,6 +4762,7 @@ window.RIFT_EN = {
   "老厨师": "Old chef",
   "跳过": "Skip",
   "完": "End",
+  "下一篇": "Next",
   "下一步": "Next",
   "？": "?",
   "废土轶事": "Wasteland Notes",
