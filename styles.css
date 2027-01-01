@@ -1059,7 +1059,9 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .head-tag { flex:0 1 auto; min-width:0; min-height:30px; display:flex; align-items:center; gap:7px; padding:3px 10px; border:1px solid #c38450; border-radius:12px; background:#271d2de6; color:#ffe6b7;
   font-size:13px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
 .head-tag:empty { display:none; }
-@media (max-width:359px) { .ar-top-strip { gap:4px; } .ar-top-strip .head-tag { padding-inline:5px; font-size:10.5px; } .ar-top-strip .corner-keys { gap:4px; } }
+@media (max-width:360px) { .scene-head { gap:4px; padding-right:6px; } .scene-head .head-tag { gap:4px; padding-inline:5px; font-size:11px; } .scene-head .corner-keys { gap:3px; } .scene-head .corner-key { min-width:44px; } }
+/* A narrow phone with all four keys of a cruise (the camera failed): the recipe chance gives way. */
+@media (max-width:374px) { .ar-top-strip:has(#btnRetryCam:not(.hidden)):has(#btnReturnCruise:not([hidden])) .head-tag { display:none; } }
 /* The name of the diner, below that row. */
 /* A painted board (art/sign-*.webp, 768 x 256: 250 px of emblem, a plain part that is stretched to the name, 143 px of end). --h: its height on the screen; the same board hangs large over a diner we visit. */
 .sign-spot { position:absolute; left:4px; top:54px; z-index:3; display:flex; max-width:calc(100% - 8px); }
@@ -1111,7 +1113,8 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 #orderBadge,#friendBadge { background:#f03e3e; color:#fff; }
 @media(max-height:730px) {
   .top-bar { padding-block:var(--safe-top) 0; }
-  .me-box { --me:46px; margin-top:0; }
+  :root { --me:46px; }
+  .me-box { margin-top:0; }
   .mode-btn { min-height:46px; --icon:25px; }
   .sub-btn { min-height:40px; --icon:21px; }
   .live-ticker { padding-block:3px; }
@@ -1511,7 +1514,12 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .rank-mine .face{margin-left:4px}
 .rank .face{margin-right:3px}
 .duel-vs-face{padding:8px}
-body:has(.me-box .frame-pic) .help-btn[data-help="@stage"]{position:relative;top:6px}   /* the longest frames hang a few pixels onto the row below */
+/* The face and its frame hang over the row below (.scene-head, and the head of a full-height window): that row starts right of
+   them, on every page, with or without a frame. --me-room: the left edge of the screen to the first thing in the row. */
+.scene-head,.drawer .drawer-head{--me-room:calc(var(--me,54px) * 1.31 + 6px)}
+.scene-head{padding-left:var(--me-room)}
+.visit-sign{top:calc(var(--me,54px) * .55)}      /* the big sign of a diner we visit hangs below the face */
+.drawer .drawer-head{padding-left:calc(var(--me-room) - 8px)}
 .medals{display:inline-flex;gap:6px;flex:none}
 .frame-only{vertical-align:middle;margin:5px}
 .prize-chip .frame-only{margin:4px}
@@ -1679,6 +1687,7 @@ html:not(.gm-account) .gm-tab,html:not(.gm-account) .key-wrap:has(> .gm-tab),htm
 .codex-bar b,.codex-bar small{min-width:0;overflow:hidden;text-overflow:ellipsis} .codex-bar b{flex:none;font-size:13px} .codex-bar small{flex:0 1 auto;font-size:11px;opacity:.75}
 .codex-bar em{flex:none;margin-left:auto;font-style:normal;font-weight:800;font-size:15px;color:#ffc85a}
 .codex-bar > i{--p:0;display:block;height:10px;margin-top:3px;border:1px solid #7c5738;border-radius:6px;background:linear-gradient(90deg,#d9822e,#ffc85a) 0 0/calc(var(--p)*1%) 100% no-repeat #120d15;transition:background-size .3s}
+@media (max-width:360px){.codex-bar small{display:none}}      /* no room for the count of pieces beside the face */
 .codex-bar.full > i{background-image:linear-gradient(90deg,#4f9a5b,#8fd98a)} .codex-bar.full em{color:#8fd98a}
 @media (prefers-reduced-motion:reduce){.codex-bar > i{transition:none}}
 .codex-find{display:flex;gap:6px;margin:6px 0}
@@ -2627,7 +2636,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 @media(max-width:360px) {
   #btnMail { min-width:32px; --icon:25px; }
   #btnAccount { min-width:32px; }
-  .me-box { --me:44px; }
+  :root { --me:44px; }
   #missions #raidEvent .event-foot { gap:6px; } .event-foot > em { padding-inline:14px; } #missions #raidEvent .raid-medals { gap:1px; padding-inline:5px; }
   .event-goals .event-goal { padding-inline:2px; } .event-goal b { font-size:13px; }
   .social-btn { padding-inline:6px 8px; font-size:13px; }
