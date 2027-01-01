@@ -202,7 +202,7 @@ assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.foundDish(r.id)
 
 // ---- Reviewing from the story list: "End" stays on the last line, alongside "Next" whenever another unlocked story follows.
 { const b = boot(), T = b.T._test, { els } = b;
-  b.s.floor = 1; b.s.urUnlocked.push('ur_04'); // unlocks open, f2, and r_lobster (with locked scenes in between)
+  b.s.floor = 1; b.s.urUnlocked.push('ur_04', 'ur_30'); // unlocks open and f2, and the rare scenes r_lobster and r_cure (r_soup between them stays locked)
   let closed = 0; T.play('open', () => closed++);
   while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) {
     assert.equal(els.storyMore.hidden, true);
@@ -222,9 +222,13 @@ assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.foundDish(r.id)
   T.more();
   assert.equal(T.cur.s.id, 'f2', 'advances to the next unlocked story in list order');
   while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
+  assert.equal(els.storyMore.hidden, true, 'the next story stays on the same page of the list');
+  T.next(); assert(!T.cur);
+  T.replay('r_lobster'); assert.equal(els.storyMore.hidden, true);
+  while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
   assert.equal(els.storyMore.hidden, false);
   T.more();
-  assert.equal(T.cur.s.id, 'r_lobster', 'skips locked scenes in between');
+  assert.equal(T.cur.s.id, 'r_cure', 'skips locked scenes in between');
   while (T.cur && !(T.cur.p === T.cur.s.pics.length - 1 && T.cur.i === T.cur.s.pics[T.cur.p][1].length - 1)) T.next();
   assert.equal(els.storyNext.textContent, '完');
   assert.equal(els.storyMore.hidden, true, 'last unlocked story hides Next story');
