@@ -1276,6 +1276,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     noPoison: .15, noSmell: .35,        // pollution left of an item once its poison or smell was cancelled
     six: { kinds: 3, tier: 3, near: .95, dirt: 8, ways: 3 }   // see labSix
   };
+  // The lab opens in five steps (owner, 2027-01-01): 1 heat, 2 seasoning, 3 heating techniques and textures, 4 several steps and the
+  // techniques without fire, 5 traits and pollution. A step is left by the dish just served (`by`), or else by the count of dishes made
+  // since the lab opened (`made`). A rule that has not opened never costs anything: see `rules` in labRange and evaluateDish.
+  const LAB_STEPS = [
+    { by: d => d.edibleStars >= 2, made: 3 },
+    { by: d => d.edibleStars >= 3, made: 6 },
+    { by: d => d.edibleStars >= 3 && d.methods.includes('boil'), made: 10 },
+    { by: d => d.edibleStars >= 4, made: 15 }
+  ];
+  const LAB_ALL = LAB_STEPS.length + 1;
+  const labRules = step => ({ tex: step >= 3, traits: step >= 5 });
+  const EVERY_RULE = labRules(LAB_ALL);
   const FLAVORS = { S: _t('酸'), W: _t('甜'), B: _t('苦'), H: _t('辣'), T: _t('咸'), O: _t('油'), N: _t('麻') };
   const TEXTURES = { c: _t('焦'), h: _t('硬'), r: _t('脆'), d: _t('干'), e: _t('弹'), g: _t('糯'), s: _t('软'), w: _t('湿') };
   const TRAITS = { p: _t('带毒'), n: _t('带麻'), m: _t('味重'), P: _t('祛毒'), M: _t('祛腥'), N: _t('消麻'),
@@ -1400,8 +1412,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return pairs;
   }
   // What the whole pot shares: flavours, strong smells and what numbs. A burnt seasoning has no flavour left, good or bad.
-  function labAir(pot) {
-    const flav = {}, having = t => [...new Set(pot.filter(it => labTraits(it).includes(t)).map(it => it.id))];
+  function labAir(pot, rules = EVERY_RULE) {
+    const flav = {}, having = t => rules.traits ? [...new Set(pot.filter(it => labTraits(it).includes(t)).map(it => it.id))] : [];
     for (const it of pot.filter(x => isSpice(x.id) && labFresh(x))) for (const f of labFlavors(it)) {
       const size = LAB.spice + LAB.spiceTier * ITEMS[it.id].tier, was = flav[f] || { good: 0, bad: 0 };
       flav[f] = { good: Math.max(was.good, size), bad: Math.max(was.bad, size * LAB.wrong) };
@@ -1417,16 +1429,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The edible range of one item in this pot, with how many of its likes were met (`secret`: ones the codex keeps back) and how many clashed.
   // In char at the normal limit: a raised char limit moves range and best char up by the same factor (Vinz, 2026-12-26),
   // so the same place on the bar, and the same word for it, is always worth the same.
-  function labRange(it, air) {
+  function labRange(it, air, rules = EVERY_RULE) {
     const def = ITEMS[it.id], taste = tasteOf(it.id), known = knownTaste(it.id), out = { good: 0, secret: 0, bad: 0, finds: [] };
     let wide = 0;
     const count = (likes, open, key, good, bad) => {
-      if (!likes.includes(key)) { wide -= bad; out.bad++; } else if (good) { wide += good; out.good++; if (!open.includes(key)) { out.secret++; out.finds.push(key); } }
+      if (!likes.includes(key)) { if (bad) { wide -= bad; out.bad++; } } else if (good) { wide += good; out.good++; if (!open.includes(key)) { out.secret++; out.finds.push(key); } }
     };
     // An item without a row in the table keeps its plain range: nothing is known to suit or spoil it.
     if (!isSpice(it.id) && taste !== NO_TASTE) {
       for (const [f, { good, bad }] of Object.entries(labMeets(it.id, air))) count(taste.flav, known.flav, f, good, bad);
-      for (const [t, size] of Object.entries(labGained(it))) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, size * LAB.wrong);
+      for (const [t, size] of Object.entries(labGained(it))) if (!taste.own.includes(t)) count(taste.tex, known.tex, t, size, rules.tex ? size * LAB.wrong : 0);
       if (air.smelly.some(id => id !== it.id)) { wide -= LAB.smell; out.bad++; }
     }
     const [lo, hi] = def.edibleRange, best = def.ediblePeak;
@@ -1440,8 +1452,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return h < lo || h > hi ? 0 : Math.max(.25, 1 - Math.abs(h - ITEMS[it.id].ediblePeak) / (half * 1.4));
   }
   // Edible points of one item: none outside its range, more the closer to its best char and the more of its likes are met.
-  function ediblePoints(it, air = labAir([it])) {
-    const def = ITEMS[it.id], range = labRange(it, air), { good, bad } = range, ratio = labNear(it, range);
+  function ediblePoints(it, air = labAir([it]), rules = EVERY_RULE) {
+    const def = ITEMS[it.id], range = labRange(it, air, rules), { good, bad } = range, ratio = labNear(it, range);
     if (!ratio) return 0;
     const fit = tasteOf(it.id) === NO_TASTE ? 1 : Math.max(.3, Math.min(1, LAB.plain + LAB.match * good - LAB.clash * bad));
     return Math.round((def.cat === 'junk' ? LAB.junk : def.tier >= 2 ? LAB.fine : def.tier ? LAB.food : LAB.poor) * ratio * fit);
@@ -1462,17 +1474,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // `steps`: the techniques the dish went through; without them it stops at 5 stars. `almost`: one term short of the sixth.
   // Every piece of food counts, however many steps there were. A pot of nothing but seasonings is judged by the seasonings.
-  function evaluateDish(pot, steps = []) {
-    const air = labAir(pot), food = pot.some(it => !isSpice(it.id)) ? pot.filter(it => !isSpice(it.id)) : pot;
-    const pieces = food.reduce((n, it) => n + it.n, 0), edible = food.reduce((sum, it) => sum + ediblePoints(it, air) * it.n, 0) / (pieces || 1);
+  // `rules`: what has opened for this cook (labRules). Before the traits, a dish gets one skull at most, so nobody is poisoned by
+  // something they have not learnt about, and the sixth star waits.
+  function evaluateDish(pot, steps = [], rules = EVERY_RULE) {
+    const air = labAir(pot, rules), food = pot.some(it => !isSpice(it.id)) ? pot.filter(it => !isSpice(it.id)) : pot;
+    const pieces = food.reduce((n, it) => n + it.n, 0), edible = food.reduce((sum, it) => sum + ediblePoints(it, air, rules) * it.n, 0) / (pieces || 1);
     const pollution = Math.round(pot.reduce((sum, it) => sum + labPollution(it), 0)), fit = { good: 0, secret: 0, bad: 0 };
     // `secret` counts the new finds: likes the codex keeps back and the player has not found yet. `finds` names them once each: [food, letter].
     const finds = new Map();
-    for (const it of food) { const r = labRange(it, air); for (const k in fit) fit[k] += r[k]; for (const l of r.finds) finds.set(it.id + l, [it.id, l]); }
+    for (const it of food) { const r = labRange(it, air, rules); for (const k in fit) fit[k] += r[k]; for (const l of r.finds.filter(l => rules.tex || FLAVORS[l])) finds.set(it.id + l, [it.id, l]); }
     fit.finds = [...finds.values()]; fit.secret = fit.finds.length;
     const stars = v => Math.max(0, Math.min(5, Math.round(v)));
-    const edibleStars = stars(edible / LAB.star), short = edibleStars === 5 ? labSix(pot, steps, air, pollution) : 9;
-    return { edible, pollution, fit, edibleStars: short ? edibleStars : 6, almost: short === 1, darkStars: stars(pollution / LAB.dark) };
+    const edibleStars = stars(edible / LAB.star), short = edibleStars === 5 && rules.traits ? labSix(pot, steps, air, pollution) : 9;
+    return { edible, pollution, fit, edibleStars: short ? edibleStars : 6, almost: short === 1, darkStars: Math.min(rules.traits ? 5 : 1, stars(pollution / LAB.dark)) };
   }
 
   // ---- Factory: the slow and certain way to the materials of the map. Three ways to get one:
@@ -1746,6 +1760,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_SLOTS, EQUIP_ITEMS, RARES, CURIO_DROP, rarePic, KIT, kitPic, BOOK, bookPic, bookSprite, chestPic, chestIco, rollRandomEquip, PAN_SLOTS, STAT_CAPS, panTrait, panTraitsList, calcEquipStats, WEAPON_ATTACK, tenth, cutGear,
     FARM, FARM_RECIPES, growPlan, makePlan, drawList,
     stepsToLevel, analyzeFrameData, chooseCategoriesFromMath,
-    LAB, LAB_METHODS, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, texPair, texFits, texHome, labOwn, labTextures, labGained, labGives, labClash, labChanges, TEX_OPPOSITE, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
+    LAB, LAB_METHODS, LAB_STEPS, LAB_ALL, labRules, FLAVORS, TEXTURES, TRAITS, REMOVES, TASTE, tasteOf, knownTaste, hiddenLikes, useFinds, isSpice, labItem, labLimit, texPair, texFits, texHome, labOwn, labTextures, labGained, labGives, labClash, labChanges, TEX_OPPOSITE, labTraits, labFlavors, labFresh, labHeat, labOpposed, labCancel, labApply, labAir, labMeets, labRange, ediblePoints, evaluateDish
   };
 })(typeof window !== 'undefined' ? window : globalThis);

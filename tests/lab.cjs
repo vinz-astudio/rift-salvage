@@ -180,3 +180,20 @@ assert(cook([[['titan_bone'], 350], [['glacier_uni'], 80]]) > cook([[['titan_bon
   assert.equal(top, 4590); assert(at(6, 1) > at(5, 1) && at(6, 1) === at(6, 1, true)); assert(at(6, 2) <= top || at(6, 2) === at(5, 2)); assert.equal(at(6, 5), at(5, 5));
 }
 console.log('Hidden edible rules passed');
+
+// The five steps of the lab (D.LAB_STEPS): a rule that has not opened never costs anything.
+{ const early = D.labRules(1), mid = D.labRules(3);
+  const onFlame = ids => { const pot = ids.map(id => D.labItem(id)); D.labApply(pot, 'flame'); for (const it of pot) it.h = D.ITEMS[it.id].ediblePeak; return pot; };
+  // A strong smell narrows nothing before the traits, and the dish gets one skull at most.
+  { const pot = onFlame(['blue_corn', 'oil_clam']); assert(D.evaluateDish(pot, ['flame'], early).edible > D.evaluateDish(pot, ['flame']).edible, 'no smell yet');
+    const dirty = onFlame(['crow_wing', 'ash_salt']); assert(D.evaluateDish(dirty, ['flame']).darkStars >= 2); assert.equal(D.evaluateDish(dirty, ['flame'], mid).darkStars, 1, 'nobody is poisoned before pollution is taught'); }
+  // A texture it does not like costs nothing before step 3; one it likes counts all along.
+  { const pot = [D.labItem('jerky_beef')]; D.labApply(pot, 'grind'); pot[0].h = D.ITEMS.jerky_beef.ediblePeak;
+    assert(D.evaluateDish(pot, ['grind']).fit.bad > D.evaluateDish(pot, ['grind'], early).fit.bad);
+    assert.equal(D.evaluateDish(onFlame(['blue_corn']), ['flame'], early).fit.good, D.evaluateDish(onFlame(['blue_corn']), ['flame']).fit.good); }
+  // Each step is left by a dish that earns it, or by the count of dishes made.
+  const dish = (edibleStars, methods = ['flame']) => ({ edibleStars, methods });
+  assert.equal(D.LAB_STEPS.map(s => s.made).join(), '3,6,10,15');
+  assert(D.LAB_STEPS[0].by(dish(2)) && !D.LAB_STEPS[0].by(dish(1)) && D.LAB_STEPS[1].by(dish(3)) && !D.LAB_STEPS[2].by(dish(3)) && D.LAB_STEPS[2].by(dish(3, ['boil'])) && D.LAB_STEPS[3].by(dish(4)) && !D.LAB_STEPS[3].by(dish(3)));
+}
+console.log('Lab steps passed');

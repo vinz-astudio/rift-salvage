@@ -96,6 +96,7 @@
       if (!saved.story) parsed.story = { seen: [], v: 2, old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
+      if (!saved.labStep) delete parsed.labStep;   // begun before the steps of the lab: normalizeExplore gives it all of them if it had the lab
       if (!saved.paced) delete parsed.paced;   // begun before v14.32: nothing is paced, and nothing closes
       if (!('news' in saved)) delete parsed.news;   // a player from before this release: tellNews writes to the game mail
       if (!saved.quests) delete parsed.quests;   // a save from before the quests: normalizeExplore takes over the stories heard on this device

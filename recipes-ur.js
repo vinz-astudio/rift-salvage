@@ -427,6 +427,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     2: { furn: ['f_gas_range'] },
     3: { gear: ['iron_shovel'], energy: 4 },
     4: { gold: 300 },
-    lab: { items: { blue_corn: 8, deer_mushroom: 8, ash_salt: 8 } }
+    lab: { items: { blue_corn: 8, deer_mushroom: 8 } },
+    // What comes with each further step of the lab (D.LAB_STEPS).
+    lab2: { items: { ash_salt: 8 } },
+    lab3: { items: { ash_bamboo: 8 } },
+    lab4: { items: { blue_corn: 6, deer_mushroom: 6, ash_bamboo: 6 } },
+    lab5: { items: { salt_kelp: 8 } }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

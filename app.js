@@ -229,6 +229,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     paced: Date.now(),      // when the diner began, v14.32 or later: the first levels open one system each (D.FEATURE_LEVEL, D.PACE). loadState drops it for a save that has none: such a diner keeps all it had
+    labStep: 1,             // how far the dish lab has opened (D.LAB_STEPS); loadState drops it for a save that has none, so that normalizeExplore can tell
+    labMade: 0,             // dishes made since the lab opened, for the next step
     levelPacks: [],         // the packs of D.LEVEL_PACKS that were given ('1' to '4', 'lab')
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
@@ -517,6 +519,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.keptAt = Number.isInteger(save.keptAt) ? whole(save.keptAt, lastLevel) : Math.min(lastLevel, whole(save.floor, lastLevel - 1) + 1);
     const keep = [...new Set([...(Array.isArray(op.keep) ? op.keep : []).filter(k => Object.hasOwn(OPEN_BEFORE, k)), ...Object.keys(OPEN_BEFORE).filter(k => OPEN_BEFORE[k] <= save.keptAt)])];
     if (keep.length) save.open.keep = keep;
+    // How far the lab has opened (D.LAB_STEPS), and the dishes made on the way. A diner that had the lab before the steps came keeps all of it.
+    const hadLab = !(save.paced > 0) || save.open.all || save.open.feats.includes('lab') || (save.dishes || []).some(d => d && !d.isUR) || !!save.labDraft?.pot?.length;
+    save.labStep = save.labStep > 0 ? Math.min(D.LAB_ALL, Math.trunc(save.labStep)) : hadLab ? D.LAB_ALL : 1;
+    save.labMade = Math.max(0, Math.trunc(Number(save.labMade)) || 0);
     // A diner from before the paced levels closes nothing. It stands outside `open` like keptAt, so an older version leaves it alone.
     if (save.paced > 0) save.paced = Number(save.paced); else { delete save.paced; save.open.feats = [...new Set([...save.open.feats, ...D.PACED_FEATURES])]; }
     save.levelPacks = [...new Set((Array.isArray(save.levelPacks) ? save.levelPacks : []).map(String).filter(k => D.LEVEL_PACKS[k]))];
@@ -1010,6 +1016,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!saved.story) parsed.story = { seen: [], v: 2, old: true };   // a save from before the story: story.js sorts out what it has reached
       if (!saved.open || typeof saved.open !== 'object') parsed.open = { all: true, foods: [], gifts: [], feats: [] };   // a save from before the levels opened things locks nothing at all
       if (!Number.isInteger(saved.keptAt)) delete parsed.keptAt;   // written before v14.14: normalizeExplore sorts it at its level, once
+      if (!saved.labStep) delete parsed.labStep;   // begun before the steps of the lab: normalizeExplore gives it all of them if it had the lab
       if (!saved.paced) delete parsed.paced;   // begun before v14.32: nothing is paced, and nothing closes
       if (!('news' in saved)) delete parsed.news;   // a player from before this release: tellNews writes to the game mail
       if (!saved.quests) delete parsed.quests;   // a save from before the quests: normalizeExplore takes over the stories heard on this device
@@ -1302,6 +1309,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const id of pack.furn || []) state.furnitureInv[id] = (state.furnitureInv[id] || 0) + 1;
     for (const id of pack.gear || []) window.RIFT_ADVENTURE.gainGear(state.adv, id);
     return pack;
+  }
+  // How far the lab has opened: the step the cook has reached, all of it from diner level 5 on. A save not yet tidied has all of it.
+  const labStep = () => allOpen() || dinerLevel() >= D.FEATURE_LEVEL.friends ? D.LAB_ALL : state.labStep || D.LAB_ALL;
+  // Called with each dish served: counts it, and opens the next step when the dish or the count is enough. Gives back the new step, or 0.
+  function labLearn(dish) {
+    const now = labStep(), next = D.LAB_STEPS[now - 1];
+    state.labMade = (state.labMade || 0) + 1;
+    if (!next || !(next.by(dish) || state.labMade >= next.made)) return 0;
+    state.labStep = now + 1;
+    return now + 1;
   }
   const handOutPacks = () => Array.from({ length: dinerLevel() }, (_, i) => handOutPack(i + 1)).filter(Boolean);
   function packGroup(packs) {
@@ -4914,6 +4931,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Entries marked off are set aside: the next step passes them by. `s` holds the places in `steps` of those an entry went through.
   const LAB_UTENSIL = Object.fromEntries(D.UTENSILS.flatMap(u => u.methods.map(m => [m.id, u])));
   const newDraft = () => ({ pot: [], steps: [], main: '', name: '', vessel: '' });
+  // What has opened (D.LAB_STEPS): seasonings from step 2, heating techniques and textures from 3, several steps and the rest from 4, traits from 5.
+  const opened = step => labStep() >= step;
+  const rulesNow = () => D.labRules(labStep());
+  const airOf = pot => D.labAir(pot, rulesNow());
+  const maxSteps = () => opened(4) ? D.LAB.maxSteps : 1;
   // Textures of a pot saved before there was an outside and an inside go to the side where they count.
   function cleanTex(it) {
     const old = typeof it.gone !== 'string', own = D.tasteOf(it.id).own;
@@ -4930,8 +4952,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { pot, steps, main: D.ITEMS[d?.main] ? d.main : '', name: plainName(d?.name || ''), vessel: D.isVessel(d?.vessel) ? d.vessel : '' };
   }
   const wip = () => state.labDraft ||= newDraft();
-  const ownMethods = () => D.UTENSILS.filter(u => state.unlockedUtensils.includes(u.id)).flatMap(u => u.methods);
-  const labMethod = () => ownMethods().find(m => m.id === lab.method) || ownMethods()[0];
+  const ownMethods = () => D.UTENSILS.filter(u => state.unlockedUtensils.includes(u.id)).flatMap(u => u.methods)
+    .filter(m => opened(4) || (opened(3) ? m.kind !== 'instant' : m.id === 'flame'));
+  // With one step to a dish, the technique that began it is the one it keeps.
+  const labMethod = () => { const first = !opened(4) && wip().steps[0]; return (first && D.LAB_METHODS[first]) || ownMethods().find(m => m.id === lab.method) || ownMethods()[0]; };
   const pickedFood = () => wip().pot.reduce((n, it) => n + (it.raw && !D.isSpice(it.id) ? it.n : 0), 0);
   // One main ingredient gives the dish its name and leads its recipe: the first food that went in, until the player picks another.
   // Everything else is a side ingredient or a seasoning. Main and side count the same for the stars.
@@ -4967,12 +4991,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // Starts a step with the chosen technique; heat from a flame or a set temperature follows.
   function beginStep(m) {
-    const d = wip(), more = goesOn(m.id);
+    // With one step to a dish, food added later joins that step on the same fire.
+    const d = wip(), join = !opened(4) && d.steps[0] === m.id, more = join || goesOn(m.id);
     if (!d.pot.length) { toast(_t('先放入食材')); return false; }
     if (!inStep().length) { toast(_t('全部放在一旁了，先选要加工的')); return false; }
-    if (!more && d.steps.length >= D.LAB.maxSteps) { toast(_t`最多 ${D.LAB.maxSteps} 步，可以出菜了`); return false; }
+    if (!more && d.steps.length >= maxSteps()) { toast(_t`最多 ${maxSteps()} 步，可以出菜了`); return false; }
     if (!takeRaw()) return false;
-    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const tex = texClash(m), words = [cancelWords(D.labApply(inStep(), m.id)), tex].filter(Boolean).join(_t('、')); if (words) toast(_t`已抵消：${words}`); }
+    if (join) for (const it of d.pot) { delete it.off; if (!it.s?.length) it.s = [0]; }
+    if (!more) { for (const it of inStep()) (it.s ||= []).push(d.steps.length); d.steps.push(m.id); const tex = opened(3) && texClash(m), gone = cancelWords(D.labApply(inStep(), m.id)), words = [opened(5) && gone, tex].filter(Boolean).join(_t('、')); if (words) toast(_t`已抵消：${words}`); }
     return true;
   }
   function runMethod() {
@@ -4997,16 +5023,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const tasteWords = (letters, words) => [...letters].map(x => words[x]).join(_t('、'));
   const TRAIT_KEYS = { p: 'bad', n: 'bad', m: 'bad' };
   const tag = (word, cls = '') => `<i class="tag ${cls}">${word}</i>`;
-  const traitTags = it => { const now = D.labTraits(it), fresh = it.h === undefined || D.labFresh(it); return [...new Set(D.tasteOf(it.id).traits + now)].map(t => tag(D.TRAITS[t], !now.includes(t) || D.REMOVES[t] && !fresh ? 'gone' : TRAIT_KEYS[t] || 'fix')).join(''); };
+  const traitTags = it => { if (!opened(5)) return ''; const now = D.labTraits(it), fresh = it.h === undefined || D.labFresh(it); return [...new Set(D.tasteOf(it.id).traits + now)].map(t => tag(D.TRAITS[t], !now.includes(t) || D.REMOVES[t] && !fresh ? 'gone' : TRAIT_KEYS[t] || 'fix')).join(''); };
   // What cancelled each other, or would, in words.
   const cancelWords = pairs => pairs.map(([x, by]) => `${D.FLAVORS[x] || D.TRAITS[x]} × ${D.TRAITS[by]}`).join(_t('、'));
   // What the food in the pot is known to like, to light up the seasonings and techniques that suit it.
   // Textures by side: one word for both, such as 外脆里糯.
   const texJoin = list => list.join(window.RIFT_I18N?.lang === 'en' ? ' & ' : '');
   const sideWords = (out, inn) => out && inn ? _t`外${out}里${inn}` : out ? _t`外${out}` : inn ? _t`里${inn}` : '';
-  const texNow = it => { const now = D.labTextures(it), word = list => texJoin(list.map(t => D.TEXTURES[t])); return sideWords(word(now.out), word(now.inn)); };
+  const texNow = it => { if (!opened(3)) return ''; const now = D.labTextures(it), word = list => texJoin(list.map(t => D.TEXTURES[t])); return sideWords(word(now.out), word(now.inn)); };
   // The known likes of a food in textures; `has`: what it has gained, to light them up. A pair is one word, and each half lights up by itself.
   function texLikes(id, has = {}) {
+    if (!opened(3)) return '';
     const pair = D.texPair(id), half = t => has[t] ? `<b class="got">${D.TEXTURES[t]}</b>` : D.TEXTURES[t];
     return (pair && tag(sideWords(half(pair[0]), half(pair[1])), has[pair[0]] && has[pair[1]] ? 'yes' : ''))
       + [...D.knownTaste(id).tex].filter(t => !pair.includes(t)).map(t => tag(D.TEXTURES[t], has[t] ? 'yes' : '')).join('');
@@ -5032,10 +5059,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const willCancel = () => D.labCancel(inStep().map(it => ({ ...it })));
   // On the technique key: its heat, and what it would cancel. Relighting the same fire cancels nothing.
   function wayTip(m) {
-    const fresh = inStep().length && !goesOn(m.id), words = fresh ? [m.cancels && cancelWords(willCancel()), texClash(m)].filter(Boolean).join(_t('、')) : '';
+    const fresh = inStep().length && !goesOn(m.id), words = fresh ? [opened(5) && m.cancels && cancelWords(willCancel()), opened(3) && texClash(m)].filter(Boolean).join(_t('、')) : '';
     return words ? `<span class="way-cancel">${_t`会抵消：${words}`}</span>` : m.id === 'meld' && inStep().length ? _t('这些素材没有可以抵消的特性') : heatWord(m);
   }
-  const labTip = (d, hot) => hot ? _t('看准火候，香熟就停火') : d.pot.some(it => it.off) ? inStep().length ? _t`这一步只加工 ${inStep().length} 样，放一旁的不受影响` : _t('全部放在一旁了，先选要加工的') : !labMethod().cancels && willCancel().length ? _t('锅里有相反的特性，用带「抵消」的手法就能去掉') : d.pot.some(it => it.raw) ? _t('喜欢的味道和口感越多，越容易做好') : _t('可以加料、换手法，或直接出菜');
+  const labTip = (d, hot) => hot ? _t('看准火候，香熟就停火') : d.pot.some(it => it.off) ? inStep().length ? _t`这一步只加工 ${inStep().length} 样，放一旁的不受影响` : _t('全部放在一旁了，先选要加工的') : opened(5) && !labMethod().cancels && willCancel().length ? _t('锅里有相反的特性，用带「抵消」的手法就能去掉') : d.pot.some(it => it.raw) ? opened(3) ? _t('喜欢的味道和口感越多，越容易做好') : opened(2) ? _t('加对味道，菜更好吃') : _t('点开火，变成「香熟」就停火') : opened(4) ? _t('可以加料、换手法，或直接出菜') : _t('熟了就出菜');
+  // What the next step of the lab takes, on the lab page.
+  const labGoal = () => ['', _t('做出 2 颗橘子的菜，就能学调味'), _t('做出 3 颗橘子的菜，就能学新手法'), _t('用水煮做出 3 颗橘子的菜，就能学分步加工'), _t('做出 4 颗橘子的菜，就能学处理毒和腥')][labStep()] || '';
   // The eight steps a dish can have, with the tools used so far.
   const stepsHtml = d => `<div class="lab-steps" role="img" aria-label="${_t`${d.steps.length}/${D.LAB.maxSteps} 步`}">${Array.from({ length: D.LAB.maxSteps }, (_, i) => `<i${i === d.steps.length ? ' class="next"' : ''}>${d.steps[i] ? wayPic(d.steps[i]) : i + 1}</i>`).join('')}</div>
     <small>${_t`${d.steps.length}/${D.LAB.maxSteps} 步`} · ${_t`需厨艺 Lv.${D.stepsToLevel(Math.max(1, d.steps.length))}`}</small>`;
@@ -5044,17 +5073,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The known likes of one item: green once the pot has them. Those the codex keeps back are only counted.
   const likeTags = (it, air) => `<span class="pot-likes">${likeWords(it, air)}</span>`;
   function likeWords(it, air) {
+    if (!opened(2)) return '';
     const k = D.knownTaste(it.id), now = texNow(it), meets = D.labMeets(it.id, air);
-    return (k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : '')
+    return (k.flav + (opened(3) ? k.tex : '') ? `<span>${_t('喜欢')}</span>` : '')
       + [...k.flav].map(f => tag(D.FLAVORS[f], meets[f] ? 'yes' : '')).join('') + texLikes(it.id, D.labGained(it))
-      + (k.hidden ? tag('?×' + k.hidden, 'secret') : '') + (now ? `<span>${_t`现在${now}`}</span>` : '');
+      + (k.hidden && opened(3) ? tag('?×' + k.hidden, 'secret') : '') + (now ? `<span>${_t`现在${now}`}</span>` : '');
   }
   const wayPic = id => D.bookPic('u_' + LAB_UTENSIL[id].id);
   // The picture of an item on a plate in the colour of its rarity, with how many there are.
   const labPic = (id, n = 1) => `<span class="lab-pic" style="--fc:${D.TIERS[D.ITEMS[id].tier].color}">${itemIco(D.ITEMS[id])}${n > 1 ? `<em>×${n}</em>` : ''}</span>`;
   // Raw food can be taken out again. Food that is in the pot joins the next step or is set aside for it.
   const potKey = (it, i) => it.raw ? `<button class="pot-out" data-out="${it.id}" aria-label="${_t('拿出来')}">✕</button>`
-    : wip().pot.length > 1 || it.off ? `<button class="pot-in" data-in="${i}" aria-pressed="${!it.off}" aria-label="${D.ITEMS[it.id].name} ${_t('这一步加工')}" ${heatTimer ? 'disabled' : ''}>${it.off ? _t('放一旁') : '✓ ' + _t('参加')}</button>` : '';
+    : opened(4) && (wip().pot.length > 1 || it.off) ? `<button class="pot-in" data-in="${i}" aria-pressed="${!it.off}" aria-label="${D.ITEMS[it.id].name} ${_t('这一步加工')}" ${heatTimer ? 'disabled' : ''}>${it.off ? _t('放一旁') : '✓ ' + _t('参加')}</button>` : '';
   // The steps one entry went through, as small pictures.
   const waysOf = (s, steps) => s?.length ? `<span class="own-ways" role="img" aria-label="${s.map(i => D.LAB_METHODS[steps[i]]?.name).filter(Boolean).join(' › ')}">${s.map(i => steps[i] ? wayPic(steps[i]) : '').join('')}</span>` : '';
   const potState = it => { const [cls, word] = doneness(it); return it.raw ? '<b class="pot-state">' + _t('待下锅') + '</b>' : `<b class="pot-state ${cls}">${word}</b>`; };
@@ -5069,7 +5099,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return `<div class="pot-row${it.raw ? ' raw' : it.off ? ' off' : ''}" data-pot="${i}" style="--char:${charred(it)}">${labPic(it.id, it.n)}
       <div class="pot-line"><b class="pot-name">${D.ITEMS[it.id].name}</b><span class="tags">${traitTags(it)}</span>${waysOf(it.s, wip().steps)}${potState(it)}</div>${potKey(it, i)}
       <div class="pot-heat"><div class="pot-bar">${next && !it.off ? `<i class="ghost" style="left:${potSpot(next, next.h)}%"></i>` : ''}<i class="now" style="left:${potSpot(it, it.h)}%"></i></div><span class="pot-char">${charText(it)}</span></div>
-      <div class="tags">${likeTags(it, air)}${side ? `<button class="pot-lead" data-main="${it.id}" ${hot ? 'disabled' : ''}>${_t('设为主材')}</button>` : ''}</div>
+      <div class="tags">${likeTags(it, air)}${side && opened(2) ? `<button class="pot-lead" data-main="${it.id}" ${hot ? 'disabled' : ''}>${_t('设为主材')}</button>` : ''}</div>
     </div>`;
   }
   // While the fire burns only numbers and markers move. A rebuilt page would swallow the tap that stops it.
@@ -5077,7 +5107,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const freshKey = () => wip().pot.map(it => +D.labFresh(it)).join('');
   function paintLab() {
     // Something has just burnt: its flavour or remover is gone, and what liked it is no longer lit.
-    const turned = labFreshNow !== (labFreshNow = freshKey()), air = turned && D.labAir(wip().pot);
+    const turned = labFreshNow !== (labFreshNow = freshKey()), air = turned && airOf(wip().pot);
     wip().pot.forEach((it, i) => {
       const row = $('labRoot').querySelector(`[data-pot="${i}"]`);
       if (!row) return;
@@ -5092,10 +5122,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
   const heatWord = m => m.kind === 'manual_heat' ? _t`每秒 ${m.rate} 焦` : m.kind === 'target_heat' ? _t('可设焦度，自动停') : m.charDelta ? _t`${(m.charDelta > 0 ? '+' : '') + m.charDelta} 焦` : _t('不加焦度');
-  const methodPerks = m => [m.cancels && _t('相反特性抵消'), m.pollMult < 1 && _t`污染 -${Math.round((1 - m.pollMult) * 100)}%`, m.pollAdd && _t`污染 +${m.pollAdd}`, m.limitMult > 1 && _t`耐焦 ×${m.limitMult}`, m.setsLiquid && _t('出汤')].filter(Boolean).join(' · ');
+  const methodPerks = m => [opened(5) && m.cancels && _t('相反特性抵消'), opened(5) && m.pollMult < 1 && _t`污染 -${Math.round((1 - m.pollMult) * 100)}%`, opened(5) && m.pollAdd && _t`污染 +${m.pollAdd}`, m.limitMult > 1 && _t`耐焦 ×${m.limitMult}`, m.setsLiquid && _t('出汤')].filter(Boolean).join(' · ');
 
   // A technique gives its textures only to what joins the step.
   function texTags(m) {
+    if (!opened(3)) return '';
     const pot = inStep().filter(it => !D.isSpice(it.id)), key = t => m.out ? t.toUpperCase() : t;
     if (m.tex === '?') return !pot.length || pot.some(it => D.labGives(it, m).length) ? tag(_t('补一种已知喜欢的口感'), 'yes') : tag(_t('没有已知的口感可补'));
     return [...m.tex].map(t => tag('+' + (m.out ? sideWords(D.TEXTURES[t], '') : sideWords('', D.TEXTURES[t])), pot.some(it => D.knownTaste(it.id).tex.includes(t) && D.texFits(it.id, key(t))) ? 'yes' : '')).join('');
@@ -5113,24 +5144,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ({ pot: renderLabPot, pick: renderLabPick, method: renderLabMethods, serve: renderLabServe, result: renderLabResult })[lab.view](root);
   }
   function renderLabPot(root) {
-    const d = wip(), m = labMethod(), hot = !!heatTimer, next = afterStep(), air = D.labAir(d.pot);
+    const d = wip(), m = labMethod(), hot = !!heatTimer, next = afterStep(), air = airOf(d.pot);
     labFreshNow = freshKey();
-    const full = !goesOn(m.id) && d.steps.length >= D.LAB.maxSteps;
+    const full = !goesOn(m.id) && d.steps.length >= maxSteps() && !(!opened(4) && d.steps[0] === m.id);
     const act = hot ? _t('停火') : full ? _t('步数用完了') : m.kind === 'manual_heat' ? _t('开火') : m.name;
     const main = mainOf(d), rows = { main: '', side: '', spice: '' };
     d.pot.forEach((it, i) => { if (D.isSpice(it.id)) rows.spice += spiceChip(it, i); else rows[it.id === main ? 'main' : 'side'] += potRow(it, i, next?.[i], air, it.id !== main, hot); });
     const group = (name, html) => html && `<div class="pot-group"><h4>${name}</h4>${html}</div>`;
     root.innerHTML = `
       <div class="lab-stove${hot ? ' hot' : ''}">
-        <div class="stove-head"><div>${stepsHtml(d)}</div>
+        <div class="stove-head"><div>${opened(4) ? stepsHtml(d) : ''}${labGoal() ? `<small class="lab-goal">${labGoal()}</small>` : ''}</div>
           <button class="pill-btn" id="btnLabReset" ${hot || !d.steps.length && !d.pot.length ? 'disabled' : ''}>${_t('重来')}</button></div>
-        ${d.pot.length ? `${group(_t('主材'), rows.main)}${group(_t('副材'), rows.side)}${group(_t('调味'), rows.spice)}
-        <button class="lab-add" id="btnLabAdd" ${hot ? 'disabled' : ''}>${_t('＋ 再加副材或调味')}</button>
+        ${d.pot.length ? `${opened(2) ? group(_t('主材'), rows.main) + group(_t('副材'), rows.side) : group(_t('食材'), rows.main + rows.side)}${group(_t('调味'), rows.spice)}
+        <button class="lab-add" id="btnLabAdd" ${hot ? 'disabled' : ''}>${opened(2) ? _t('＋ 再加副材或调味') : _t('＋ 再加食材')}</button>
         <div class="lab-tip">${labTip(d, hot)}</div>`
-          : `<button class="pot-empty" id="btnLabAdd">${D.bookPic('u_boil_pot')}<b>${_t('＋ 点这里放食材')}</b><small>${_t('先放主材，再加副材和调味')}</small></button>`}
+          : `<button class="pot-empty" id="btnLabAdd">${D.bookPic('u_boil_pot')}<b>${_t('＋ 点这里放食材')}</b><small>${opened(2) ? _t('先放主材，再加副材和调味') : _t('放好食材，就能开火')}</small></button>`}
       </div>
       <div class="lab-dock">
-        <button class="lab-method" id="btnLabMethod" ${hot ? 'disabled' : ''}>${wayPic(m.id)}<span><b>${m.name}</b><small>${wayTip(m)} <span class="tags">${texTags(m)}</span></small></span><em>${_t('换手法')} ›</em></button>
+        ${opened(3) ? `<button class="lab-method" id="btnLabMethod" ${hot || !opened(4) && d.steps.length ? 'disabled' : ''}>${wayPic(m.id)}<span><b>${m.name}</b><small>${wayTip(m)} <span class="tags">${texTags(m)}</span></small></span><em>${_t('换手法')} ›</em></button>` : ''}
         ${m.kind === 'target_heat' ? `<div class="lab-target"><input type="range" id="labTarget" min="10" max="500" step="5" value="${lab.target}" aria-label="${_t('加多少焦度')}" /><b id="labTargetTxt">+${lab.target}</b></div>` : ''}
         <div class="lab-keys"><button class="heat-btn fire ${hot ? 'running' : ''}" id="btnLabRun" ${inStep().length && !full ? '' : 'disabled'}>${act}</button>
           <button class="heat-btn serve" id="btnLabServe" ${canServe() && !hot ? '' : 'disabled'}>${_t('出菜')}</button></div>
@@ -5144,7 +5175,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     root.querySelectorAll('[data-main]').forEach(b => { b.onclick = () => { d.main = b.dataset.main; saveState(); renderLab(); }; });
     root.querySelectorAll('[data-in]').forEach(b => { b.onclick = () => { const it = d.pot[b.dataset.in]; if (it.off) delete it.off; else it.off = true; saveState(); renderLab(); }; });
     $('btnLabAdd').onclick = () => setLabView('pick');
-    $('btnLabMethod').onclick = () => setLabView('method');
+    if ($('btnLabMethod')) $('btnLabMethod').onclick = () => setLabView('method');
     $('btnLabRun').onclick = runMethod;
     $('btnLabServe').onclick = () => setLabView('serve');
     // The slider stays in place while it is dragged; only the forecast follows.
@@ -5165,8 +5196,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const LAB_COUNTS = [['', _t('全部数量')], ...[2, 5, 10, 50].map(n => [String(n), _t`${n} 份以上`])];
   const LAB_SORTS = [['', _t('默认顺序')], ['count-down', _t('数量多→少')], ['count-up', _t('数量少→多')], ['tier-down', _t('品质高→低')], ['tier-up', _t('品质低→高')],
     ['meet-down', _t('能抵消的在前')], ['like-down', _t('合口味的在前')], ['fix-down', _t('祛味多的在前')], ['bad-down', _t('毒麻味重在前')]];
+  // The drop-downs of the pick list, with the choices that have opened.
+  const pickFilters = () => [opened(5) && ['trait', LAB_TRAITS, _t('特性')],
+    opened(2) && ['taste', opened(3) ? LAB_TASTES : LAB_TASTES.filter(([v]) => v[0] !== 't'), opened(3) ? _t('味道和口感') : _t('味道')], ['least', LAB_COUNTS, _t('数量')],
+    ['sort', LAB_SORTS.filter(([v]) => /^(meet|fix|bad)/.test(v) ? opened(5) : !v.startsWith('like') || opened(2)), _t('排序')]].filter(Boolean);
   // The pot and the stock as they were when the list was opened or filtered: the list must not change while the player picks from it.
-  const lookNow = () => ({ pot: wip().pot.map(it => ({ ...it })), likes: potLikes('flav'), air: D.labAir(wip().pot), had: { ...state.vault }, top: new Set(wip().pot.map(it => it.id)) });
+  const lookNow = () => ({ pot: wip().pot.map(it => ({ ...it })), likes: potLikes('flav'), air: airOf(wip().pot), had: { ...state.vault }, top: new Set(wip().pot.map(it => it.id)) });
   const LAB_SCORE = {
     count: id => lab.look.had[id] ?? state.vault[id] ?? 0,
     tier: id => D.ITEMS[id].tier,
@@ -5184,20 +5219,21 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Seasonings that food in the pot is known to like come first, unless the player chose another order.
   function labPool() {
     const [by, way] = labFilter.sort.split('-'), score = LAB_SCORE[by] || (id => +(D.isSpice(id) && LAB_SCORE.like(id) > 0)), turn = way === 'up' ? -1 : 1;
-    return Object.keys(state.vault).filter(id => D.ITEMS[id] && (state.vault[id] > 0 || rawOf(id)) && fitsPick(id))
+    return Object.keys(state.vault).filter(id => D.ITEMS[id] && (state.vault[id] > 0 || rawOf(id)) && (opened(2) || !D.isSpice(id)) && fitsPick(id))
       .sort((a, b) => turn * (score(b) - score(a)) || CAT_ORDER.indexOf(D.ITEMS[a].cat) - CAT_ORDER.indexOf(D.ITEMS[b].cat) || D.ITEMS[b].tier - D.ITEMS[a].tier);
   }
   // Seasonings show the flavour they bring, food its known likes. Green: it suits what is in the pot.
   function pickTags(id, likes, air) {
     const k = D.knownTaste(id), spice = D.isSpice(id), meets = D.labMeets(id, air);
-    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + k.tex ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${spice ? '' : texLikes(id)}${traitTags({ id })}</span>`;
+    if (!opened(2)) return '';
+    return `<span class="tags">${spice ? `<span>${_t('调味')}</span>` : k.flav + (opened(3) ? k.tex : '') ? `<span>${_t('喜欢')}</span>` : ''}${[...k.flav].map(f => tag(D.FLAVORS[f], (spice ? likes.has(f) : meets[f]) ? 'yes' : spice ? 'flav' : '')).join('')}${spice ? '' : texLikes(id)}${traitTags({ id })}</span>`;
   }
   let labShown = '';
   function renderLabPick(root) {
     lab.look ||= lookNow();
     const pool = labPool(), main = mainOf(wip()), raw = byRole(wip()).filter(it => it.raw), tray = $('labTray')?.scrollLeft || 0;
     labShown = pool.join(' ');
-    const likes = potLikes('flav'), air = D.labAir(wip().pot);
+    const likes = potLikes('flav'), air = airOf(wip().pot);
     const card = id => {
       const n = rawOf(id)?.n || 0, cooked = wip().pot.reduce((sum, it) => sum + (it.id === id && !it.raw ? it.n : 0), 0);
       return `<button class="pick-card pick-add${n ? ' on' : ''}" data-pick="${id}">${labPic(id)}<span><b>${D.ITEMS[id].name}</b><em data-left="${id}">${_t`余 ${labStock(id)}`}</em>${cooked ? `<em> · ${_t`锅里 ${cooked}`}</em>` : ''}</span>${n ? `<i class="pick-n">${n}</i>` : ''}${pickTags(id, likes, air)}</button>`;
@@ -5208,11 +5244,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     root.innerHTML = `<div class="filter-bar" id="labFilter"></div>
       ${top.length ? `<div class="pool-head">${_t('已选')} <small>${top.length}</small></div><div class="lab-pool" id="labTop">${top.map(card).join('')}</div><div class="pool-head">${_t('全部素材')} <small>${rest.length}</small></div>` : ''}
       <div class="lab-pool" id="labList">${rest.map(card).join('') || `<div class="filter-note">${_t('没有符合筛选的素材')}</div>`}</div>
-      <div class="lab-dock"><div class="lab-tray" id="labTray">${raw.map(it => `<button data-less="${it.id}" aria-label="${_t('少放一份')} ${D.ITEMS[it.id].name}">${labPic(it.id, it.n)}${it.id === main ? `<b>${_t('主材')}</b>` : ''}</button>`).join('') || `<span>${main ? _t('点一下，加副材或调味') : _t('先选主材，再加副材和调味')}</span>`}</div>
-        <button class="heat-btn serve" id="btnPickDone">${_t('放好了')}<small>${_t`食材 ${pickedFood()}/${D.LAB.maxFood} · 调味不限`}</small></button></div>`;
+      <div class="lab-dock"><div class="lab-tray" id="labTray">${raw.map(it => `<button data-less="${it.id}" aria-label="${_t('少放一份')} ${D.ITEMS[it.id].name}">${labPic(it.id, it.n)}${it.id === main ? `<b>${_t('主材')}</b>` : ''}</button>`).join('') || `<span>${!opened(2) ? _t('点一下，放食材') : main ? _t('点一下，加副材或调味') : _t('先选主材，再加副材和调味')}</span>`}</div>
+        <button class="heat-btn serve" id="btnPickDone">${_t('放好了')}<small>${opened(2) ? _t`食材 ${pickedFood()}/${D.LAB.maxFood} · 调味不限` : _t`食材 ${pickedFood()}/${D.LAB.maxFood}`}</small></button></div>`;
     $('labTray').scrollLeft = tray;
     const again = () => { lab.look = null; renderLab(); pageTop($('tabMenu')); };
-    renderFilter($('labFilter'), labFilter, again, `<div class="pick-keys">${[['trait', LAB_TRAITS, _t('特性')], ['taste', LAB_TASTES, _t('味道和口感')], ['least', LAB_COUNTS, _t('数量')], ['sort', LAB_SORTS, _t('排序')]]
+    renderFilter($('labFilter'), labFilter, again, `<div class="pick-keys">${pickFilters()
       .map(([key, list, name]) => PICK.key({ list, value: labFilter[key], name, attr: `data-lab-key="${key}"` })).join('')}</div>`);
     root.querySelectorAll('[data-lab-key]').forEach(b => { b.onchange = () => { labFilter[b.dataset.labKey] = b.value; again(); }; });
     root.querySelectorAll('[data-pick]').forEach(b => { b.onclick = () => pickFood(b.dataset.pick, 1); });
@@ -5247,7 +5283,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const lacks = missingStations([m.id]);
         return `<button class="way-card${m.id === now.id ? ' on' : ''}" data-way="${m.id}">${wayPic(m.id)}<span><b>${m.name}</b><small>${heatWord(m)}</small></span><span class="tags">${texTags(m)}</span>${methodPerks(m) && `<small>${methodPerks(m)}</small>`}${lacks.length ? `<small class="lack">${_t`开卖前要摆放：${lacks.join(_t('；'))}`}</small>` : ''}</button>`;
       }).join('')}</div>
-      <div class="lab-tip">${_t('在「后厨管理」打造更多厨具，就有更多手法。')}</div>`;
+      <div class="lab-tip">${_t('在「后厨管理」打造更多厨具，就有更多手法。')}${opened(4) ? '' : `<br>${_t('不生火的手法，学会分步加工后出现。')}`}</div>`;
     $('btnMethodBack').onclick = () => setLabView('pot');
     root.querySelectorAll('[data-way]').forEach(b => { b.onclick = () => { lab.method = b.dataset.way; setLabView('pot'); }; });
   }
@@ -5296,7 +5332,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function plateDish() {
     const d = wip();
     if (!canServe() || !takeRaw()) return;
-    const r = D.evaluateDish(d.pot, d.steps), vessel = D.ITEMS[d.vessel] ? d.vessel : 'cracked_bowl';
+    const r = D.evaluateDish(d.pot, d.steps, rulesNow()), vessel = D.ITEMS[d.vessel] ? d.vessel : 'cracked_bowl';
     _t.own?.(plainName(d.name));
     const dish = {
       id: Date.now(), name: plainName(d.name).trim() || autoName(d), isUR: false,
@@ -5313,8 +5349,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
     advanceDailyQuest('cook_dish', 1);
+    const learnt = labLearn(dish), pack = learnt && handOutPack('lab' + learnt);
     cue('cook'); lab.last = { dish, fit: r.fit, almost: r.almost }; lab.view = 'result';
     saveState(); updateHUD(); renderLab();
+    if (learnt) tellLabStep(learnt, pack);
+  }
+  // The card of a step of the lab just opened: one line on what is new, and what comes with it.
+  function tellLabStep(step, pack) {
+    const [name, about] = { 2: [_t('调味'), _t('加对味道，菜更好吃。')], 3: [_t('手法和口感'), _t('换个手法，口感就变了。')], 4: [_t('分步加工'), _t('一道菜可以分几步做。')], 5: [_t('特性和污染'), _t('有的食材带毒、味重，要想办法去掉。')] }[step];
+    cue('upgrade');
+    ASK.sure({ only: true, html: true, icon: '🔥', cls: 'opens-card', title: _t`学会了：${name}`, text: `<span class="opens"><span class="opens-group"><b>${about}</b></span>${pack ? packGroup([pack]).map(groupHtml).join('') : ''}</span>`, yes: _t('好的') });
   }
   // What the stars mean, in words.
   const dishWord = d => [_t('正常客人吃不下，换个火候再试'), _t('勉强能吃，还能更好'), _t('味道还行，再调一调'), _t('不错，客人会喜欢'), _t('很拿手的一道菜'), _t('完美！招牌菜就是它'), _t('传说中的 6 星！原来真的有人做得出来')][Math.max(0, Math.min(6, d.edibleStars || 0))] + (d.darkStars > 2 ? _t('。暗黑食客会喜欢') : '');
@@ -5365,13 +5409,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function renderLabResult(root) {
     const { dish, fit, almost } = lab.last, lacks = missingStations(dish.methods);
-    const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>`;
+    const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => opened(2) && `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>` || '';
     const fact = (v, k, cls = '') => `<div class="${cls}"><b>${v}</b><small>${k}</small></div>`;
     root.innerHTML = `
       <div class="lab-card lab-done">
         <div class="done-name">${starCorner(dish)}<small>${_t('已收进菜单')}</small><b>${dish.name}</b></div>
         <div class="done-plate">${plateHtml(dish, 220)}<span>${almost ? _t('这道菜，好像还差一口气。') : dishWord(dish)}</span></div>
-        <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${fact(fit.good, _t('合口味'), 'good')}${fact(fit.bad, _t('不合口味'), 'bad')}${fact(fit.secret, _t('新发现'), 'secret')}</div>
+        <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${opened(2) ? fact(fit.good, _t('合口味'), 'good') + fact(fit.bad, _t('不合口味'), 'bad') + fact(fit.secret, _t('新发现'), 'secret') : ''}</div>
         ${findsHtml(fit.finds)}
         <div class="card-head">${_t('做法')}<small>${_t`需厨艺 Lv.${dish.reqLevel}`}</small></div>
         <div class="done-ways">${dish.methods.map(id => `<span>${wayPic(id)}${D.LAB_METHODS[id].name}</span>`).join('')}</div>
@@ -11319,7 +11363,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,
       auto: () => { const id = !state.quests.barOff && QU.taken(state)[0]; return id ? questBar(id) : null; },
       drop() { if (state.quests.track) { state.quests.track = ''; saveState(); } },          // a tutorial task was picked instead
-      openList: openQuestList }, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut,
+      openList: openQuestList }, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut, labStep,
     get state() { return state; },
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),

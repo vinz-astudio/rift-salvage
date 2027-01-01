@@ -247,6 +247,16 @@
     for (const id of pack.gear || []) window.RIFT_ADVENTURE.gainGear(state.adv, id);
     return pack;
   }
+  // How far the lab has opened: the step the cook has reached, all of it from diner level 5 on. A save not yet tidied has all of it.
+  const labStep = () => allOpen() || dinerLevel() >= D.FEATURE_LEVEL.friends ? D.LAB_ALL : state.labStep || D.LAB_ALL;
+  // Called with each dish served: counts it, and opens the next step when the dish or the count is enough. Gives back the new step, or 0.
+  function labLearn(dish) {
+    const now = labStep(), next = D.LAB_STEPS[now - 1];
+    state.labMade = (state.labMade || 0) + 1;
+    if (!next || !(next.by(dish) || state.labMade >= next.made)) return 0;
+    state.labStep = now + 1;
+    return now + 1;
+  }
   const handOutPacks = () => Array.from({ length: dinerLevel() }, (_, i) => handOutPack(i + 1)).filter(Boolean);
   function packGroup(packs) {
     const one = (pic, name, n) => `<i class="gift">${pic}<b>${plainName(name)}<small>×${n}</small></b></i>`;

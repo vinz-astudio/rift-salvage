@@ -126,6 +126,8 @@
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     paced: Date.now(),      // when the diner began, v14.32 or later: the first levels open one system each (D.FEATURE_LEVEL, D.PACE). loadState drops it for a save that has none: such a diner keeps all it had
+    labStep: 1,             // how far the dish lab has opened (D.LAB_STEPS); loadState drops it for a save that has none, so that normalizeExplore can tell
+    labMade: 0,             // dishes made since the lab opened, for the next step
     levelPacks: [],         // the packs of D.LEVEL_PACKS that were given ('1' to '4', 'lab')
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
@@ -414,6 +416,10 @@
     save.keptAt = Number.isInteger(save.keptAt) ? whole(save.keptAt, lastLevel) : Math.min(lastLevel, whole(save.floor, lastLevel - 1) + 1);
     const keep = [...new Set([...(Array.isArray(op.keep) ? op.keep : []).filter(k => Object.hasOwn(OPEN_BEFORE, k)), ...Object.keys(OPEN_BEFORE).filter(k => OPEN_BEFORE[k] <= save.keptAt)])];
     if (keep.length) save.open.keep = keep;
+    // How far the lab has opened (D.LAB_STEPS), and the dishes made on the way. A diner that had the lab before the steps came keeps all of it.
+    const hadLab = !(save.paced > 0) || save.open.all || save.open.feats.includes('lab') || (save.dishes || []).some(d => d && !d.isUR) || !!save.labDraft?.pot?.length;
+    save.labStep = save.labStep > 0 ? Math.min(D.LAB_ALL, Math.trunc(save.labStep)) : hadLab ? D.LAB_ALL : 1;
+    save.labMade = Math.max(0, Math.trunc(Number(save.labMade)) || 0);
     // A diner from before the paced levels closes nothing. It stands outside `open` like keptAt, so an older version leaves it alone.
     if (save.paced > 0) save.paced = Number(save.paced); else { delete save.paced; save.open.feats = [...new Set([...save.open.feats, ...D.PACED_FEATURES])]; }
     save.levelPacks = [...new Set((Array.isArray(save.levelPacks) ? save.levelPacks : []).map(String).filter(k => D.LEVEL_PACKS[k]))];

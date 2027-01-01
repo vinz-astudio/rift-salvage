@@ -14,7 +14,7 @@ function boot(saved) {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, furnOpen, lookOpen, recipeOpen, recipeDrawable, foodPool, handOutGifts, handOutThings, afterExpand, mergeOpen, loadState, itemsByTier, rollURRecipe, nextOpens, opensAt, dinerLevel, featureOpen, featureNeed, lockIn, comingFold, tellFeatures, offeredDaily, pick: pickItemFromCat, tierOf: materialTier, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, growIds, makeIds, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, save: () => JSON.stringify(state) };\n})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, furnOpen, lookOpen, recipeOpen, recipeDrawable, foodPool, handOutGifts, handOutThings, afterExpand, mergeOpen, loadState, itemsByTier, rollURRecipe, nextOpens, opensAt, dinerLevel, featureOpen, featureNeed, lockIn, comingFold, tellFeatures, offeredDaily, labStep, labLearn, labReset: () => { state.open.all = false; }, pick: pickItemFromCat, tierOf: materialTier, offer: generateMerchantOffer, market: refreshMaterialMarket, swap: newSwap, growIds, makeIds, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, save: () => JSON.stringify(state) };\n})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   return { ...c.game, get state() { return c.game.state; }, c };
@@ -258,5 +258,18 @@ const early = () => { const o = boot(); require('./saves/older.cjs')(o.state, o.
 { const text = fs.readFileSync('tests/saves/v14.13.json', 'utf8'), o = boot(text); assert.equal(o.state.paced, undefined); assert(D.PACED_FEATURES.every(id => o.featureOpen(id)) && o.featureOpen('duel')); const back = boot(o.save()); assert.equal(back.state.paced, undefined, 'after another save');
   assert.equal(D.LEVEL_GIFTS_BEFORE.flat().length, 26); const p = early(), had = p.state.urUnlocked.length; for (let lv = 2; lv <= 23; lv++) { p.state.floor = lv - 1; p.handOutGifts(); } assert.equal(p.state.urUnlocked.length - had, 26); assert.equal(p.state.levelPacks.length, 0);
   const n = boot(boot().save()); assert(n.state.paced > 0, 'a new diner stays paced after a reload'); assert(!n.featureOpen('farm')); }
+
+
+// The five steps of the dish lab: a new diner starts at the first, a dish or the count of dishes opens the next, and level 5 has all.
+// A diner that had the lab before the steps came keeps all of it.
+{ const o = boot(), os = o.state, dish = (edibleStars, methods = ['flame']) => ({ edibleStars, methods });
+  assert.equal(o.labStep(), 1); assert.equal(o.labLearn(dish(1)), 0); assert.equal(o.labLearn(dish(2)), 2); assert.equal(o.labLearn(dish(2)), 0); assert.equal(o.labLearn(dish(3)), 3);
+  assert.equal(o.labLearn(dish(3)), 0, 'step 3 asks for a boiled dish'); assert.equal(o.labLearn(dish(3, ['boil'])), 4); assert.equal(o.labLearn(dish(4)), 5); assert.equal(o.labLearn(dish(5)), 0);
+  const slow = boot(); for (let i = 1; i <= 15; i++) slow.labLearn(dish(0)); assert.equal(slow.labStep(), D.LAB_ALL, 'the count opens every step in the end');
+  const again = boot(slow.save()); assert.equal(again.labStep(), D.LAB_ALL); assert.equal(boot(boot().save()).labStep(), 1);
+  const grown = boot(); grown.state.floor = 4; assert.equal(grown.labStep(), D.LAB_ALL); }
+{ const o = boot(fs.readFileSync('tests/saves/v14.13.json', 'utf8')); assert.equal(o.state.labStep, D.LAB_ALL, 'a diner from before');
+  const n = boot(), text = JSON.parse(n.save()); delete text.labStep; text.open.feats = ['lab'];
+  assert.equal(boot(JSON.stringify(text)).state.labStep, D.LAB_ALL, 'the lab was open before the steps came'); }
 
 console.log('unlocks ok');
