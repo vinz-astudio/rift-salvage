@@ -47,7 +47,7 @@
       soon: '请尽快带过去，浏览器可能会清掉很久没打开的网页的资料。'
     },
     en: {
-      title: 'Badlands Bistro', page: 'Badlands Bistro · Install', lead: 'Install it on this device to sign in and play.',
+      title: 'Badlands Diner', page: 'Badlands Diner · Install', lead: 'Install it on this device to sign in and play.',
       get: 'Download and install', wait: 'The browser did not offer to install. Please follow the steps below.', going: 'Installing. Open it from its icon when it is done.',
       done: 'Installed!', doneSub: 'Open the game from its new icon on your home screen or desktop to sign in and play.',
       copyUrl: 'Copy address', copied: 'Copied', byHand: 'Press and hold the text below, select all and copy:',
