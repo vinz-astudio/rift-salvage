@@ -174,7 +174,7 @@ for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.staff.push(
   s.guide.n.harvest = 1; assert.equal(one(), 'farm'); s.guide.at[3] = 99; assert.equal(one(), '', 'not again at the end of the set');
   s.staff = [{ id: 'w', role: 'waiter' }]; assert.equal(one(), ''); b.G.window = 'rest'; s.staff.push({ id: 'c', role: 'chef' }); b.T.soon('trial'); assert.equal(T.cur.s.id, 'trial', 'told at once, over the page of the staff'); T.close(); b.G.window = null;
   s.staff = []; assert(SCENES.find(x => x.id === 'trial').reach.call(null) === false && T.SCENES.find(x => x.id === 'trial').reach(), 'read once, it stays in the list');
-  s.guide.at[1] = 4; assert.equal(one(), ''); s.guide.at[1] = 5; assert.equal(one(), 'diner', 'after the soup, not at level 5'); }
+  s.guide.at[1] = 5; assert.equal(one(), ''); s.guide.at[1] = 6; assert.equal(one(), 'diner', 'after the soup, not at level 5'); }
 // A diner that has dishes of its own needs no invitation: the story waits in the list.
 { const b = boot(); b.s.story.seen = ['open']; b.s.staff = [{ id: 'c', role: 'chef' }]; b.s.dishes.push({ id: 'd', name: 'x' }); assert.equal(drain(b).join(), ''); assert(b.T.unread().includes('trial')); }
 

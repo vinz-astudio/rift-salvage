@@ -10,7 +10,7 @@
   if (!G) return;
   const { D, COIN } = G, $ = id => document.getElementById(id), S = () => G.state;
   const n = type => S().guide.n[type] || 0, has = sel => document.querySelector(sel), name = id => D.ITEMS[id].name;
-  const POT = 'boil_pot', RANGE = 'f_gas_range', TABLE = 'f_scrap_table', MOSS = 'f_potted_moss', SPAM = 'canned_spam', FIRST = ['blue_corn', 'deer_mushroom', 'ash_salt'], SOUP = ['ash_bamboo', 'ash_salt'], CAP = ['glow_spore_cap', 'ash_salt'];
+  const POT = 'boil_pot', RANGE = 'f_gas_range', TABLE = 'f_scrap_table', MOSS = 'f_potted_moss', SPAM = 'canned_spam', FIRST = ['blue_corn', 'deer_mushroom'], SEASON = ['deer_mushroom', 'ash_salt'], SOUP = ['ash_bamboo', 'ash_salt'], CAP = ['glow_spore_cap', 'ash_salt'];
 
   // ---- Where the player has to press next. Each returns [selector or '', what to do].
   const toScene = (key, where) => ['#' + key, _t`点下方的「${where}」`];
@@ -33,6 +33,8 @@
   function toDish(foods = FIRST, way0 = 'flame') {
     const way = toPage('rest', 'btnMenu', 'menu', 'lab', _t('菜单设计'), _t('菜品实验'));
     if (way) return way;
+    // Seasonings are picked once the lab has taught them (D.LAB_STEPS).
+    if (G.labStep() < 2) foods = foods.filter(id => !D.isSpice(id));
     const pot = S().labDraft?.pot || [], steps = S().labDraft?.steps || [], food = pot.filter(it => !D.isSpice(it.id));
     if (has('#btnNewCook')) return ['#btnNewCook', _t('点「再做一道」')];
     if (has('#btnServeDish')) return ['#btnServeDish', _t('点「出菜」，菜就写进菜单')];
@@ -47,7 +49,9 @@
     const salt = foods.find(id => D.isSpice(id) && !pot.some(it => it.id === id) && S().vault[id] > 0);
     if (!steps.length && salt) return ['#btnLabAdd', _t`还缺「${name(salt)}」，点这里放进去`];
     const done = Math.max(...food.map(it => it.h / D.labLimit(it)));
-    if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b')?.textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
+    // With one step to a dish, a pot begun with another technique starts over.
+    if (!steps.includes(way0) && steps.length && G.labStep() < 4) return ['#btnLabReset', _t('这道菜换手法，要点两下「重来」')];
+    if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b') && has('#btnLabMethod b').textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
     if (!steps.length) return ['#btnLabRun', way0 === 'flame' ? _t('点一下开火，约 1 秒后再点一下停火') : _t('点一下开火，约 4 秒后再点一下停火')];
     if (done >= .86) return ['#btnLabReset', _t('烧焦了，没关系。点两下「重来」')];
     if (done < .42 && food.every(it => it.off)) return [`[data-in="${pot.indexOf(food[0])}"]`, _t('点「放一旁」，让它参加这一步')];
@@ -273,9 +277,12 @@
     { id: 'hire', ch: 1, title: _t('请第一位厨师'), gold: 150, items: { pot_bottom: 1, rust_plate: 1 }, done: () => hired('chef'), next: () => toHire('chef'), why: [
       _t('客人多了，老板一个人忙不过来。'),
       _t('有了厨师，缺的食材会自动补买，也能开始做菜品实验。')] },
-    { id: 'dish', ch: 1, title: _t('研究第一道自己的菜'), gold: 100, items: { blue_corn: 6, deer_mushroom: 6, ash_salt: 6 }, done: () => S().dishes.some(d => !d.isUR), next: () => toDish(), why: [
+    { id: 'dish', ch: 1, title: _t('研究第一道自己的菜'), gold: 60, items: { blue_corn: 6, deer_mushroom: 6, ash_salt: 6 }, done: () => S().dishes.some(d => !d.isUR), next: () => toDish(), why: [
       _t('收藏的菜谱之外，你也能自己研究新菜。玉米和绒菇已经备好了。'),
-      _t('加盐用火烤，变成「香熟」就停火。')] },
+      _t('放进锅里用火烤，变成「香熟」就停火。')] },
+    { id: 'season', ch: 1, title: _t('做出 3 颗橘子的菜'), gold: 50, items: { deer_mushroom: 4, ash_salt: 3 }, done: () => G.labStep() >= 3, next: () => toDish(G.labStep() < 2 ? ['deer_mushroom'] : SEASON), why: [
+      _t('味道合了，菜更好吃。绒菇爱咸。'),
+      _t('绒菇加盐，用火烤到「香熟」。做出 3 颗橘子，就能学新手法。')] },
     { id: 'crew', ch: 1, title: _t('请一位服务员'), gold: 150, done: () => hired('waiter'), next: () => toHire('waiter'), why: [
       _t('服务员端菜、收桌子，客人就不用一直等。'),
       _t('没有合适的人，就等下一批来应聘。')] },
@@ -411,7 +418,8 @@
     { id: 'menu', aim: '#btnMenu', in: ['dish'], pages: [['', _t('「菜单设计」：研究新菜，也在这里定价。')]] },
     { id: 'sell', aim: '#btnMenu', in: ['sell'], pages: [['', _t('「菜单设计」：决定卖哪几道菜、卖多少钱。')]] },
     { id: 'pot', aim: '#btnLabAdd', in: ['dish'], pages: [['', _t('这是你的锅。先放进去的是主材，菜名跟着它。')]] },
-    { id: 'pick', aim: '[data-pick=*', in: ['dish'], pages: [['', _t('「余」是仓库里还有几份。')], ['', _t('「喜欢」是它合适的味道和口感。合得越多，菜越好吃。')]] },
+    { id: 'pick', aim: '[data-pick=*', in: ['dish'], pages: [['', _t('「余」是仓库里还有几份。')]] },
+    { id: 'likes', aim: '[data-pick=*', in: ['season'], when: () => G.labStep() > 1, pages: [['', _t('「喜欢」是它合适的味道。合上了，菜更好吃。')]] },
     { id: 'fire', aim: '#btnLabRun', in: ['dish'], pages: [['.pot-row', _t('开火以后，圆点往右走，食材越来越熟。')], ['.pot-row', _t('写着「香熟」就停火，再过去会烧焦。')], ['', _t('点一下开火，再点一下停火。烧焦了可以重来。')]] },
     { id: 'serve', aim: '#btnServeDish', in: ['dish'], pages: [['', _t('出菜以后就写进菜单，客人来了就能点。')]] },
     { id: 'quick', aim: '#grow-*', in: ['sow'], pages: [['', _t('速生作物 15 秒就熟，急用时种它。')]] },
@@ -448,6 +456,7 @@
   const me = () => { const n = S().bossSprite ?? 8; return n < 8 ? n : n + 8; };   // front views stand in rows 1 and 3
   const TABLE_AT = 0, STOVE = 4, GAS = 5, BOWL = 18, PACK = 19, COINS = 8, MEDAL = 9, ENERGY = 11;
   const SCENES = {
+    season: ['room', ['item', 'deer_mushroom', 46, 13, 10], ['item', 'ash_salt', 36, 31, 10], ['people', 'me', 92, 54, 3], ['furn', BOWL, 84, 82, 0]],
     dish: ['room', ['furn', STOVE, 105, 24, 4], ['people', 'me', 92, 47, 3], ['item', 'blue_corn', 40, 62, 8], ['item', 'deer_mushroom', 26, 74, 8], ['furn', BOWL, 70, 91, 0]],
     guest: ['room', ['act', 1, 88, 24, 6], ['furn', TABLE_AT, 88, 42, 0], ['act', 2, 88, 60, 6, 1], ['people', 3, 88, 86, 4, 1]],
     first: ['green', ['grow', 0, 74, 18, 4], ['grow', 2, 90, 46, 2], ['people', 'me', 88, 78, 3, 1]],
@@ -517,7 +526,7 @@
   };
   const mini = id => { const list = SCENES[id].slice(1), one = list[MINI[id] ?? 0]; return `<span class="quest-mini">${thing([one[0], one[1], 100, 50, 0])}</span>`; };
   // Which thing of a scene stands for the step in the list.
-  const MINI = { moss: 0, crew: 0, sell: 0, floor2: 2, floor3: 2, duel: 2, chest: 1, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, pantry: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
+  const MINI = { moss: 0, crew: 0, season: 0, sell: 0, floor2: 2, floor3: 2, duel: 2, chest: 1, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, pantry: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
 
   // ---- The card
   // A reward: gold and energy first, then every thing in a row of its own, picture, name, number.
@@ -622,7 +631,7 @@
   }
   // Burnt everything before a dish was made: a little more to try with.
   function refill() {
-    const foods = step().id === 'dish' ? FIRST : step().id === 'soup' ? SOUP : step().id === 'star' ? CAP : null;
+    const foods = step().id === 'dish' ? FIRST : step().id === 'season' ? SEASON : step().id === 'soup' ? SOUP : step().id === 'star' ? CAP : null;
     if (!foods || S().labDraft?.pot?.length || Object.keys(S().vault).some(id => S().vault[id] > 0 && D.ITEMS[id] && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk')) return;
     G.gift(Object.fromEntries(foods.map((id, i) => [id, i ? 1 : 2]))); G.save();
     G.toast(_t`又找到一些「${name(foods[0])}」，再试一次`);

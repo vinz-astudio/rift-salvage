@@ -222,7 +222,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
-    guide: { v: 8, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
+    guide: { v: 9, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
     news: '14.17',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
@@ -423,11 +423,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The steps of the main quest (guide.js), set by set. v14.32 sorted them anew: one set for each of the first four levels. A set goes on behind the steps that were done before, in any
   // of the old sets, and a set that was finished stays finished.
   const GUIDE_BEFORE = ['first catch dish guest spend', 'hire pot range soup pantry stock upgrade daily floor table', 'gear boss skill slot craft win haul', 'sow reap fix level helper robot swap'].map(x => x.split(' '));
-  const GUIDE_SETS = ['guest table moss upgrade floor', 'hire dish crew pot soup star cook earn floor4', 'catch spend gear boss daily floor3 skill slot craft win haul', 'first sow range sell pantry stock floor2 reap fix level helper robot swap'].map(x => x.split(' '));
+  const GUIDE_SETS = ['guest table moss upgrade floor', 'hire dish season crew pot soup star cook earn floor4', 'catch spend gear boss daily floor3 skill slot craft win haul', 'first sow range sell pantry stock floor2 reap fix level helper robot swap'].map(x => x.split(' '));
   // v14.32 had these; then the first own dish came right after the chef, and four goals on the way to level 5 were added. A paced diner that had finished the staff goes on with them.
   const GUIDE_V7 = GUIDE_SETS.map((list, ch) => ch === 1 ? ['hire', 'crew', 'dish', 'pot', 'soup'] : list);
+  // v8 had no step for seasoning, the third of the diner's set. Whoever has built the pot or gone further does not go back for it.
+  const GUIDE_V8 = GUIDE_SETS.map(list => list.filter(id => id !== 'season'));
   function regroup(at, before = GUIDE_BEFORE, more = false) {
     const done = new Set(before.flatMap((list, ch) => list.slice(0, at[ch])));
+    if (done.has('pot') || done.has('soup')) done.add('season');
     return GUIDE_SETS.map((list, ch) => { const next = list.findIndex(id => !done.has(id)); return next < 0 || (at[ch] >= before[ch].length && !more) ? list.length : next; });
   }
   function normalizeExplore(save) {
@@ -483,15 +486,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
     // v13.52 had 11 steps in one line: the first three are the opening now, the next four begin the diner's set. What else was done counts at once.
-    const was = whole(g.at, 10), now = [3, 4, 5, 6, 7, 8].includes(g.v), sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [5, Math.min(4, was - 3), 0, 0];
+    const was = whole(g.at, 10), now = [3, 4, 5, 6, 7, 8, 9].includes(g.v), sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [5, Math.min(4, was - 3), 0, 0];
     const seen = now && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
     if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
     const owedEnergy = whole(g.bank, 99);   // up to v13.63 a reward above the store waited here
     if (now && g.v < 5 && sets[0] === 4) sets[0] = 5;   // up to v13.63 the opening had four steps
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
     if (g.v === 7) { const goals = !!save.paced && !(save.floor > 3); sets.splice(0, 4, ...regroup(sets, GUIDE_V7, goals)); delete seen[1]; if (goals) delete g.done; }
-    else if (g.v !== 8) { sets.splice(0, 4, ...regroup(sets)); seen.length = 0; }
-    save.guide = { v: 8, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
+    else if (g.v === 8) sets.splice(0, 4, ...regroup(sets, GUIDE_V8));
+    else if (g.v !== 9) { sets.splice(0, 4, ...regroup(sets)); seen.length = 0; }
+    save.guide = { v: 9, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
     save.story = tidyStory(save.story);
     if (QU) save.quests = QU.normalize(save.quests, save.quests ? [] : storiesTold());
@@ -5352,14 +5356,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
     advanceDailyQuest('cook_dish', 1);
-    const learnt = labLearn(dish), pack = learnt && handOutPack('lab' + learnt);
-    cue('cook'); lab.last = { dish, fit: r.fit, almost: r.almost }; lab.view = 'result';
+    const at = labStep(), learnt = labLearn(dish), pack = learnt && handOutPack('lab' + learnt);
+    cue('cook'); lab.last = { dish, fit: r.fit, almost: r.almost, at }; lab.view = 'result';
     saveState(); updateHUD(); renderLab();
     if (learnt) tellLabStep(learnt, pack);
   }
   // The card of a step of the lab just opened: one line on what is new, and what comes with it.
   function tellLabStep(step, pack) {
-    const [name, about] = { 2: [_t('调味'), _t('加对味道，菜更好吃。')], 3: [_t('手法和口感'), _t('换个手法，口感就变了。')], 4: [_t('分步加工'), _t('一道菜可以分几步做。')], 5: [_t('特性和污染'), _t('有的食材带毒、味重，要想办法去掉。')] }[step];
+    const [name, about] = { 2: [_t('加调味'), _t('加对味道，菜更好吃。')], 3: [_t('手法和口感'), _t('换个手法，口感就变了。')], 4: [_t('分步加工'), _t('一道菜可以分几步做。')], 5: [_t('特性和污染'), _t('有的食材带毒、味重，要想办法去掉。')] }[step];
     cue('upgrade');
     ASK.sure({ only: true, html: true, icon: '🔥', cls: 'opens-card', title: _t`学会了：${name}`, text: `<span class="opens"><span class="opens-group"><b>${about}</b></span>${pack ? packGroup([pack]).map(groupHtml).join('') : ''}</span>`, yes: _t('好的') });
   }
@@ -5411,14 +5415,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return by.size ? `<ul class="done-finds">${[...by].map(([id, words]) => `<li><b>${D.ITEMS[id].name}</b>${words.map(w => `<span>${w}</span>`).join('')}</li>`).join('')}</ul>` : '';
   }
   function renderLabResult(root) {
-    const { dish, fit, almost } = lab.last, lacks = missingStations(dish.methods);
-    const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => opened(2) && `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>` || '';
+    const { dish, fit, almost, at = D.LAB_ALL } = lab.last, lacks = missingStations(dish.methods);
+    const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => at > 1 && `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>` || '';
     const fact = (v, k, cls = '') => `<div class="${cls}"><b>${v}</b><small>${k}</small></div>`;
     root.innerHTML = `
       <div class="lab-card lab-done">
         <div class="done-name">${starCorner(dish)}<small>${_t('已收进菜单')}</small><b>${dish.name}</b></div>
         <div class="done-plate">${plateHtml(dish, 220)}<span>${almost ? _t('这道菜，好像还差一口气。') : dishWord(dish)}</span></div>
-        <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${opened(2) ? fact(fit.good, _t('合口味'), 'good') + fact(fit.bad, _t('不合口味'), 'bad') + fact(fit.secret, _t('新发现'), 'secret') : ''}</div>
+        <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${at > 1 ? fact(fit.good, _t('合口味'), 'good') + fact(fit.bad, _t('不合口味'), 'bad') + fact(fit.secret, _t('新发现'), 'secret') : ''}</div>
         ${findsHtml(fit.finds)}
         <div class="card-head">${_t('做法')}<small>${_t`需厨艺 Lv.${dish.reqLevel}`}</small></div>
         <div class="done-ways">${dish.methods.map(id => `<span>${wayPic(id)}${D.LAB_METHODS[id].name}</span>`).join('')}</div>

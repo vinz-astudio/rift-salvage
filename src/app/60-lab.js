@@ -422,14 +422,14 @@
     state.menu[dish.id] = { active: true, price: D.calcSuggestedPrice(dish.edibleStars, dish.steps, false, dish.materials) };
     state.labDraft = newDraft();
     advanceDailyQuest('cook_dish', 1);
-    const learnt = labLearn(dish), pack = learnt && handOutPack('lab' + learnt);
-    cue('cook'); lab.last = { dish, fit: r.fit, almost: r.almost }; lab.view = 'result';
+    const at = labStep(), learnt = labLearn(dish), pack = learnt && handOutPack('lab' + learnt);
+    cue('cook'); lab.last = { dish, fit: r.fit, almost: r.almost, at }; lab.view = 'result';
     saveState(); updateHUD(); renderLab();
     if (learnt) tellLabStep(learnt, pack);
   }
   // The card of a step of the lab just opened: one line on what is new, and what comes with it.
   function tellLabStep(step, pack) {
-    const [name, about] = { 2: [_t('调味'), _t('加对味道，菜更好吃。')], 3: [_t('手法和口感'), _t('换个手法，口感就变了。')], 4: [_t('分步加工'), _t('一道菜可以分几步做。')], 5: [_t('特性和污染'), _t('有的食材带毒、味重，要想办法去掉。')] }[step];
+    const [name, about] = { 2: [_t('加调味'), _t('加对味道，菜更好吃。')], 3: [_t('手法和口感'), _t('换个手法，口感就变了。')], 4: [_t('分步加工'), _t('一道菜可以分几步做。')], 5: [_t('特性和污染'), _t('有的食材带毒、味重，要想办法去掉。')] }[step];
     cue('upgrade');
     ASK.sure({ only: true, html: true, icon: '🔥', cls: 'opens-card', title: _t`学会了：${name}`, text: `<span class="opens"><span class="opens-group"><b>${about}</b></span>${pack ? packGroup([pack]).map(groupHtml).join('') : ''}</span>`, yes: _t('好的') });
   }
@@ -481,14 +481,14 @@
     return by.size ? `<ul class="done-finds">${[...by].map(([id, words]) => `<li><b>${D.ITEMS[id].name}</b>${words.map(w => `<span>${w}</span>`).join('')}</li>`).join('')}</ul>` : '';
   }
   function renderLabResult(root) {
-    const { dish, fit, almost } = lab.last, lacks = missingStations(dish.methods);
-    const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => opened(2) && `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>` || '';
+    const { dish, fit, almost, at = D.LAB_ALL } = lab.last, lacks = missingStations(dish.methods);
+    const lead = Object.keys(dish.materials).find(k => !D.isSpice(k)), roleTag = k => at > 1 && `<em>${D.isSpice(k) ? _t('调味') : k === lead ? _t('主材') : _t('副材')}</em>` || '';
     const fact = (v, k, cls = '') => `<div class="${cls}"><b>${v}</b><small>${k}</small></div>`;
     root.innerHTML = `
       <div class="lab-card lab-done">
         <div class="done-name">${starCorner(dish)}<small>${_t('已收进菜单')}</small><b>${dish.name}</b></div>
         <div class="done-plate">${plateHtml(dish, 220)}<span>${almost ? _t('这道菜，好像还差一口气。') : dishWord(dish)}</span></div>
-        <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${opened(2) ? fact(fit.good, _t('合口味'), 'good') + fact(fit.bad, _t('不合口味'), 'bad') + fact(fit.secret, _t('新发现'), 'secret') : ''}</div>
+        <div class="done-facts">${fact(`${priceOf(dish)} ${COIN}`, _t('卖价'))}${at > 1 ? fact(fit.good, _t('合口味'), 'good') + fact(fit.bad, _t('不合口味'), 'bad') + fact(fit.secret, _t('新发现'), 'secret') : ''}</div>
         ${findsHtml(fit.finds)}
         <div class="card-head">${_t('做法')}<small>${_t`需厨艺 Lv.${dish.reqLevel}`}</small></div>
         <div class="done-ways">${dish.methods.map(id => `<span>${wayPic(id)}${D.LAB_METHODS[id].name}</span>`).join('')}</div>

@@ -5571,8 +5571,14 @@ window.RIFT_EN = {
   "特性和污染": "Traits and pollution",
   "有的食材带毒、味重，要想办法去掉。": "Some food is toxic or smelly. Find a way to remove it.",
   "学会了：{0}": "Learnt: {0}",
+  "加调味": "Seasoning",
   "好的": "OK",
   "做菜实验学到这一步后开放": "Opens when you learn that step in the Dish Lab",
   "做菜实验学到新东西后，这里还会多 {0} 项。": "{0} more here once you learn more in the Dish Lab.",
-  "做菜实验一步一步开放：先学火候，之后学调味、手法和口感、分步加工、处理毒和腥。做出好菜就开下一步，没学到的规则不会扣分。": "The Dish Lab opens step by step: heat first, then seasoning, techniques and textures, several steps, and poison and smell. Good dishes open the next step. Rules you have not learnt never cost stars."
+  "做菜实验一步一步开放：先学火候，之后学调味、手法和口感、分步加工、处理毒和腥。做出好菜就开下一步，没学到的规则不会扣分。": "The Dish Lab opens step by step: heat first, then seasoning, techniques and textures, several steps, and poison and smell. Good dishes open the next step. Rules you have not learnt never cost stars.",
+  "这道菜换手法，要点两下「重来」": "To change technique here, tap Start over twice",
+  "放进锅里用火烤，变成「香熟」就停火。": "Put it in the pot and fire it. Stop when it says Cooked.",
+  "味道合了，菜更好吃。绒菇爱咸。": "A matching flavour tastes better. The mushroom likes salt.",
+  "绒菇加盐，用火烤到「香熟」。做出 3 颗橘子，就能学新手法。": "Salt the mushroom and fire it until Cooked. 3 oranges teach new techniques.",
+  "「喜欢」是它合适的味道。合上了，菜更好吃。": "\"Likes\" are the flavours that suit it. Match one and it tastes better."
 };

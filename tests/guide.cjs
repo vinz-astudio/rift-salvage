@@ -12,7 +12,7 @@ function boot(db = {}) {
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME };
 }
 const plain = x => JSON.parse(JSON.stringify(x)), save = s => JSON.stringify(s), load = s => plain(boot({ [KEY]: save(s) }).s.guide);
-const FIRST = { v: 8, at: [0, 0, 0, 0], seen: [], n: {} };
+const FIRST = { v: 9, at: [0, 0, 0, 0], seen: [], n: {} };
 const { s, D } = boot(), fresh = plain(s);
 assert.deepEqual(fresh.guide, FIRST, 'a new game starts with the opening');
 assert(fresh.vault.ash_salt > 0, 'the salt of the first dish is there from the start');
@@ -24,7 +24,7 @@ const old = plain(fresh); delete old.guide;
 assert.deepEqual(load(old), FIRST);
 assert.equal(load({ ...old, floor: 1 }).done, true, 'a running game is left alone');
 // Progress stays, and broken data does no harm.
-assert.deepEqual(load({ ...fresh, guide: { v: 8, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } }, floor: 2 }), { v: 8, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } });
+assert.deepEqual(load({ ...fresh, guide: { v: 9, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } }, floor: 2 }), { v: 9, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } });
 assert.deepEqual([0, 3, 9, 'x'].map(ease => load({ ...fresh, guide: { ...FIRST, ease } }).ease), [0, 3, 5, undefined], 'help against bosses is kept');
 assert.equal(load({ ...fresh, guide: { at: 2, n: {}, off: true } }).off, true, 'switched off stays off');
 for (const bad of [null, 5, 'x', [], { at: -4, n: 3 }, { at: 'x', n: { a: 'b', c: -1 } }, { v: 3, at: 7, seen: 2 }, { v: 3, at: [-1, 'x'], seen: ['a'] }]) { const g = load({ ...fresh, guide: bad }); assert(g.at.length === 4 && g.at.every(x => x >= 0) && g.n && !Object.values(g.n).some(v => !(v > 0)), JSON.stringify(bad)); }
@@ -43,11 +43,14 @@ assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [5, 2, 7, 1], n: {}
 assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [5, 10, 7, 7], n: {} })), ['over', 'over', 'over', 'over'], 'nobody starts again');
 // v14.32 had no goals between the staff and level 5. A diner that waits there gets them, also when everything else was over; one that is past it, or from before the levels, does not.
 { const at = (guide, more = {}) => load({ ...fresh, floor: 3, guide: { n: {}, seen: [5, 4, 2, 1], v: 7, ...guide }, ...more });
-  const a = at({ at: [5, 5, 4, 9] }); assert.deepEqual(a.at, [5, 5, 4, 9]); assert.deepEqual([SETS[1][a.at[1]], a.seen[0], a.seen[2]], ['star', 5, 2]);
+  const a = at({ at: [5, 5, 4, 9] }); assert.deepEqual(a.at, [5, 6, 4, 9]); assert.deepEqual([SETS[1][a.at[1]], a.seen[0], a.seen[2]], ['star', 5, 2]);
   const b = at({ at: [5, 5, 11, 13], done: true }); assert(!b.done && SETS[1][b.at[1]] === 'star');
-  assert.equal(SETS[1][at({ at: [5, 1, 4, 9] }).at[1]], 'dish'); assert.equal(SETS[1][at({ at: [5, 3, 4, 9] }).at[1]], 'pot');
+  assert.equal(SETS[1][at({ at: [5, 1, 4, 9] }).at[1]], 'dish'); assert.equal(SETS[1][at({ at: [5, 3, 4, 9] }).at[1]], 'season', 'the own dish done, the pot not yet');
   for (const more of [{ floor: 5 }, { paced: 0 }]) { const c = at({ at: [5, 5, 11, 13], done: true }, more); assert(c.done && c.at[1] === SETS[1].length, JSON.stringify(c)); } }
 { const { s } = boot({ [KEY]: read('tests/saves/v14.32.json') }); assert(!s.guide.done && SETS[1][s.guide.at[1]] === 'star' && s.guide.n.earn_gold === 7200, 'a real save of v14.32'); }
+// v8 had no step for seasoning: a diner that has built the pot goes on where it was, one that has not learns it first.
+{ const at8 = n => SETS[1][load({ ...fresh, guide: { v: 8, at: [5, n, 0, 0], seen: [], n: {} } }).at[1]] || 'over';
+  assert.deepEqual([1, 2, 3, 4, 5, 9].map(at8), ['dish', 'season', 'season', 'soup', 'star', 'over']); }
 // A newcomer of v14.31 in the middle of everything keeps what was open and goes on where they were.
 { const { s, G } = boot({ [KEY]: read('tests/saves/v14.31.json') }); assert(['farm', 'kitchen', 'trip', 'staff', 'lab'].every(G.featureOpen) && !s.paced, 'nothing closes again'); assert.deepEqual(plain(s.guide.at).map((i, ch) => SETS[ch][i] || 'over'), ['over', 'crew', 'daily', 'sell']); }
 // Whatever is counted is really reported by the game.
