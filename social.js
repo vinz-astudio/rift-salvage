@@ -17,6 +17,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const clip = (t, n) => String(t ?? '').trim().slice(0, n);
   const int = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.floor(Number(v) || 0)));
   const TABS = { official: _t('官方'), game: _t('游戏'), player: _t('玩家') };
+  const FB_KINDS = {
+    bug: { ico: '🐛', name: _t('发现 Bug'), hint: _t('哪里卡住、报错或显示不对？简单说一下就好。') },
+    idea: { ico: '💡', name: _t('提供建议'), hint: _t('哪个地方改一下会更顺手、更好玩？') },
+    wish: { ico: '🌟', name: _t('愿望清单'), hint: _t('最想在餐厅里看到什么新玩法、菜谱或家具？') }
+  };
+  const FB_MAX = 500, FB_IMG_MAX = 250000, FB_COOL = 30000, FB_DRAFT_KEY = 'rift_fb_draft_v1';
+  const FB_STATUS = { new: _t('新'), read: _t('已读'), done: _t('已处理') };
+  const isGM = () => !!(D.GMS?.includes(myCode()));
+  const loadFbDraft = () => {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(FB_DRAFT_KEY) || '{}');
+      return { kind: Object.hasOwn(FB_KINDS, raw.kind) ? raw.kind : 'bug', text: clip(raw.text || '', FB_MAX) };
+    } catch { return { kind: 'bug', text: '' }; }
+  };
+  const saveFbDraft = () => { try { sessionStorage.setItem(FB_DRAFT_KEY, JSON.stringify({ kind: fbDraft.kind, text: fbDraft.text })); } catch {} };
+  const clearFbDraft = () => { fbDraft = { kind: 'bug', text: '' }; fbImage = ''; try { sessionStorage.removeItem(FB_DRAFT_KEY); } catch {} };
+  let fbDraft = loadFbDraft(), fbImage = '', fbSentAt = 0, fbSending = false;
+  let gmFeedback = [], gmFbFilter = 'all', gmFbOpen = new Set(), fbPolling = false;
 
   // Everything social is kept in the save, so it follows the cloud save to other devices.
   function S() {
@@ -164,7 +182,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function openAll(tab) { S().mail.forEach(m => { if (m.tab === tab) m.read = true; }); }
   function clearTab(tab) { for (const m of S().mail.filter(x => x.tab === tab)) removeMail(m.id); }
-  const unread = tab => S().mail.filter(m => (!tab || m.tab === tab) && !m.read).length;
+  const gmUnread = () => isGM() ? gmFeedback.filter(f => f.status === 'new').length : 0;
+  const unread = tab => tab === 'feedback' ? gmUnread()
+    : S().mail.filter(m => (!tab || m.tab === tab) && !m.read).length + (tab ? 0 : gmUnread());
 
   // ---- Order limits: the sender's client is not trusted, so the diner checks every payment itself ----
   const DAY = 86400000, dayOf = ms => Math.floor((ms + R.dayShift) / DAY);
@@ -278,6 +298,16 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if ($('socialModal').classList.contains('open')) render();
       }
     } catch {} finally { polling = false; }
+    if (isGM()) pollFeedback();
+  }
+  async function pollFeedback() {
+    if (!signedIn() || !isGM() || !window.RiftCloud?.feedback || fbPolling) return;
+    fbPolling = true;
+    try {
+      gmFeedback = await window.RiftCloud.feedback.list(60);
+      paintBadges();
+      if ($('socialModal').classList.contains('open') && view === 'mail' && mailTab === 'feedback') renderMail();
+    } catch {} finally { fbPolling = false; }
   }
   async function pollNotices() {
     if (!api()) return;
@@ -576,12 +606,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (GATE[name] && featureShut(GATE[name])) return;
     if (name !== 'menu') reviewing = null;
     if (name === 'duel') return guest('duel') || duel.open();
+    if (name === 'feedback') return guest('feedback') || (() => { openWindow(name); G.cue('tap'); renderView(); G.pageTop($('socialBody')); })();
     openWindow(name);
     G.cue('tap');
     renderView();
     G.pageTop($('socialBody'));
     if (name === 'friends') meetFriends();
-    if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices()]).then(() => view === name && renderView());
+    if (name === 'mail' || name === 'friends') Promise.all([poll(), name === 'mail' && pollNotices(), name === 'mail' && isGM() && pollFeedback()]).then(() => view === name && renderView());
   }
   function closeModal() { G.closeDishPic?.(); duel.gone(); $('socialModal').classList.remove('open'); view = null; reviewing = null; passing = null; paintBadges(); }
 
@@ -591,7 +622,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const JOIN = {
     stroll: { title: _t('🏪 逛街'), pic: 'social', head: _t('去别人的餐厅吃一顿'), go: _t('登录，去逛街'), lines: [_t('走进其他玩家的店，看看他们怎么布置。'), _t('同一道菜吃得够多，有机会学会它。'), _t('你的店也会有真人来吃饭，付你金币。')] },
     friends: { title: _t('🤝 好友'), pic: '', head: _t('和朋友一起开店'), go: _t('登录，去加好友'), lines: [_t('输入 ID 加好友，随时拜访对方的餐厅。'), _t('和好友比图鉴、名声、首领和人气。'), _t('逛街时遇到喜欢的店，也能向店主申请。')] },
-    duel: { title: _t('🔪 踢馆'), pic: 'duel', head: _t('和别的店长比刀工'), go: _t('登录，去踢馆'), lines: [_t('三回合互切豆腐，切得越接近两半，分越高。'), _t('赢了，拿走对方押上的名声。'), _t('第一次来可以先练习，一步步教你，名声不变。')] }
+    duel: { title: _t('🔪 踢馆'), pic: 'duel', head: _t('和别的店长比刀工'), go: _t('登录，去踢馆'), lines: [_t('三回合互切豆腐，切得越接近两半，分越高。'), _t('赢了，拿走对方押上的名声。'), _t('第一次来可以先练习，一步步教你，名声不变。')] },
+    feedback: { title: _t('💬 反馈给店长'), pic: '', head: _t('把你的想法直接寄给店长'), go: _t('登录，写反馈'), lines: [_t('可回报 Bug、提建议，或写下你的愿望清单。'), _t('可选附一张截图，所有反馈会直接进入店长信箱。'), _t('登录后自动带回你写到一半的内容。')] }
   };
   let back = null, joinTo = '', tries = 0;
   try { const kept = JSON.parse(localStorage.getItem(WAY)); if (kept && typeof kept.to === 'string') back = kept; } catch {}
@@ -623,7 +655,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setBack(null); G.closeAccount();
     if (to === 'stroll') { closeModal(); stroll(); }
     else if (to === 'board') { ranks = Object.hasOwn(RANKS, scene || '') ? scene : ''; openView('board'); }
-    else if (['friends', 'duel', 'event', 'mail'].includes(to)) { openView(to); if (to === 'mail') { mailTab = 'player'; renderMail(); } }
+    else if (['friends', 'duel', 'event', 'mail', 'feedback'].includes(to)) { openView(to); if (to === 'mail') { mailTab = 'player'; renderMail(); } }
   }
   function drawJoin(to) {
     const j = JOIN[to], src = j.pic ? `./art/help/${window.RIFT_I18N?.lang === 'en' ? 'en' : 'zh'}/${j.pic}.jpg` : './art/cover.jpg', wait = signedIn();
@@ -637,6 +669,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('socialTabs').dataset.page = view; $('socialFoot').innerHTML = '';
     if (view === 'join') { $('socialTitle').textContent = JOIN[joinTo].title; $('socialTabs').innerHTML = ''; drawJoin(joinTo); }
     else if (view === 'mail') renderMail();
+    else if (view === 'feedback') renderFeedback();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
     else if (view === 'duel') duel.draw();
@@ -653,14 +686,185 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const when = at => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
+  function compressFeedbackImage(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !/^image\//.test(file.type || '')) return reject(new Error('type'));
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('read'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('load'));
+        img.onload = () => {
+          const encode = (maxSide, quality) => {
+            const scale = Math.min(1, maxSide / Math.max(img.width || 1, img.height || 1));
+            const c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round((img.width || 1) * scale));
+            c.height = Math.max(1, Math.round((img.height || 1) * scale));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            return c.toDataURL('image/jpeg', quality);
+          };
+          let out = encode(960, 0.72);
+          if (out.length > 220000) out = encode(960, 0.55);
+          if (out.length > 245000) out = encode(720, 0.55);
+          if (out.length > FB_IMG_MAX) return reject(new Error('size'));
+          resolve(out);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+  async function submitFeedback() {
+    const apiFb = window.RiftCloud?.feedback;
+    if (!signedIn() || !apiFb) return guest('feedback');
+    const text = clip(fbDraft.text, FB_MAX);
+    if (!text) return G.toast(_t('先写几句话再送出'));
+    if (fbSending) return;
+    if (fbSentAt && Date.now() - fbSentAt < FB_COOL) return G.toast(_t('刚发过一条，请稍等几秒再发'));
+    fbSending = true;
+    const btn = $('fbSend'); if (btn) btn.disabled = true;
+    try {
+      const payload = {
+        kind: Object.hasOwn(FB_KINDS, fbDraft.kind) ? fbDraft.kind : 'bug',
+        text,
+        ...(fbImage ? { image: fbImage } : {}),
+        fromCode: myCode(),
+        fromName: myName(),
+        ...(G.state.dinerName ? { diner: clip(G.state.dinerName, 40) } : {}),
+        version: clip(G.version || '0', 16),
+        lang: window.RIFT_I18N?.lang === 'en' ? 'en' : 'zh',
+        floor: int(G.state.floor, 0, 50),
+        rep: int(G.state.rep, 0, 1e9),
+        ua: clip(navigator.userAgent || '', 120)
+      };
+      await apiFb.send(payload);
+      fbSentAt = Date.now();
+      clearFbDraft();
+      G.cue('loot');
+      G.toast(_t('已寄给店长信箱，谢谢你的反馈！'));
+      closeModal();
+      if (isGM()) pollFeedback();
+    } catch {
+      G.toast(_t('送出失败，请稍后重试'));
+    } finally {
+      fbSending = false;
+      if ($('fbSend')) $('fbSend').disabled = !clip(fbDraft.text, FB_MAX);
+    }
+  }
+  function renderFeedback() {
+    $('socialTitle').textContent = _t('💬 反馈给店长');
+    $('socialTabs').innerHTML = '';
+    if (!signedIn()) return drawJoin('feedback');
+    const cur = FB_KINDS[fbDraft.kind] || FB_KINDS.bug;
+    $('socialBody').innerHTML = `<div class="fb-form">
+      <div class="fb-kinds" role="group" aria-label="${_t('反馈类型')}">${Object.entries(FB_KINDS).map(([k, info]) => `<button type="button" class="fb-kind-btn${fbDraft.kind === k ? ' active' : ''}" data-fb-kind="${k}" aria-pressed="${fbDraft.kind === k}"><span>${info.ico}</span><b>${info.name}</b></button>`).join('')}</div>
+      <div class="fb-box">
+        <textarea class="fb-text" id="fbText" maxlength="${FB_MAX}" rows="5" placeholder="${esc(cur.hint)}">${esc(fbDraft.text)}</textarea>
+        <div class="fb-count" id="fbCount">${fbDraft.text.length} / ${FB_MAX}</div>
+      </div>
+      <div class="fb-img-box">
+        <input type="file" accept="image/*" id="fbFile" hidden />
+        ${fbImage ? `<div class="fb-thumb-wrap"><img class="fb-thumb" src="${esc(fbImage)}" alt="${_t('反馈截图')}" /><button type="button" class="pill-btn danger" id="fbDropImg">${_t('移除')}</button></div>`
+          : `<button type="button" class="pill-btn" id="fbPickImg">${_t('📷 附一张截图（可选）')}</button>`}
+      </div>
+      <small class="fb-auto-hint">${_t('会自动附上游戏版本与基础界面信息，方便定位。')}</small>
+    </div>`;
+    $('socialFoot').innerHTML = `<button type="button" class="pill-btn ok fb-send-btn" id="fbSend" ${clip(fbDraft.text, FB_MAX) && !fbSending ? '' : 'disabled'}>${_t('送出反馈')}</button>`;
+    const ta = $('fbText'), cnt = $('fbCount'), sendBtn = $('fbSend');
+    if (ta) ta.oninput = () => {
+      fbDraft.text = ta.value.slice(0, FB_MAX);
+      saveFbDraft();
+      if (cnt) cnt.textContent = `${fbDraft.text.length} / ${FB_MAX}`;
+      if (sendBtn) sendBtn.disabled = !clip(fbDraft.text, FB_MAX) || fbSending;
+    };
+    document.querySelectorAll('[data-fb-kind]').forEach(b => b.onclick = () => {
+      const k = b.dataset.fbKind;
+      if (!Object.hasOwn(FB_KINDS, k)) return;
+      fbDraft.kind = k;
+      saveFbDraft();
+      if (ta) ta.placeholder = FB_KINDS[k].hint;
+      document.querySelectorAll('[data-fb-kind]').forEach(el => {
+        const on = el.dataset.fbKind === k;
+        el.classList?.toggle('active', on);
+        el.setAttribute?.('aria-pressed', String(on));
+      });
+    });
+    if ($('fbPickImg') && $('fbFile')) {
+      $('fbPickImg').onclick = () => $('fbFile').click();
+      $('fbFile').onchange = async e => {
+        const file = e.target?.files?.[0];
+        if (!file) return;
+        try {
+          fbImage = await compressFeedbackImage(file);
+          if (view === 'feedback') renderFeedback();
+        } catch {
+          G.toast(_t('图片太大或无法读取，请换一张再试'));
+        }
+      };
+    }
+    if ($('fbDropImg')) $('fbDropImg').onclick = () => { fbImage = ''; renderFeedback(); };
+    if (sendBtn) sendBtn.onclick = submitFeedback;
+  }
+  function openFbZoom(src) {
+    if (!src || !/^data:image\/(jpeg|webp|png);base64,/.test(src)) return;
+    document.querySelector('.fb-zoom')?.remove();
+    const wrap = document.createElement('div');
+    wrap.className = 'fb-zoom';
+    wrap.innerHTML = `<img src="${esc(src)}" alt="${_t('反馈截图')}" /><button type="button" class="pill-btn amber">${_t('关闭')}</button>`;
+    wrap.onclick = () => wrap.remove();
+    document.body.appendChild(wrap);
+  }
   function renderMail() {
     $('socialTitle').textContent = _t('📮 信息');
+    const gm = isGM(), tabs = gm ? { ...TABS, feedback: _t('反馈') } : TABS;
+    if (mailTab === 'feedback' && !gm) mailTab = 'official';
     G.pageTop($('socialBody'), mailTab);
-    $('socialTabs').innerHTML = _t`<div class="subtabs">${Object.entries(TABS).map(([k, name]) => {
+    const fbMode = mailTab === 'feedback' && gm;
+    const toolsHtml = fbMode
+      ? `<div class="mail-tools fb-mail-tools"><div class="fb-mail-filter">${[['all', _t('全部')], ...Object.entries(FB_KINDS).map(([k, info]) => [k, `${info.ico} ${info.name}`])].map(([k, lbl]) => `<button type="button" class="pill-btn${gmFbFilter === k ? ' amber' : ''}" data-fb-filter="${k}">${lbl}</button>`).join('')}</div><button type="button" class="pill-btn" id="fbRefresh">${_t('刷新')}</button></div>`
+      : `<div class="mail-tools"><button class="pill-btn" id="mailOpenAll">${_t('一键打开')}</button><button class="pill-btn danger" id="mailClear">${_t('一键清空')}</button></div>`;
+    $('socialTabs').innerHTML = `<div class="subtabs">${Object.entries(tabs).map(([k, name]) => {
       const n = unread(k);
       return `<button class="subtab-btn ${k === mailTab ? 'active' : ''}" data-mtab2="${k}">${name}${n ? ` <span class="badge-num">${n}</span>` : ''}</button>`;
-    }).join('')}</div>
-      <div class="mail-tools"><button class="pill-btn" id="mailOpenAll">一键打开</button><button class="pill-btn danger" id="mailClear">一键清空</button></div>`;
+    }).join('')}</div>${toolsHtml}`;
+    document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); if (mailTab === 'feedback' && gm) pollFeedback(); });
+    if (fbMode) {
+      const shown = gmFeedback.filter(f => gmFbFilter === 'all' || f.kind === gmFbFilter);
+      $('socialBody').innerHTML = shown.length ? shown.map(f => {
+        const info = FB_KINDS[f.kind] || FB_KINDS.bug, open = gmFbOpen.has(f.id), st = f.status || 'new';
+        const stLabel = FB_STATUS[st] || FB_STATUS.new;
+        return `<div class="mail-item fb-mail-item ${st === 'new' ? 'unread' : ''} ${st === 'done' ? 'done' : ''} ${open ? 'open' : ''}" data-fb-id="${esc(f.id)}">
+          <button class="mail-head" data-fb-open="${esc(f.id)}"><span class="mail-dot"></span><span class="fb-kind-tag">${info.ico} ${info.name}</span><span class="mail-title">${raw(f.fromName || _t('匿名店长'))}</span><em class="fb-status ${esc(st)}">${stLabel}</em><small>${when(f.at)}</small></button>
+          ${open ? `<div class="mail-text fb-mail-text"><div class="fb-mail-body">${raw(f.text)}</div>${f.image ? `<button type="button" class="fb-mail-img-btn" data-fb-zoom="${esc(f.id)}"><img class="fb-mail-img" src="${esc(f.image)}" alt="${_t('反馈截图')}" /></button>` : ''}<div class="fb-mail-meta">ID ${esc(f.fromCode || '')}${f.diner ? ` · ${raw(f.diner)}` : ''} · v${esc(f.version || '?')} · Lv.${(int(f.floor, 0, 50) + 1)} · ${esc(f.lang || 'zh')}</div><div class="fb-mail-actions"><button type="button" class="pill-btn ${st === 'done' ? '' : 'ok'}" data-fb-mark="${esc(f.id)}" data-fb-next="${st === 'done' ? 'read' : 'done'}">${st === 'done' ? _t('重新打开') : _t('标为已处理')}</button></div></div>` : ''}
+        </div>`;
+      }).join('') : `<div class="social-empty">${_t('暂时没有玩家反馈。')}</div>`;
+      document.querySelectorAll('[data-fb-filter]').forEach(b => b.onclick = () => { gmFbFilter = b.dataset.fbFilter; renderMail(); });
+      if ($('fbRefresh')) $('fbRefresh').onclick = () => pollFeedback();
+      document.querySelectorAll('[data-fb-open]').forEach(b => b.onclick = () => {
+        const id = b.dataset.fbOpen, item = gmFeedback.find(x => x.id === id);
+        if (gmFbOpen.has(id)) gmFbOpen.delete(id);
+        else {
+          gmFbOpen.add(id);
+          if (item && item.status === 'new') {
+            item.status = 'read';
+            window.RiftCloud?.feedback?.mark(id, 'read').catch(() => null);
+          }
+        }
+        renderMail(); paintBadges();
+      });
+      document.querySelectorAll('[data-fb-zoom]').forEach(b => b.onclick = () => {
+        const item = gmFeedback.find(x => x.id === b.dataset.fbZoom);
+        if (item?.image) openFbZoom(item.image);
+      });
+      document.querySelectorAll('[data-fb-mark]').forEach(b => b.onclick = () => {
+        const id = b.dataset.fbMark, next = b.dataset.fbNext, item = gmFeedback.find(x => x.id === id);
+        if (!item) return;
+        item.status = next;
+        window.RiftCloud?.feedback?.mark(id, next).catch(() => G.toast(_t('更新失败，请稍后重试')));
+        renderMail(); paintBadges();
+      });
+      return;
+    }
     const list = S().mail.filter(m => m.tab === mailTab);
     for (const m of list) [...(m.names || []), ...[...String(m.title).matchAll(/「([^」]+)」/g)].map(q => q[1])].forEach(n => _t.own?.(n));
     const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
@@ -671,7 +875,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <button class="mail-x" data-mdel="${esc(m.id)}" aria-label="删除">✕</button>
       </div>`).join('') : `<div class="social-empty">${empty}</div>${mailTab === 'player' && !signedIn() ? `<button class="pill-btn ok" id="mailSign">${_t('使用 Google 登录')}</button>` : ''}`;
     if ($('mailSign')) $('mailSign').onclick = () => connect('mail');
-    document.querySelectorAll('[data-mtab2]').forEach(b => b.onclick = () => { mailTab = b.dataset.mtab2; renderMail(); });
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
     $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
     document.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => {
@@ -894,6 +1097,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   $('btnMail').onclick = () => openView('mail');
+  if ($('btnFeedback')) $('btnFeedback').onclick = () => openView('feedback');
   $('btnStroll').onclick = stroll;                                   // stroll and openView say what a closed feature waits for
   $('btnDuel').onclick = () => openView('duel');
   $('btnFriends').onclick = () => openView('friends');
@@ -902,7 +1106,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   $('btnRankBoss').onclick = () => openRanks('boss');
   $('btnRankCodex').onclick = () => openRanks('codex');
   $('raidEvent').onclick = () => openView('event');
-  const stepBack = () => { if (view === 'event' ? !events.back() : view === 'duel' ? !duel.back() : true) { setBack(null); closeModal(); } };      // closed by hand: nobody is pulled back later
+  const stepBack = () => { const z = document.querySelector?.('.fb-zoom'); if (z) return z.remove(); if (view === 'event' ? !events.back() : view === 'duel' ? !duel.back() : true) { setBack(null); closeModal(); } };      // closed by hand: nobody is pulled back later
   $('closeSocial').onclick = stepBack;
   $('socialModal').onclick = e => { if (e.target === $('socialModal')) stepBack(); };
 
@@ -911,7 +1115,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.addEventListener('rift-cloud-change', () => {
     const now = signedIn();
     paintDock(); paintBadges();
-    if (now && !wasIn) { pool = []; poll(); pollNotices(); }
+    if (now && !wasIn) { pool = []; poll(); pollNotices(); if (isGM()) pollFeedback(); }
     if (view === 'join' && now && !back) setBack(joinTo);        // the account of last time answered only now
     if (view === 'join' || now !== wasIn && ['friends', 'board', 'event', 'mail'].includes(view)) render();
     if (!now && visiting) leave();
@@ -931,7 +1135,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, get returning() { return !!back; }, leave, dropped, renamed, lostForGood,
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
-      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderPass, openPass, passOfShop, passOfFriend, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, get visiting() { return visiting; }, get life() { return life; } }
+      requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderPass, openPass, passOfShop, passOfFriend, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, renderFeedback, submitFeedback, pollFeedback, isGM, get fbDraft() { return fbDraft; }, set fbImage(v) { fbImage = v; }, set fbSentAt(v) { fbSentAt = v; }, set gmFeedback(v) { gmFeedback = v; }, set mailTab(v) { mailTab = v; }, get visiting() { return visiting; }, get life() { return life; } }
   };
   G.paintGM?.();
 })();

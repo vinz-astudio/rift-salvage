@@ -18,7 +18,20 @@ window.RiftCloud = { ready: true, user: { uid: 'uid-me-123', displayName: localS
     send: async (to, m) => { console.log('SEND', to, JSON.stringify(m)); },
     inbox: async () => inbox, dropInbox: async ids => { inbox = inbox.filter(m => !ids.includes(m.id)); },
     notices: async () => [{ id: 'w1', title: '🎉 v13.4 上线：逛街与好友', title_en: '🎉 v13.4: Stroll and Friends', text: '现在可以拜访其他玩家的餐厅了。', text_en: 'You can now visit other players\' diners.', at: Date.now() - 3600000 }]
-  } };
+  },
+  feedback: (() => {
+    const sampleImg = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const items = [
+      { id: 'fb1', kind: 'bug', text: '在窄屏手机上打开回锅列表时，最下面一颗按钮要多滑一下才看到。', image: sampleImg, from: 'uid-cat', fromCode: 'CATS2345', fromName: '小猫店长', diner: '猫咪废土面馆', version: '14.34', lang: 'zh', floor: 5, rep: 1200, status: 'new', at: Date.now() - 180000 },
+      { id: 'fb2', kind: 'idea', text: '希望速战完成页面能直接显示这次多了多少金币。', from: 'uid-dog', fromCode: 'DOGG2345', fromName: '阿狗', diner: '', version: '14.34', lang: 'zh', floor: 3, rep: 420, status: 'read', at: Date.now() - 3600000 },
+      { id: 'fb3', kind: 'wish', text: '好想给餐厅养一只会在柜台睡觉的废土橘猫！', from: 'uid-bob', fromCode: 'BOBX2345', fromName: '老鲍', diner: '老鲍的废土面馆', version: '14.33', lang: 'zh', floor: 8, rep: 9800, status: 'done', at: Date.now() - 86400000 }
+    ];
+    return {
+      send: async entry => { const id = 'fb' + (items.length + 1); items.unshift({ ...entry, id, status: 'new', at: Date.now() }); return { id }; },
+      list: async () => [...items],
+      mark: async (id, status) => { const f = items.find(x => x.id === id); if (f) f.status = status; }
+    };
+  })() };
 // The boards: 60 diners with falling scores, one of them the friend above, and whatever this player sends.
 const ranks = Array.from({ length: 60 }, (_, i) => ({ uid: i === 2 ? bob.uid : 'uid-r' + i, code: 'RANK2345', name: i === 2 ? bob.name + '\n老鲍的废土面馆' : i === 6 ? '第6号\nMoonlight Noodles' : i === 1 ? '外婆秘制废土深海大满汉全席餐厅老板娘二号' : '第' + i + '号食堂', look: [8, 15, 9, 10, 1, 13][i % 6],
   frame: ['codex100', 'fame2', 'bosses', 'boss2', 'fans2', ''][i % 6], medals: ['story'], codex: 472 - i * 3, codexAt: i, fame: 9876543 - i * 160000, fameAt: i, fans: i < 9 ? 40 - i * 4 : 0, fansAt: i, ...Object.fromEntries(['boss', 'boss2', 'boss3', 'boss4', 'boss5'].flatMap((b, n) => [[b + 'h', 61.4 + n * 9 + i], [b + 'hAt', i]])) }));
