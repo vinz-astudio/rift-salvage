@@ -526,7 +526,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // It opens with one win by hand at that boss and difficulty, at any rating. A win from before ratings were kept (a time and no rating) counts with the lowest, C.
   // It never touches records, honors, help or finds that come from fights by hand.
   // most: the most quick wins in one go, so a save with hundreds of energy does not freeze the phone.
-  const SWEEP = { energy: 2, most: 50 };
+  const SWEEP = { energy: 2, most: 50, gearChance: .25, gearDownChance: .5 };
   // st: the save (bestGrades, bestTimes). boss: one entry of BOSSES[i].grades. An unknown or broken rating counts as none.
   const rateOf = (st, boss) => { const have = st?.bestGrades?.[bossKey(boss.key, boss.grade)]; return ratingOrder.includes(have) ? have : ''; };
   function sweepOpen(st, boss) {
@@ -537,8 +537,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // week: the current one; nothing known (no events.js, a broken clock) means closed.
   const weekNow = ms => { const n = global.RIFT_EVENTS?.weekOf?.(ms); return Number.isInteger(n) ? n : null; };
   const sweepHanded = (handWeeks, boss, week) => week !== null && week !== undefined && handWeeks?.[bossKey(boss.key, boss.grade)] === week;
-  // What a quick win pays for the best rating there: materials, gold and gear pieces of SWEEP.energy / BOSS_ENERGY fights, experience of one (see bossPay).
-  // gear: the pieces of that many fights at that rating (RATING_GEAR), rolled as by hand (bossGear). runs quick wins at once: every amount of one, times runs.
+  // What a quick win pays for the best rating there: materials and gold of SWEEP.energy / BOSS_ENERGY fights, experience of one (see bossPay).
+  // gear: the roll slots of that many fights at that rating (RATING_GEAR); each slot independently rolls SWEEP.gearChance and may downgrade one tier (sweepGear).
   function sweepPay(level, boss, rating, runs = 1) {
     const pay = bossPay(level, boss, RATING_MULT[rating] ?? 0), fights = SWEEP.energy / BOSS_ENERGY;
     return { count: pay.count * fights * runs, own: pay.own * fights * runs, gold: pay.gold * fights * runs, battle: pay.battle * runs, explore: pay.explore * runs, gear: (RATING_GEAR[rating] || 0) * fights * runs };
@@ -820,7 +820,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const hardness = ring => _t`难度 ${D.grade(D.windowMs(ring))}/10`;
     // The player's side of a fight: skills, gear and hearts are the same in the hub, on the map and on a cruise.
     const hasPan = () => adv().equip?.handR === 'star_pan' || !!adv().gearInv?.star_pan;
-    const activePan = () => hasPan() ? D.panTraitsList(adv().panTraits) : [null, null, null];
+    const activePan = () => hasPan() ? D.panTraitsList(adv().panTraits) : Array(D.PAN_SLOTS).fill(null);
     const panStats = () => {
       const base = { ...D.EQUIP_ITEMS.star_pan };
       for (const t of activePan()) if (t) base[t.key] = (base[t.key] || 0) + t.value;
@@ -876,8 +876,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Skills and gear rest during a fight, except while it is paused to prepare. The fight itself keeps what it began with.
     const busyNow = () => fighting && !api.prepping?.();
     const lightLoot = () => Object.entries(adv().loot).flatMap(([id, n]) => D.ITEMS[id].tier <= 2 ? Array(n).fill(id) : []);
-    // n pieces of boss gear at a rating, the best tier first. The fight and the quick win both take them from here.
+    // n pieces of boss gear at a rating, the best tier first.
     const bossGear = (boss, rating, n) => D.rollRandomEquip ? Array.from({ length: n }, () => { const tier = boss.gear[Math.random() < GEAR_BEST[rating] ? 1 : 0]; return D.rollRandomEquip(1, tier, tier); }).sort((p, q) => q.tier - p.tier) : [];
+    // Quick-win gear: each roll slot drops at SWEEP.gearChance, and each drop has SWEEP.gearDownChance to drop one tier (floor 1).
+    const sweepGear = (boss, rating, n) => {
+      if (!D.rollRandomEquip) return [];
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        if (Math.random() >= SWEEP.gearChance) continue;
+        let tier = boss.gear[Math.random() < GEAR_BEST[rating] ? 1 : 0];
+        if (Math.random() < SWEEP.gearDownChance) tier = Math.max(1, tier - 1);
+        out.push(D.rollRandomEquip(1, tier, tier));
+      }
+      return out.sort((p, q) => q.tier - p.tier);
+    };
     // paid: started over from the pause menu, which costs nothing again.
     // practice: the same boss for nothing. It is rated, but nothing is paid, won, lost or written down.
     function fight(x, y, foe, level, tInfo, practice = false, paid = false) {
@@ -1419,17 +1431,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       return { entries, most };
     }
     // What a quick win gives up against a fight by hand, per energy. Every number comes from SWEEP and BOSS_ENERGY; the words are what the code does:
-    // materials, gold and the piece count are those of SWEEP.energy / BOSS_ENERGY fights; experience is that of one fight (sweepPay); the gear is rolled the same way (bossGear);
+    // materials and gold are those of SWEEP.energy / BOSS_ENERGY fights; experience is that of one fight (sweepPay); gear rolls each slot at SWEEP.gearChance with SWEEP.gearDownChance to drop one tier (sweepGear);
     // the rating is the best one ever won by hand (sweepNote), a fight by hand pays its own;
     // api.rare, bestTimes / bestGrades / gradeTimes, RIFT_HONORS.bossWon and the daily task win_fight only happen in the fight by hand. Static: it does not change with the number.
     function sweepVs() {
       const pct = x => Math.round(x * 100) + '%', fights = SWEEP.energy / BOSS_ENERGY, coin = n => `<i class="coin energy"></i>${n}`;
       const full = pct(fights * BOSS_ENERGY / SWEEP.energy), xp = pct(BOSS_ENERGY / SWEEP.energy);
+      const gearPct = pct(fights * BOSS_ENERGY / SWEEP.energy * SWEEP.gearChance), downPct = pct(SWEEP.gearDownChance);
       const rows = [
         [_t('一次花的能源'), coin(BOSS_ENERGY), coin(SWEEP.energy), 1],
         [_t('评级'), _t('这一场的'), _t('历来最高'), 0],
         [null, _t('每点能源得到')],
-        [_t('素材、金币、装备'), '100%', full, full === '100%' ? 0 : 1],
+        [_t('素材、金币'), '100%', full, full === '100%' ? 0 : 1],
+        [_t('装备数量'), '100%', gearPct, 1],
+        [_t('装备品质'), _t('按最高评级'), _t`${downPct} 降一档`, 1],
         [_t('经验'), '100%', xp, 1],
         [_t('奇珍'), _t('有机会'), _t('没有'), 1],
         [_t('成绩、排行、勋章、每日任务'), _t('计入'), _t('不计'), 1]
@@ -1460,6 +1475,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (first) first.runs = 1;
       }
       const vs = sweepVs();
+      const AUTO_OPTS = [[0, _t('关')], [2, `≤${D.rarity(2)}`], [3, `≤${D.rarity(3)}`], [4, `≤${D.rarity(4)}`], [5, _t('全部')]];
       const totalRuns = () => rows.reduce((n, r) => n + r.runs, 0);
       const activeRows = () => rows.filter(r => r.open.length && r.runs > 0);
       const selectedPlan = () => activeRows().map(r => {
@@ -1474,13 +1490,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const pick = r.open[r.pickIdx];
           return n + sweepPay(lv, pick.boss, pick.note.rating, r.runs).gear;
         }, 0);
+        const gearPct = Math.round(SWEEP.gearChance * 100);
         return _t`共 ${runs} 次（${active.length} 位首领）· ${fights} 场素材和金币、${runs} 场经验`
-          + (gear === 1 ? _t('、1 件装备') : gear ? _t`、${gear} 件装备` : '');
+          + (gear > 0 ? _t`、装备最多 ${gear} 件（${gearPct}%/件）` : '');
       };
       show({
         settle: true, sweep: true, title: _t('批量速战'),
         get text() {
-          const runs = totalRuns(), leftEnergy = api.energy() - runs * SWEEP.energy;
+          const runs = totalRuns(), leftEnergy = api.energy() - runs * SWEEP.energy, curAuto = adv().sweepAuto || 0;
+          const autoHtml = `<div class="sweep-auto" role="group" aria-label="${_t('自动拆解')}"><span class="sweep-auto-lbl">${_t('自动拆解')}</span><div class="sweep-auto-row">`
+            + AUTO_OPTS.map(([v, label]) => `<button type="button" class="sweep-auto-btn${curAuto === v ? ' pick' : ''}" data-sweep-auto="${v}" aria-pressed="${curAuto === v}">${label}</button>`).join('')
+            + `</div></div>`;
           const rowsHtml = rows.map((r, i) => {
             if (!r.open.length) {
               return `<div class="sweep-boss locked" data-idx="${i}">`
@@ -1503,6 +1523,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             + `<div class="sweep-quick"><button type="button" class="sweep-mini" id="sweepAllPlus"${runs >= most ? ' disabled' : ''}>${_t('全部 +1')}</button>`
             + `<button type="button" class="sweep-mini" id="sweepClear"${runs <= 0 ? ' disabled' : ''}>${_t('清空')}</button></div></div>`
             + `<div class="sweep-list">${rowsHtml}</div>`
+            + autoHtml
             + `<div class="sweep-sum" id="sweepSum">${summaryText()}</div>`
             + `<details class="sweep-vs-fold"><summary>${_t('速战与亲手打的区别')}</summary>${vs}</details>`
             + `</div>`;
@@ -1551,6 +1572,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               $('sweepGrade' + i).onclick = () => { r.pickIdx = (r.pickIdx + 1) % r.open.length; syncUI(); };
             }
           });
+          $('advCard').querySelectorAll('[data-sweep-auto]').forEach(btn => {
+            btn.onclick = () => {
+              const v = Number(btn.dataset.sweepAuto);
+              if (![0, 2, 3, 4, 5].includes(v)) return;
+              adv().sweepAuto = v;
+              api.save();
+              $('advCard').querySelectorAll('[data-sweep-auto]').forEach(el => {
+                const on = Number(el.dataset.sweepAuto) === v;
+                el.classList?.toggle('pick', on);
+                el.setAttribute?.('aria-pressed', String(on));
+              });
+            };
+          });
           $('sweepAllPlus').onclick = () => {
             let left = most - totalRuns();
             for (const r of rows) {
@@ -1589,7 +1623,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       let totalGold = 0, totalBattle = 0, totalExplore = 0;
       for (const item of valid) {
         const pay = sweepPay(lv, item.boss, item.rating, item.runs);
-        allDrops.push(...bossGear(item.boss, item.rating, pay.gear));
+        allDrops.push(...sweepGear(item.boss, item.rating, pay.gear));
         totalGold += pay.gold;
         totalBattle += pay.battle;
         totalExplore += pay.explore;
@@ -1598,10 +1632,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           times: item.boss.yield
         });
       }
-      const late = putGear(allDrops);
+      const autoCut = trip.sweepAuto || 0;
+      const keptDrops = autoCut ? allDrops.filter(eq => eq.tier > autoCut) : allDrops;
+      const autoDrops = autoCut ? allDrops.filter(eq => eq.tier <= autoCut) : [];
+      const autoParts = {};
+      for (const eq of autoDrops) {
+        for (const [m, c] of Object.entries(salvagePartsOf(eq))) autoParts[m] = (autoParts[m] || 0) + c;
+      }
+      const late = putGear(keptDrops);
       const [found, lines] = paidHome(() => [takeBatch(batches), payOut(trip, totalGold, totalBattle, totalExplore)]);
+      if (autoDrops.length) {
+        const v = state.vault;
+        for (const [m, n] of Object.entries(autoParts)) { v[m] = (v[m] || 0) + n; api.discover?.(m); }
+      }
       api.save();
-      const gearHtml = gearBoxes(allDrops, waitNote(late));
+      const gearHtml = gearBoxes(keptDrops, waitNote(late))
+        + (autoDrops.length ? `<div class="sweep-auto-note">${_t`已自动拆解 ${autoDrops.length} 件 → `}${Object.entries(autoParts).map(([id, n]) => `<span class="sweep-part">${(api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id].ico)}${D.ITEMS[id].name}×${n}</span>`).join(_t('、'))}</div>` : '');
       cue('loot');
       const header = valid.length === 1
         ? gradeTag(valid[0].boss) + `<div class="rating-badge grade-${valid[0].rating}">${_t`最高评级 ${valid[0].rating} · 速战 ${valid[0].runs} 次`}</div>`
@@ -1893,8 +1939,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // ---- salvage: spare equipment goes back to the warehouse as the materials of its recipe.
     // Half the recipe, rounded up; a random-affix piece adds one more part per tier above the first.
     // Parts are dealt one of each material in turn, so a crafted piece never returns more than it cost.
-    function salvageParts(id) {
-      const it = findEquipDef(id), base = it && D.EQUIP_ITEMS[it.baseId || it.id], out = {};
+    function salvagePartsOf(it) {
+      const base = it && D.EQUIP_ITEMS[it.baseId || it.id], out = {};
       if (!base) return out;
       const cost = Object.entries(base.craftCost.items), total = cost.reduce((s, [, n]) => s + n, 0);
       let left = Math.ceil(total / 2) + (it.rolled ? Math.max(0, (it.tier || 1) - 1) : 0);
@@ -1904,6 +1950,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
       return out;
     }
+    const salvageParts = id => salvagePartsOf(findEquipDef(id));
     const partsText = (parts, ico = d => d.ico) => Object.entries(parts).map(([id, n]) => ico(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、'));
     // Locked pieces ([uid of a random-affix piece, or the id of a made one]) are never taken apart, by hand or in bulk.
     const locks = () => (Array.isArray(adv().locked) ? adv().locked : (adv().locked = []));
@@ -1949,8 +1996,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         ...Object.keys(gearBag()).filter(id => gearBag()[id] > 0 && D.EQUIP_ITEMS[id] && !isLocked(id)).map(id => [id, gearBag()[id] - (inPreset(id) && !worn.includes(id) ? 1 : 0)]).filter(([, n]) => n > 0)];
     }
     // Reuse the salvage eligibility rules, never its material refund.
+    const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.rarity(it.tier);
     const traitText = t => t ? STAT_NAMES[t.key] + ' +' + statText(t.key, t.value) : _t('空槽');
-    let panSlotPick = 0;
+    let panSlotPick = 0, panFilter = '', panItemPick = '';
     function reforge(id, key, slotIndex = 0) {
       if (busyNow() || !hasPan() || !Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= D.PAN_SLOTS || !spareGear().some(([k, n]) => k === id && n > 0)) return false;
       const it = findEquipDef(id), next = D.panTrait(key, it?.[key]), list = D.panTraitsList(adv().panTraits), old = list[slotIndex];
@@ -1973,20 +2021,46 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!box) return;
       panSlotPick = Math.max(0, Math.min(D.PAN_SLOTS - 1, panSlotPick));
       box.ontoggle = () => { if (box.open) seeGear('star_pan'); if (box.open) box.scrollIntoView({ block: 'nearest' }); };
-      const donors = spareGear().map(([id]) => [id, findEquipDef(id)]);
+      const donors = spareGear().map(([id]) => [id, findEquipDef(id)]).filter(([, it]) => it && !it.rare);
+      if (panItemPick && !donors.some(([id]) => id === panItemPick)) panItemPick = '';
       const list = activePan(), filled = list.filter(Boolean).length;
+      const statKeys = Object.keys(STAT_NAMES).filter(k => donors.some(([, it]) => D.panTrait(k, it[k])));
+      if (panFilter && !statKeys.includes(panFilter)) panFilter = '';
+      const canImprove = (it, slotIdx) => {
+        const old = list[slotIdx];
+        return Object.keys(STAT_NAMES).some(key => {
+          const next = D.panTrait(key, it[key]);
+          if (!next) return false;
+          const usedElsewhere = list.some((t, i) => i !== slotIdx && t?.key === key);
+          const notBetter = old?.key === key && old.value >= next.value;
+          return !usedElsewhere && !notBetter;
+        });
+      };
       const slotButtons = list.map((t, i) => `<button type="button" class="pan-slot-btn ${i === panSlotPick ? 'pick' : ''}" data-pan-slot="${i}" aria-pressed="${i === panSlotPick}"><small>${_t`第 ${i + 1} 槽`}</small><b>${traitText(t)}</b></button>`).join('');
+      const filterBar = donors.length ? `<div class="pan-filter-bar" role="group" aria-label="${_t('按词条筛选')}">`
+        + [`<button type="button" class="pan-filter-btn${panFilter === '' ? ' pick' : ''}" data-pan-filter="" aria-pressed="${panFilter === ''}">${_t('全部')}</button>`,
+          ...statKeys.map(k => `<button type="button" class="pan-filter-btn${panFilter === k ? ' pick' : ''}" data-pan-filter="${k}" aria-pressed="${panFilter === k}">${pic(STAT_PIC[k], STAT_SIGN[k])}<span>${STAT_NAMES[k]}</span></button>`)].join('')
+        + `</div>` : '';
       box.innerHTML = `<summary>${gearPic(D.EQUIP_ITEMS.star_pan)}<span><b>${D.EQUIP_ITEMS.star_pan.name} · ${_t('回锅词条')} (${filled}/${D.PAN_SLOTS})</b><small>${list.some(Boolean) ? list.filter(Boolean).map(traitText).join(' · ') : _t('尚未回锅')}</small></span><strong>${_t('回锅')}</strong></summary>
-        <p class="exp-note">${_t('作为右手武器穿戴时生效。共 3 个回锅槽，消耗多余装备吸收 1 条指定词条，同类词条不重复。')}</p>
+        <p class="exp-note">${_t('作为右手武器穿戴时生效。共 2 个回锅槽，消耗多余装备吸收 1 条指定词条，同类词条不重复。')}</p>
         <div class="pan-slots">${slotButtons}</div>
-        ${donors.length ? api.pickKey({name:_t('选择多余装备'), attr:'data-pan-item', value:'', list:[['',_t('选择多余装备')], ...donors.map(([,x],i) => [String(i), x.name + ' · ' + statLine(x)])]}) : `<p class="exp-note">${_t('没有多余装备。已锁定、穿戴中或预设需要的装备会保留。')}</p>`}
+        ${donors.length ? `${filterBar}<div class="pan-donor-list"></div>` : `<p class="exp-note">${_t('没有多余装备。已锁定、穿戴中或预设需要的装备会保留。')}</p>`}
         <div class="pan-options"></div>`;
-      const picker = box.querySelector('[data-pan-item]'), options = box.querySelector('.pan-options');
-      const drawOptions = () => {
+      const donorList = box.querySelector('.pan-donor-list'), options = box.querySelector('.pan-options');
+      const sortedDonors = () => {
+        const filtered = panFilter ? donors.filter(([, it]) => D.panTrait(panFilter, it[panFilter])) : donors.slice();
+        const statCount = it => Object.keys(STAT_NAMES).filter(k => it[k] > 0).length;
+        return filtered.sort(([, a], [, b]) => {
+          if (panFilter) return (b[panFilter] || 0) - (a[panFilter] || 0) || (b.tier || 0) - (a.tier || 0);
+          return Number(canImprove(b, panSlotPick)) - Number(canImprove(a, panSlotPick)) || (b.tier || 0) - (a.tier || 0) || statCount(b) - statCount(a);
+        });
+      };
+      const drawOptions = (scroll = false) => {
         if (!options) return;
         options.replaceChildren();
-        if (!picker || !picker.value) return;
-        const [id, it] = donors[Number(picker.value)], old = list[panSlotPick], current = traitText(old);
+        const found = panItemPick ? donors.find(([id]) => id === panItemPick) : null;
+        if (!found) return;
+        const [id, it] = found, old = list[panSlotPick], current = traitText(old);
         for (const key of Object.keys(STAT_NAMES)) {
           const next = D.panTrait(key, it[key]);
           if (!next) continue;
@@ -2001,10 +2075,32 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             text: it.name + ' ×1 · ' + _t`第 ${panSlotPick + 1} 槽` + ' · ' + current + ' → ' + traitText(next) + ' · ' + _t('消耗后无法找回，不返还材料，只保留新词条。') },
             again(() => {
               if (list[panSlotPick] !== old || it !== findEquipDef(id) || !reforge(id, key, panSlotPick)) toast(_t('装备已变化，请重新选择。'));
-              else toast(_t('回锅') + ' · ' + traitText(next));
+              else { panItemPick = ''; toast(_t('回锅') + ' · ' + traitText(next)); }
             }));
         }
-        options.scrollIntoView({ block: 'nearest' });
+        if (scroll) options.scrollIntoView?.({ block: 'nearest' });
+      };
+      const drawDonors = () => {
+        if (!donorList) return;
+        const shown = sortedDonors();
+        if (panItemPick && !shown.some(([id]) => id === panItemPick)) panItemPick = '';
+        donorList.innerHTML = shown.map(([id, it]) => {
+          const up = canImprove(it, panSlotPick), picked = id === panItemPick;
+          return `<button type="button" class="pan-donor-item${picked ? ' pick' : ''}${up ? '' : ' dim'}" data-pan-donor="${id}" style="--gc:${tierColor(it)}" aria-pressed="${picked}">`
+            + `<div class="pan-donor-head"><span class="pan-donor-pic">${gearPic(it)}</span><div class="pan-donor-meta"><div class="pan-donor-name"><b>${it.name}</b>${up ? `<em class="pan-up-tag">${_t('可吸收')}</em>` : ''}</div><small>${tierName(it)} · ${placeOf(it.slot)?.name || ''}</small></div></div>`
+            + `${statChips(it)}</button>`;
+        }).join('') || `<p class="exp-note">${_t('没有符合筛选的装备。')}</p>`;
+        donorList.querySelectorAll('[data-pan-donor]').forEach(btn => {
+          btn.onclick = () => {
+            panItemPick = btn.dataset.panDonor;
+            donorList.querySelectorAll('[data-pan-donor]').forEach(el => {
+              const on = el.dataset.panDonor === panItemPick;
+              el.classList?.toggle('pick', on);
+              el.setAttribute?.('aria-pressed', String(on));
+            });
+            drawOptions(true);
+          };
+        });
       };
       box.querySelectorAll('[data-pan-slot]').forEach(b => {
         b.onclick = () => {
@@ -2014,10 +2110,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             el.classList.toggle('pick', on);
             el.setAttribute('aria-pressed', String(on));
           });
+          drawDonors();
           drawOptions();
         };
       });
-      if (picker) picker.onchange = drawOptions;
+      box.querySelectorAll('[data-pan-filter]').forEach(b => {
+        b.onclick = () => {
+          panFilter = b.dataset.panFilter || '';
+          box.querySelectorAll('[data-pan-filter]').forEach(el => {
+            const on = (el.dataset.panFilter || '') === panFilter;
+            el.classList?.toggle('pick', on);
+            el.setAttribute?.('aria-pressed', String(on));
+          });
+          drawDonors();
+          drawOptions();
+        };
+      });
+      drawDonors();
+      drawOptions();
     }
     const partsOf = list => list.reduce((all, [id, n]) => { for (const [m, c] of Object.entries(salvageParts(id))) all[m] = (all[m] || 0) + c * n; return all; }, {});
     // ---- gear presets: what is worn, by place. Loading one changes every place it can; pieces that are gone leave theirs as it is.
@@ -2086,7 +2196,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!redraw) { storePick = ''; many = null; bonusOpen = false; for (const v of [storeView, makeView]) Object.assign(v, { slot: '', tier: '', show: '', sort: 'tier' }); }      // a page just opened hides nothing
       const s = api.state(), a = adv(), stats = D.calcEquipStats(a.equip, api.gear?.() || {}, a.equipBag, activePan()), again = f => () => { f(); renderEquip(pane, page, true); paint(); };
       if (page === 'stats') return renderStats(pane, stats);
-      const tierColor = it => D.TIERS[it.tier]?.color || '#ffd166', placeOf = id => D.EQUIP_SLOTS.find(sl => sl.id === id), tierName = it => D.rarity(it.tier);
       const wornIds = new Set(Object.values(a.equip || {}));
       const rolledOwned = rolledBag().filter(it => !wornIds.has(it.uid)).sort((p, q) => (q.tier || 0) - (p.tier || 0));
       const owned = [...rolledOwned.map(it => [it.uid, it, 1]), ...Object.keys(gearBag()).filter(id => D.EQUIP_ITEMS[id] && gearBag()[id] > 0).map(id => [id, D.EQUIP_ITEMS[id], gearBag()[id]])];
@@ -2307,12 +2416,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (map && map.seed === adv().seed) { try { localStorage.setItem(MAP_KEY, JSON.stringify(map)); } catch {} }
         seedNow = null; lit = null; step = null;
       },
-      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, toggleLock, isLocked, spareGear, set gearPick(v) { gearPick = v; }, set storePick(v) { storePick = v; }, storeView, makeView, waiting, gearCount, settleGear, reforge, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, isNew, seeGear }
+      test: { tap, get w() { return w; }, get lit() { return lit; }, get card() { return card; }, get path() { return path; }, thingAt, visible, pitch, fold, travel, stamina, pickCell, setTrigger, putSkill, loadout, slots, toggleLock, isLocked, spareGear, set gearPick(v) { gearPick = v; }, set storePick(v) { storePick = v; }, storeView, makeView, waiting, gearCount, settleGear, reforge, panPanel, sweepGear, savePreset, loadPreset, dropPreset, saveSkillPreset, loadSkillPreset, dropSkillPreset, skillPresetNow, packBox, eat, upgradeCamp, waitLeft, ringFor, learn, resetTree, blocked, rankOf, craftEquip, equipItem, unequipSlot, salvageParts, salvageGear, uselessGear, isNew, seeGear }
     };
   }
   const presetName = value => Array.from(typeof value === 'string' ? value.trim() : '').slice(0, 12).join('');
   const named = value => presetName(value) ? { name: presetName(value) } : {};
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, locked: [], done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, panTraits: [null, null, null], equipBag: [], gearWait: [], newGear: [] });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, locked: [], done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, panTraits: Array(global.RIFT_DATA?.PAN_SLOTS || 2).fill(null), sweepAuto: 0, equipBag: [], gearWait: [], newGear: [] });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
   function slotList(list, open) {
@@ -2362,7 +2471,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (n.equip.handR === 'star_pan') delete n.gearInv.star_pan;
       else n.gearInv.star_pan = 1;
     }
-    n.panTraits = ownsPan ? (RD?.panTraitsList?.(a.panTraits ?? a.panTrait) || [null, null, null]) : [null, null, null];
+    const panSlots = RD?.PAN_SLOTS || 2;
+    n.panTraits = ownsPan ? (RD?.panTraitsList?.(a.panTraits ?? a.panTrait) || Array(panSlots).fill(null)) : Array(panSlots).fill(null);
+    n.sweepAuto = [0, 2, 3, 4, 5].includes(a.sweepAuto) ? a.sweepAuto : 0;
     delete n.panTrait; delete n.panVersion;
     const r = n.route;
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||

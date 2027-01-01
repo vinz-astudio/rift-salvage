@@ -1788,17 +1788,32 @@ html[lang="en"] .route-card span:not(.game-sprite):not(.event-foot):not(.raid-me
 .pan-slot summary small { display:block; color:#ffda92; }
 .pan-slot summary strong { background:#ffc264; color:#45261b; padding:9px; border-radius:10px; }
 .pan-slot summary > :first-child { flex:none; font-size:36px; }
-.pan-slot .drop-key { max-width:100%; width:100%; }
-.pan-slot .drop-key > span { white-space:normal; overflow-wrap:anywhere; }
 .pan-slot[open] { scroll-margin-top:60px; scroll-margin-bottom:12px; }
 .pan-slot .exp-note { margin:6px 0; }
 .pan-options { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .pan-options button { min-height:42px; white-space:normal; }
-.pan-slots { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin:8px 0; }
+.pan-slots { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin:8px 0; }
 .pan-slot-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-width:0; min-height:54px; padding:6px 4px; border:2px solid #7c5642; border-radius:12px; background:#291d1b; color:#ffeaca; font:inherit; text-align:center; cursor:pointer; }
 .pan-slot-btn small { font-size:11px; color:#d9c4ab; }
 .pan-slot-btn b { font-size:12px; line-height:1.25; overflow-wrap:anywhere; }
 .pan-slot-btn.pick { border-color:#ffcf6e; background:#462e23; outline:2px solid #fff3d8; outline-offset:1px; }
+.pan-filter-bar { display:flex; flex-wrap:wrap; gap:5px; margin:8px 0 6px; }
+.pan-filter-btn { display:inline-flex; align-items:center; gap:3px; min-height:32px; padding:3px 8px; border:1.5px solid #7c5642; border-radius:99px; background:#291d1b; color:#e9d6be; font:inherit; font-size:11.5px; font-weight:800; line-height:1.2; cursor:pointer; touch-action:manipulation; }
+.pan-filter-btn .stat-pic, .pan-filter-btn .game-sprite { width:14px; height:14px; --icon:14px; }
+.pan-filter-btn.pick { border-color:#ffcf6e; background:#ffc95e; color:#45261b; }
+.pan-donor-list { display:flex; flex-direction:column; gap:6px; max-height:260px; overflow-y:auto; overscroll-behavior:contain; padding:2px; }
+.pan-donor-item { display:flex; flex-direction:column; gap:5px; width:100%; min-width:0; padding:8px 9px; border:2px solid var(--gc,#7c5642); border-radius:12px; background:#291d1b; color:#ffeaca; font:inherit; text-align:left; cursor:pointer; touch-action:manipulation; }
+.pan-donor-item.dim { opacity:.62; }
+.pan-donor-item.pick { background:#462e23; box-shadow:0 0 0 2px #fff3d8 inset; opacity:1; }
+.pan-donor-head { display:flex; align-items:center; gap:8px; min-width:0; }
+.pan-donor-pic { flex:none; font-size:32px; width:38px; height:38px; display:grid; place-items:center; border-radius:8px; background:#3a2824; }
+.pan-donor-pic .kit, .pan-donor-pic .kit-sign { font-size:32px; }
+.pan-donor-meta { flex:1 1 0; min-width:0; display:flex; flex-direction:column; gap:2px; }
+.pan-donor-name { display:flex; align-items:center; flex-wrap:wrap; gap:4px 6px; min-width:0; }
+.pan-donor-name b { font-size:13.5px; line-height:1.25; overflow-wrap:anywhere; }
+.pan-up-tag { flex:none; padding:1px 6px; border-radius:99px; background:#4b7f48; color:#fff8e6; font-size:10.5px; font-style:normal; font-weight:800; line-height:1.3; }
+.pan-donor-meta small { display:flex; align-items:center; flex-wrap:wrap; gap:4px; font-size:11px; color:#d9c4ab; }
+.pan-donor-item .stat-chips { margin:0; }
 .gear-bonus-sticky { position:sticky; top:var(--page-top-h, 44px); z-index:4; margin:0 0 8px; padding:5px 6px; border:2px solid #8a5b3c; border-radius:12px; background:#261b18; box-shadow:0 6px 14px rgba(0,0,0,.42); }
 .bonus-strip { display:flex; align-items:center; gap:4px; list-style:none; cursor:pointer; }
 .bonus-strip::-webkit-details-marker { display:none; }
@@ -1988,6 +2003,14 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 .adv-card .sweep-step:disabled { opacity:.38; }
 .sweep-cnt { min-width:24px; text-align:center; font-size:16px; font-weight:900; font-variant-numeric:tabular-nums; }
 .sweep-sum { padding:6px 8px; border-radius:10px; background:#f3e3c3; font-size:12.5px; line-height:1.35; text-align:center; font-weight:700; }
+.sweep-auto { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border:1.5px solid #d9be90; border-radius:10px; background:#faf0d8; }
+.sweep-auto-lbl { flex:none; font-size:12px; font-weight:800; color:#5c3a2b; }
+.sweep-auto-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; min-width:0; }
+.adv-card .sweep-auto-btn { display:inline-flex; align-items:center; gap:1px; min-height:28px; padding:2px 7px; border:1.5px solid #8c6a4a; border-radius:99px; background:#fff7e5; color:#4a2c22; font:inherit; font-size:11px; font-weight:800; line-height:1.15; cursor:pointer; touch-action:manipulation; }
+.adv-card .sweep-auto-btn .rarity { font-size:10px; padding:0 3px; line-height:1.25; }
+.adv-card .sweep-auto-btn.pick { border-color:#4a2c22; background:#ffc95e; color:#3d2218; box-shadow:inset 0 -2px #dc9a3a; }
+.sweep-auto-note { margin:6px 0; padding:6px 9px; border:1.5px solid #c99658; border-radius:10px; background:#f6e6c8; color:#4a2c22; font-size:12px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
+.sweep-part { display:inline-block; white-space:nowrap; }
 .sweep-vs-fold { border:1.5px solid #d9c4a0; border-radius:10px; padding:4px 8px; background:#faf0d8; font-size:12px; }
 .sweep-vs-fold summary { cursor:pointer; font-weight:800; color:#6b4a38; list-style:none; display:flex; align-items:center; justify-content:space-between; }
 .sweep-vs-fold summary::after { content:"▾"; font-size:12px; }
@@ -4118,7 +4141,7 @@ button.quest-line{cursor:pointer}
    The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
    Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
 .ar-quest-list, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
-.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list {
+.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list, .pan-donor-list {
   overflow-x:hidden; overscroll-behavior-x:none;
 }
 /* The fight screen and the pages of the stage hold no row that slides: only up and down. Not on the boxes above that have a sliding row inside (a touch-action
