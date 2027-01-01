@@ -171,6 +171,14 @@
     toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来点这里。'));
   }
   if ($('btnCoverMove')) $('btnCoverMove').onclick = pasteSave;
+  if ($('btnCoverNew')) { $('btnCoverNew').hidden = !window.RIFT_NEW_HOME; $('btnCoverNew').onclick = () => window.RIFT_SOCIAL?.open('move'); }
+  // For the move to the new address (social.js). True once the account holds everything up to this moment, also what the diner earned by itself.
+  async function syncAll() {
+    saveState(); markPlayed();
+    for (let i = 0; i < 3 && sync.played; i++) if (!['push', 'keep'].includes(await syncNow())) break;      // the first may have begun before the last tap
+    return !sync.played && !pendingCloudConflict;
+  }
+  const saveText = () => JSON.stringify({ version: 6.1, account: { nickname: localAccount.nickname || '' }, state: fullState() });      // what importSave reads
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
   let restRenderer = null;

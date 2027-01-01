@@ -180,11 +180,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (m.tab === 'official') s.gone.push(m.id);          // official notices come back from the server otherwise
     s.mail = s.mail.filter(x => x !== m);
   }
-  function openAll(tab) { S().mail.forEach(m => { if (m.tab === tab) m.read = true; }); }
-  function clearTab(tab) { for (const m of S().mail.filter(x => x.tab === tab)) removeMail(m.id); }
+  function openAll(tab) { S().mail.forEach(m => { if (m.tab === tab && shown(m)) m.read = true; }); }
+  // The letter about the move travels to the new address inside the save. There it is neither shown nor counted, but kept: another device may still need it.
+  const shown = m => m.go !== 'move' || !!window.RIFT_NEW_HOME;
+  function clearTab(tab) { for (const m of S().mail.filter(x => x.tab === tab && shown(x))) removeMail(m.id); }
   const gmUnread = () => isGM() ? gmFeedback.filter(f => f.status === 'new').length : 0;
   const unread = tab => tab === 'feedback' ? gmUnread()
-    : S().mail.filter(m => (!tab || m.tab === tab) && !m.read).length + (tab ? 0 : gmUnread());
+    : S().mail.filter(m => (!tab || m.tab === tab) && !m.read && shown(m)).length + (tab ? 0 : gmUnread());
 
   // ---- Order limits: the sender's client is not trusted, so the diner checks every payment itself ----
   const DAY = 86400000, dayOf = ms => Math.floor((ms + R.dayShift) / DAY);
@@ -654,13 +656,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Once it is settled which progress goes on, and never into a fight.
   function goBack() {
     if (!back) return;
+    if (back.to === 'move' && view === 'move' && signedIn()) return setBack(null);      // it stayed open, perhaps over the cover
     if (!(Math.abs(Date.now() - back.at) < WAY_KEEP)) return setBack(null);
     if (!signedIn() || !G.synced || !G.entered || G.fighting) return;
     const [to, scene] = back.to.split(':');
     setBack(null); G.closeAccount();
     if (to === 'stroll') { closeModal(); stroll(); }
     else if (to === 'board') { ranks = Object.hasOwn(RANKS, scene || '') ? scene : ''; openView('board'); }
-    else if (['friends', 'duel', 'event', 'mail', 'feedback'].includes(to)) { openView(to); if (to === 'mail') { mailTab = 'player'; renderMail(); } }
+    else if (['friends', 'duel', 'event', 'mail', 'feedback', 'move'].includes(to)) { openView(to); if (to === 'mail') { mailTab = 'player'; renderMail(); } }
   }
   function drawJoin(to) {
     const j = JOIN[to], src = j.pic ? `./art/help/${window.RIFT_I18N?.lang === 'en' ? 'en' : 'zh'}/${j.pic}.jpg` : './art/cover.jpg', wait = signedIn();
@@ -669,12 +672,50 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       <small>${_t('用 Google 账户登录，完成后直接回到这里。现在的进度会保留；如果账户里已有别的进度，会先让你选。')}</small></div>`;
     $('joinGo').onclick = () => signedIn() ? G.openAccount('account') : connect(to);
   }
+  // ---- Moving to the new address: nothing a device stores goes along, so the progress travels in the account or over the clipboard.
+  // A guest copies only after installing there, because copying the address would take its place on the clipboard.
+  let moveSaid = '', moving = false;
+  // An installed game on an iPhone opens links in a sheet of its own, where adding to the home screen may be missing. From iOS 17 on
+  // this address form goes to Safari itself; Apple does not document it, so the line under the keys always offers the copied address.
+  const UA = navigator.userAgent || '', IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  const inBrowser = url => IOS && Number(UA.match(/ OS (\d+)_/)?.[1]) >= 17 && navigator.standalone ? { href: 'x-safari-' + url, more: '' } : { href: url, more: ' target="_blank" rel="noopener"' };
+  function renderMove() {
+    const home = window.RIFT_NEW_HOME, inn = signedIn(), say = moveSaid ? `<p class="move-say" role="status">${moveSaid}</p>` : '';
+    const step = (n, text, more = '') => `<li class="install-step"><span class="step-num">${n}</span><div>${text}${more}</div></li>`;
+    const link = inBrowser(home), hint = IOS ? _t('要在 Safari 里安装。没有跳到 Safari？点「复制网址」，到 Safari 粘贴打开。') : /Android/.test(UA) ? _t('要在 Chrome 里安装。没有跳到 Chrome？点「复制网址」，到 Chrome 粘贴打开。') : '';
+    const install = `<div class="move-keys"><a class="pill-btn ok" href="${esc(link.href)}"${link.more}>${_t('打开新地址')}</a><button class="pill-btn" id="moveUrl">${_t('复制网址')}</button></div>${hint ? `<small class="move-hint">${hint}</small>` : ''}`;
+    const end = _t('看到进度都在，就可以删掉旧图标，以后只从新图标玩。');
+    $('socialTitle').textContent = _t('🏠 搬到新地址'); $('socialTabs').innerHTML = '';
+    $('socialBody').innerHTML = `<div class="move-page"><b>${esc(home.replace(/^https:\/\/|\/$/g, ''))}</b>
+      <p>${_t('要重新安装一次，快捷方式也要重新设置。照着做，进度不会丢。')}</p>
+      <ol class="install-steps">${inn
+        ? step(1, _t('把最新进度存进账户。'), `<div class="move-keys"><button class="pill-btn ok" id="moveSync" ${moving ? 'disabled' : ''}>${G.choosing ? _t('选择要玩哪份进度') : moving ? _t('同步中…') : _t('立即同步')}</button></div>${say}`)
+          + step(2, _t('打开新地址，照那里的步骤安装。'), install) + step(3, _t('打开新图标，用同一个 Google 账户登录。')) + step(4, end)
+        : step(1, _t('打开新地址，照那里的步骤安装。'), install)
+          + step(2, _t('装好后回到这里，点「复制进度」。'), `<div class="move-keys"><button class="pill-btn ok" id="moveCopy">${_t('复制进度')}</button></div>${say}`)
+          + step(3, _t('打开新图标，在封面点「带入旧进度」。')) + step(4, end)}</ol></div>`;
+    $('socialFoot').innerHTML = inn ? '' : `<div class="join-foot"><button class="pill-btn" id="moveSign">${_t('G 改用 Google 登录来搬')}</button><small>${_t('登录后进度存进账户，到新地址登录就有，不用复制。')}</small></div>`;
+    const tell = text => { moveSaid = text; if (view === 'move') renderMove(); };
+    const copy = async text => { try { await navigator.clipboard.writeText(text); return true; } catch { await window.RIFT_ASK.text({ title: _t('请全选并复制'), value: text, lines: true, yes: _t('好了') }); return false; } };
+    $('moveUrl').onclick = async () => { if (await copy(home)) G.toast(_t('网址已复制，请在浏览器里打开')); };
+    if (inn) $('moveSync').onclick = async () => {
+      if (G.choosing) { closeModal(); return G.openAccount('account'); }
+      moving = true; tell('');
+      let done = false; try { done = await G.syncAll(); } catch {}
+      moving = false; tell(done ? _t('✅ 已存进账户，可以搬了。') : G.choosing ? '' : _t('还没存好。请检查网络，再点一次。'));
+    };
+    else {
+      $('moveCopy').onclick = async () => { if (await copy(G.saveText())) tell(_t('✅ 已复制。现在打开新图标，点「带入旧进度」。')); };
+      $('moveSign').onclick = () => { moveSaid = ''; connect('move'); };
+    }
+  }
   const render = () => { if ($('socialModal').classList.contains('open')) renderView(); };
   function renderView() {
     $('socialTabs').dataset.page = view; $('socialFoot').innerHTML = '';
     if (view === 'join') { $('socialTitle').textContent = JOIN[joinTo].title; $('socialTabs').innerHTML = ''; drawJoin(joinTo); }
     else if (view === 'mail') renderMail();
     else if (view === 'feedback') renderFeedback();
+    else if (view === 'move') renderMove();
     else if (view === 'friends') renderFriends();
     else if (view === 'menu') renderMenu();
     else if (view === 'duel') duel.draw();
@@ -870,7 +911,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       });
       return;
     }
-    const list = S().mail.filter(m => m.tab === mailTab);
+    const list = S().mail.filter(m => m.tab === mailTab && shown(m));
     for (const m of list) [...(m.names || []), ...[...String(m.title).matchAll(/「([^」]+)」/g)].map(q => q[1])].forEach(n => _t.own?.(n));
     const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
@@ -1084,6 +1125,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'furn-values', go: 'build', title: _t('🛋️ 家具重新调整：喜欢哪件就摆哪件'), text: _t('同一级的家具，现在有 2 到 3 件可以选，主要数值一样，各有各的特点。\n\n· 你已有的家具，数值只升不降。\n· 桌子、炉灶、摆设都可以混着摆。订单会自动分给空着的炉灶。\n· 门面也一样，同样招客的有两种。墙面、地面和挂饰不影响数值，随你喜欢。\n· 打开「布置」，下面写着全店合计。看到「已到顶」，剩下的就照你喜欢的样子摆。') }
   ];
   for (const letter of LETTERS) letter.old = true;      // the next letter is added after this line
+  // Only on the old address. The save carries the letter along to the new one, where it has no key.
+  if (window.RIFT_NEW_HOME) LETTERS.push({ id: 'new-home', go: 'move', title: _t('🏠 游戏搬到新地址了，请搬过来'), text: _t('新地址：badlands-diner.pages.dev\n\n· 需要在新地址重新安装一次，主屏幕或桌面上的快捷方式也要重新设置。旧的图标不会自动变成新的。\n· 用 Google 登录的：先同步，到新地址登录同一个账户，进度就会回来。\n· 没登录的：可以先登录，或把进度复制过去。\n· 旧地址暂时还能玩。确认新的那边进度都在，再删掉旧图标。\n\n点下面的按钮，一步步带你搬。') });
   const LEAD = {
     duel: [_t('去踢馆'), () => openView('duel')],
     stock: [_t('去看库存'), () => { closeModal(); G.openStock(); }],
@@ -1092,6 +1135,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     gear: [_t('去看装备仓库'), () => { closeModal(); G.openGear(); }],
     name: [_t('去起名'), () => { closeModal(); G.toRest(); G.nameDiner(); }]
   };
+  if (window.RIFT_NEW_HOME) LEAD.move = [_t('去搬家'), () => openView('move')];
   // A new player gets them after the opening; a signed-in one once the save is known to be the right one.
   function sendLetters() {
     const g = G.state.guide;
@@ -1122,7 +1166,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     paintDock(); paintBadges();
     if (now && !wasIn) { pool = []; poll(); pollNotices(); if (isGM()) pollFeedback(); }
     if (view === 'join' && now && !back) setBack(joinTo);        // the account of last time answered only now
-    if (view === 'join' || now !== wasIn && ['friends', 'board', 'event', 'mail'].includes(view)) render();
+    if (view === 'join' || now !== wasIn && ['friends', 'board', 'event', 'mail', 'move'].includes(view)) render();
     if (!now && visiting) leave();
     if (!now) { wasSynced = false; waiting.clear(); dueled = 0; }
     wasIn = now;

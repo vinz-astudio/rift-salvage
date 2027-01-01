@@ -18,12 +18,14 @@
   const kind = inside ? 'inside' : ios ? 'ios' : android ? 'android' : chromium ? 'desktop'
     : /Macintosh/.test(ua) && /Version\/.*Safari\//.test(ua) ? 'mac' : 'other';
   // In these the installed app shares the browser's storage, so older progress is simply there.
-  const shared = kind === 'android' || kind === 'desktop';
+  // home: the new address, on the old one. There the browser shows the way to it, and nothing stored here is shared with it.
+  const home = window.RIFT_NEW_HOME || '', shared = !home && (kind === 'android' || kind === 'desktop');
 
   const SHARE = '<svg class="web-share" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3.5M8 7l4-4 4 4M8 10H6v11h12V10h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const TEXT = {
     zh: {
       title: '废土餐厅', page: '废土餐厅 · 安装', lead: '装到设备上，就能登录和开始玩。',
+      moved: '游戏搬到新地址了。请到那里安装，旧的快捷方式也要重新设置。', go: '打开新地址',
       get: '下载安装', wait: '浏览器没有弹出安装窗口，请按下面的步骤安装。', going: '正在安装，完成后从图标打开。',
       done: '已装好！', doneSub: '请从主屏幕或桌面上的「废土餐厅」图标打开，再登录和开始玩。',
       copyUrl: '复制网址', copied: '已复制', byHand: '请长按下面的文字，全选并复制：',
@@ -48,6 +50,7 @@
     },
     en: {
       title: 'Badlands Diner', page: 'Badlands Diner · Install', lead: 'Install it on this device to sign in and play.',
+      moved: 'The game has a new address. Please install it there and set up your shortcut again.', go: 'Open the new address',
       get: 'Download and install', wait: 'The browser did not offer to install. Please follow the steps below.', going: 'Installing. Open it from its icon when it is done.',
       done: 'Installed!', doneSub: 'Open the game from its new icon on your home screen or desktop to sign in and play.',
       copyUrl: 'Copy address', copied: 'Copied', byHand: 'Press and hold the text below, select all and copy:',
@@ -99,11 +102,15 @@
     const address = kind === 'inside' || kind === 'other';
     page.innerHTML = `
       <h1 class="cover-title">${t.title}</h1>
-      <p class="web-lead">${done ? `<b>${t.done}</b> ${t.doneSub}` : t.lead}</p>
+      <p class="web-lead">${done ? `<b>${t.done}</b> ${t.doneSub}` : home ? t.moved : t.lead}</p>
       ${key}
       <p class="web-say" role="status">${say ? t[say] : ''}</p>
       ${byHand ? `<label class="web-hand">${t.byHand}<textarea readonly rows="3"></textarea></label>` : ''}
-      ${done ? '' : `<section class="account-card">
+      ${home ? `<section class="account-card"><h2>${home.replace(/^https:\/\/|\/$/g, '')}</h2>
+        <a class="cover-enter-btn web-go" href="${home}">${t.go}</a>
+        <button class="pill-btn" data-do="url">${t.copyUrl}</button>
+      </section>` : ''}
+      ${done || home ? '' : `<section class="account-card">
         <h2>${t.head[kind]}</h2>
         ${list(t.steps[kind])}
         ${t.hint[kind] ? `<p>${t.hint[kind]}</p>` : ''}
@@ -139,7 +146,7 @@
   page.onclick = e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.lang) { lang = b.dataset.lang; try { localStorage.setItem(LANG, lang); } catch {} return draw(); }
-    const act = { get: install, url: () => copy(location.origin + location.pathname, 'copied'), save: () => copy(old.text(), 'saved') }[b.dataset.do];
+    const act = { get: install, url: () => copy(home || location.origin + location.pathname, 'copied'), save: () => copy(old.text(), 'saved') }[b.dataset.do];
     act?.();
   };
 
