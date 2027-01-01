@@ -753,11 +753,50 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const take = (ids, times) => takeBatch([{ ids, times }]);
     // Gear that fell goes into the store, marked new. What a full store cannot take waits (gearWait) until the player makes room: nothing is ever
-    // taken apart by itself. Nothing here saves. Returns how many wait.
+    // taken apart unless the player asked for it (splitAuto). Nothing here saves. Returns how many wait.
     function putGear(drops) {
       const line = waiting();
       line.push(...drops); settleGear();
       return Math.min(drops.length, line.length);
+    }
+    // Auto-salvage: the player's setting (sweepAuto = the highest tier to take apart, 0: off) for gear that a boss drops, by hand or quick.
+    // A save that chose it when it meant quick wins only (autoAll false) keeps that meaning until the player says otherwise.
+    // Gear that is already held, crafted pieces and chosen rewards (gainGear, giveGear) are never touched.
+    const AUTO_TIERS = [0, 2, 3, 4, 5];
+    function splitAuto(drops, cut) {
+      const kept = [], gone = [], parts = {};
+      for (const eq of drops) {
+        if (!cut || eq.tier > cut) { kept.push(eq); continue; }
+        gone.push(eq);
+        for (const [m, c] of Object.entries(salvagePartsOf(eq))) parts[m] = (parts[m] || 0) + c;
+      }
+      return { kept, gone, parts };
+    }
+    function storeParts(parts) {
+      const v = api.state().vault;
+      for (const [m, n] of Object.entries(parts)) { v[m] = (v[m] || 0) + n; api.discover?.(m); }
+    }
+    const autoNote = ({ gone, parts }) => !gone.length ? '' : `<div class="sweep-auto-note">${_t`已自动拆解 ${gone.length} 件 → `}${Object.entries(parts).map(([id, n]) => `<span class="sweep-part">${(api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id].ico)}${D.ITEMS[id].name}×${n}</span>`).join(_t('、'))}</div>`;
+    // The setting itself: the same control in the gear store and in the quick-win picker.
+    function autoHtml() {
+      const cur = adv().sweepAuto || 0, old = cur && !adv().autoAll;
+      const opts = [[0, _t('关')], [2, `≤${D.rarity(2)}`], [3, `≤${D.rarity(3)}`], [4, `≤${D.rarity(4)}`], [5, _t('全部')]];
+      return `<div class="sweep-auto" role="group" aria-label="${_t('自动拆解')}"><span class="sweep-auto-lbl">${_t('自动拆解')}</span><div class="sweep-auto-row">`
+        + opts.map(([v, label]) => `<button type="button" class="sweep-auto-btn${cur === v ? ' pick' : ''}" data-sweep-auto="${v}" aria-pressed="${cur === v}">${label}</button>`).join('')
+        + `</div><small class="sweep-auto-hint">${old ? _t('现在只拆速战掉落的装备。') : _t('打首领掉的装备（亲手打和速战）按这一档直接拆，仓库里已有的不动。')}</small>`
+        + (old ? `<button type="button" class="sweep-auto-btn" data-auto-all>${_t('亲手打掉的也拆')}</button>` : '') + '</div>';
+    }
+    function wireAuto(root, redraw) {
+      root.querySelectorAll('[data-sweep-auto]').forEach(btn => {
+        btn.onclick = () => {
+          const v = Number(btn.dataset.sweepAuto);
+          if (!AUTO_TIERS.includes(v)) return;
+          adv().sweepAuto = v;
+          if (!v) adv().autoAll = true;      // switched off: the next choice is made with today's words in sight
+          api.save(); redraw();
+        };
+      });
+      root.querySelectorAll('[data-auto-all]').forEach(btn => { btn.onclick = () => { adv().autoAll = true; api.save(); redraw(); }; });
     }
     const waitNote = n => n ? _t`装备仓库满了，有 ${n} 件先放在「待整理」，不会丢失。` : '';
     const gearName = eq => D.EQUIP_SLOTS.find(s => s.id === eq.slot)?.name || eq.slot;
@@ -949,8 +988,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           let gearDropHtml = '', late = 0;
           if (boss && D.rollRandomEquip) {
             if (rating.gearDrops > 0) {
-              const drops = bossGear(boss, rating.grade, rating.gearDrops);
-              late = putGear(drops); gearDropHtml = gearBoxes(drops, waitNote(late));
+              const auto = splitAuto(bossGear(boss, rating.grade, rating.gearDrops), trip.autoAll ? trip.sweepAuto : 0);
+              late = putGear(auto.kept); storeParts(auto.parts); gearDropHtml = gearBoxes(auto.kept, waitNote(late)) + autoNote(auto);
             } else {
               gearDropHtml = `<div class="gear-drop-box" style="--gc:#9e8882"><small>${_t('达成 S 评级掉 1 件装备，SS 掉 2 件，SSS 掉 3 件最高品质的')}</small></div>`;
             }
@@ -1475,7 +1514,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if (first) first.runs = 1;
       }
       const vs = sweepVs();
-      const AUTO_OPTS = [[0, _t('关')], [2, `≤${D.rarity(2)}`], [3, `≤${D.rarity(3)}`], [4, `≤${D.rarity(4)}`], [5, _t('全部')]];
       const totalRuns = () => rows.reduce((n, r) => n + r.runs, 0);
       const activeRows = () => rows.filter(r => r.open.length && r.runs > 0);
       const selectedPlan = () => activeRows().map(r => {
@@ -1497,10 +1535,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       show({
         settle: true, sweep: true, title: _t('批量速战'),
         get text() {
-          const runs = totalRuns(), leftEnergy = api.energy() - runs * SWEEP.energy, curAuto = adv().sweepAuto || 0;
-          const autoHtml = `<div class="sweep-auto" role="group" aria-label="${_t('自动拆解')}"><span class="sweep-auto-lbl">${_t('自动拆解')}</span><div class="sweep-auto-row">`
-            + AUTO_OPTS.map(([v, label]) => `<button type="button" class="sweep-auto-btn${curAuto === v ? ' pick' : ''}" data-sweep-auto="${v}" aria-pressed="${curAuto === v}">${label}</button>`).join('')
-            + `</div></div>`;
+          const runs = totalRuns(), leftEnergy = api.energy() - runs * SWEEP.energy;
           const rowsHtml = rows.map((r, i) => {
             if (!r.open.length) {
               return `<div class="sweep-boss locked" data-idx="${i}">`
@@ -1523,7 +1558,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             + `<div class="sweep-quick"><button type="button" class="sweep-mini" id="sweepAllPlus"${runs >= most ? ' disabled' : ''}>${_t('全部 +1')}</button>`
             + `<button type="button" class="sweep-mini" id="sweepClear"${runs <= 0 ? ' disabled' : ''}>${_t('清空')}</button></div></div>`
             + `<div class="sweep-list">${rowsHtml}</div>`
-            + autoHtml
+            + `<div id="sweepAuto">${autoHtml()}</div>`
             + `<div class="sweep-sum" id="sweepSum">${summaryText()}</div>`
             + `<details class="sweep-vs-fold"><summary>${_t('速战与亲手打的区别')}</summary>${vs}</details>`
             + `</div>`;
@@ -1572,19 +1607,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
               $('sweepGrade' + i).onclick = () => { r.pickIdx = (r.pickIdx + 1) % r.open.length; syncUI(); };
             }
           });
-          $('advCard').querySelectorAll('[data-sweep-auto]').forEach(btn => {
-            btn.onclick = () => {
-              const v = Number(btn.dataset.sweepAuto);
-              if (![0, 2, 3, 4, 5].includes(v)) return;
-              adv().sweepAuto = v;
-              api.save();
-              $('advCard').querySelectorAll('[data-sweep-auto]').forEach(el => {
-                const on = Number(el.dataset.sweepAuto) === v;
-                el.classList?.toggle('pick', on);
-                el.setAttribute?.('aria-pressed', String(on));
-              });
-            };
-          });
+          const wirePick = () => wireAuto($('advCard'), () => { $('sweepAuto').innerHTML = autoHtml(); wirePick(); });
+          wirePick();
           $('sweepAllPlus').onclick = () => {
             let left = most - totalRuns();
             for (const r of rows) {
@@ -1632,22 +1656,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           times: item.boss.yield
         });
       }
-      const autoCut = trip.sweepAuto || 0;
-      const keptDrops = autoCut ? allDrops.filter(eq => eq.tier > autoCut) : allDrops;
-      const autoDrops = autoCut ? allDrops.filter(eq => eq.tier <= autoCut) : [];
-      const autoParts = {};
-      for (const eq of autoDrops) {
-        for (const [m, c] of Object.entries(salvagePartsOf(eq))) autoParts[m] = (autoParts[m] || 0) + c;
-      }
-      const late = putGear(keptDrops);
+      const auto = splitAuto(allDrops, trip.sweepAuto);
+      const late = putGear(auto.kept);
       const [found, lines] = paidHome(() => [takeBatch(batches), payOut(trip, totalGold, totalBattle, totalExplore)]);
-      if (autoDrops.length) {
-        const v = state.vault;
-        for (const [m, n] of Object.entries(autoParts)) { v[m] = (v[m] || 0) + n; api.discover?.(m); }
-      }
+      storeParts(auto.parts);
       api.save();
-      const gearHtml = gearBoxes(keptDrops, waitNote(late))
-        + (autoDrops.length ? `<div class="sweep-auto-note">${_t`已自动拆解 ${autoDrops.length} 件 → `}${Object.entries(autoParts).map(([id, n]) => `<span class="sweep-part">${(api.itemIco?.(D.ITEMS[id]) || D.ITEMS[id].ico)}${D.ITEMS[id].name}×${n}</span>`).join(_t('、'))}</div>` : '');
+      const gearHtml = gearBoxes(auto.kept, waitNote(late)) + autoNote(auto);
       cue('loot');
       const header = valid.length === 1
         ? gradeTag(valid[0].boss) + `<div class="rating-badge grade-${valid[0].rating}">${_t`最高评级 ${valid[0].rating} · 速战 ${valid[0].runs} 次`}</div>`
@@ -2246,13 +2260,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const ticked = many ? spare.filter(([id]) => many.has(id)) : [];
           const lateHtml = !late.length ? '' : `<div class="staging-box gear-wait" id="gearWait"><b>${_t`待整理：${late.length} 件放不下`}</b><p class="exp-note">${_t('拆掉用不到的，空出位置后，这里的会自动放进仓库。处理完才能继续打首领。')}</p>
             <div class="store-grid">${late.map(x => tile('wait:' + x.uid, `data-wait="${x.uid}"`, x)).join('')}</div><button class="pill-btn danger" id="btnSalvageWait">${_t`拆解待整理的 ${late.length} 件`}</button></div>`;
-          pane.innerHTML = `${views}${lateHtml}<div class="sets-head"><h3 class="trip-head">${_t('持有的装备')} ${roomTag}</h3><span class="bulk-keys"><button class="pill-btn" id="btnMany" aria-pressed="${!!many}" ${spare.length ? '' : 'disabled'}>${many ? _t('退出多选') : _t('多选')}</button><button class="pill-btn danger" id="btnSalvageSpare" ${spare.length ? '' : 'disabled'}>${narrowed ? _t`拆解筛出的 ${sum(spare)} 件` : _t`一键拆解 ${sum(spare)} 件`}</button></span></div>
+          pane.innerHTML = `${views}${lateHtml}${autoHtml()}<div class="sets-head"><h3 class="trip-head">${_t('持有的装备')} ${roomTag}</h3><span class="bulk-keys"><button class="pill-btn" id="btnMany" aria-pressed="${!!many}" ${spare.length ? '' : 'disabled'}>${many ? _t('退出多选') : _t('多选')}</button><button class="pill-btn danger" id="btnSalvageSpare" ${spare.length ? '' : 'disabled'}>${narrowed ? _t`拆解筛出的 ${sum(spare)} 件` : _t`一键拆解 ${sum(spare)} 件`}</button></span></div>
             ${many ? `<p class="exp-note">${_t('点要拆的装备。变暗的已锁定，或在装备预设里，不能选。')}</p>` : `<p class="exp-note">${_t('一键拆解会留下已锁定 🔒、身上穿着和装备预设里的装备。')}</p>`}
             ${useless.length && !many ? `<div class="sweep-row"><span>${_t`有 ${sum(useless)} 件每项属性都不比身上穿的强`}</span><button class="pill-btn danger" id="btnSalvageAll">${_t`拆解这 ${sum(useless)} 件`}</button></div>` : ''}
             ${ownList.length ? hint(_t('点一件装备，看它的属性。')) + `<div class="store-grid">${ownList.map(([id, x, n]) => tile('own:' + id, `data-own="${id}"`, x, { mark: n > 1 ? '×' + n : '', locked: isLocked(id), fresh: isNew(id), ...(many ? { on: many.has(id), dim: !spareAt.has(id) } : {}) })).join('')}</div>` : owned.length ? nothing : `<p class="exp-note">${_t('还没有可穿戴的装备。打败首领会掉落，也可以在「装备制作」做。')}</p>`}
             ${many ? `<div class="war-foot many-foot"><b>${_t`已选 ${sum(ticked)} 件`}</b><small>${ticked.length ? _t`拆解得 ${partsText(partsOf(ticked), api.itemIco || undefined)}` : ''}</small><div class="foot-keys"><button class="pill-btn" id="btnManyAll">${ticked.length === spare.length ? _t('全不选') : _t('全选')}</button><button class="pill-btn danger" id="btnManyGo" ${ticked.length ? '' : 'disabled'}>${_t`拆解 ${sum(ticked)} 件`}</button></div></div>`
               : card(it && (id === 'star_pan' ? `<div class="foot-lines">${diffChips(id)}<small class="flavour">${it.desc}</small><small>${activePan().some(Boolean) ? activePan().filter(Boolean).map(traitText).join(' · ') : _t('尚未回锅')}</small></div><div class="foot-keys"><button class="pill-btn" id="goPan">${_t('回锅')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>` : kind === 'wait' ? `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}">${_t('拆解')}</button></div>`
                 : `<div class="foot-lines">${diffChips(id)}<small>${_t`拆解得 ${partsText(salvageParts(id), api.itemIco || undefined)}`}</small></div><div class="foot-keys"><button class="pill-btn danger" data-salvage="${id}" ${isLocked(id) ? 'disabled' : ''}>${_t('拆解')}</button><button class="gold-key" data-equip="${id}"><b>${_t('装备')}</b></button></div>`))}`;
+          wireAuto(pane, again(() => {}));
           if (useless.length && !many) salvageKey($('btnSalvageAll'), useless, _t`拆解这 ${sum(useless)} 件？`);
           if (spare.length) {
             salvageKey($('btnSalvageSpare'), spare, narrowed ? _t`拆解筛出的 ${sum(spare)} 件装备？` : _t`一键拆解 ${sum(spare)} 件装备？`);
@@ -2422,7 +2437,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   const presetName = value => Array.from(typeof value === 'string' ? value.trim() : '').slice(0, 12).join('');
   const named = value => presetName(value) ? { name: presetName(value) } : {};
-  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, locked: [], done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, panTraits: Array(global.RIFT_DATA?.PAN_SLOTS || 2).fill(null), sweepAuto: 0, equipBag: [], gearWait: [], newGear: [] });
+  const fresh = () => ({ seed: Math.floor(Math.random() * 2 ** 31), x: 0, y: 0, locked: [], done: {}, loot: {}, gold: 0, sta: RULES.stamina, staAt: Date.now(), bento: [], camp: { lv: 1, up: false, x: 0, y: 0, packedAt: 0 }, sent: { day: 0, n: 0 }, skills: [{ on: 'combo3', ids: ['torch', 'hands'] }, ...[1, 2, 3].map(() => ({ on: 'combo3', ids: [] }))], presets: [], skillPresets: [], tree: { torch: 1, hands: 1 }, free: 2, bxp: 0, equip: {}, gearInv: {}, panTraits: Array(global.RIFT_DATA?.PAN_SLOTS || 2).fill(null), sweepAuto: 0, autoAll: true, equipBag: [], gearWait: [], newGear: [] });
   // Until v13.33 there were five slots of one skill each, { id, on }. They keep their order and trigger as far as slots are open;
   // the skills that are left join those slots in turn, so none of them stops working.
   function slotList(list, open) {
@@ -2475,6 +2490,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const panSlots = RD?.PAN_SLOTS || 2;
     n.panTraits = ownsPan ? (RD?.panTraitsList?.(a.panTraits ?? a.panTrait) || Array(panSlots).fill(null)) : Array(panSlots).fill(null);
     n.sweepAuto = [0, 2, 3, 4, 5].includes(a.sweepAuto) ? a.sweepAuto : 0;
+    n.autoAll = typeof a.autoAll === 'boolean' ? a.autoAll : !n.sweepAuto;
     delete n.panTrait; delete n.panVersion;
     const r = n.route;
     if (!r || !Array.isArray(r.events) || r.events.length < 3 || r.events.length > 5 ||
