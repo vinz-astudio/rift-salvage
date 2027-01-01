@@ -46,7 +46,7 @@ function device(db = {}, agent = 'Windows') {
     async login(who) { d.who = who; get('btnCoverGoogle').onclick(); await d.settle(); },
     enter() { get('coverScreen').classList.add('hidden'); },
     play(gold) { d.enter(); fire('pointerdown', { target: null }); d.g.state.gold = gold; d.g.saveState(); },
-    async wait(ms = 100000, due = true) { if (due) d.g.due();      /* the next write of what was played is due */ now += ms; for (const t of timers.splice(0)) t[1] <= now ? t[0]() : timers.push(t); await d.settle(); },
+    async wait(ms = 90000, due = true) { if (due) d.g.due();      /* the next write of what was played is due */ now += ms; for (const t of timers.splice(0)) t[1] <= now ? t[0]() : timers.push(t); await d.settle(); },
     async away() { c.document.hidden = true; fire('visibilitychange'); await flush(); },
     async back() { c.document.hidden = false; fire('visibilitychange'); await d.settle(); },
     async pick(id) { get(id).onclick(); await d.settle(); },
@@ -136,11 +136,12 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
   }
   // 3. A client before v13.31 wrote over newer progress: the device that still has it asks, also after another device updated.
   {
+    const near = gold => gold >= 50000 && gold < 51000;      // its own progress, plus what the diner may have sold meanwhile
     const { pc, phone } = await pair('h'); pc.play(50000); await pc.wait(); now += 5000; oldPush('h', 1000);
-    await pc.back(); assert(pc.g.asking, 'not replaced silently'); assert.equal(pc.gold(), 50000);
+    await pc.back(); assert(pc.g.asking, 'not replaced silently'); assert(near(pc.gold()));
     const third = device(); await third.login('h'); const t2 = third.again(); await t2.login('h'); t2.play(1200); await t2.wait(); assert.equal(cloudGold('h'), 1200);
-    const pc2 = pc.again(); await pc2.login('h'); assert(pc2.g.asking); assert.equal(pc2.gold(), 50000);
-    await pc2.pick('btnKeepLocalSave'); assert.equal(cloudGold('h'), 50000); assert.equal(pc2.g.backups()[0].gold, 1200); void phone;
+    const pc2 = pc.again(); await pc2.login('h'); assert(pc2.g.asking); assert(near(pc2.gold()));
+    await pc2.pick('btnKeepLocalSave'); assert(near(cloudGold('h'))); assert.equal(pc2.g.backups()[0].gold, 1200); void phone;
   }
   // First start of this version on a device with an old save and an old mark.
   {
