@@ -43,7 +43,7 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 // App Check: Firebase is told that a request comes from the game's own pages. Off while the key is empty.
 // The key is public (reCAPTCHA Enterprise, registered in the Firebase console for both addresses of the game).
-const APP_CHECK_KEY = '';
+const APP_CHECK_KEY = '6LdyZVUuAAAAAO9ly9_9MJPolvUnxOOpoSh1I7VI';
 if (APP_CHECK_KEY) try { initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_KEY), isTokenAutoRefreshEnabled: true }); } catch (err) { console.warn('App Check', err); }
 const auth = getAuth(app);
 const db = getFirestore(app);
