@@ -12,7 +12,7 @@ function boot(db = {}) {
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME };
 }
 const plain = x => JSON.parse(JSON.stringify(x)), save = s => JSON.stringify(s), load = s => plain(boot({ [KEY]: save(s) }).s.guide);
-const FIRST = { v: 7, at: [0, 0, 0, 0], seen: [], n: {} };
+const FIRST = { v: 8, at: [0, 0, 0, 0], seen: [], n: {} };
 const { s, D } = boot(), fresh = plain(s);
 assert.deepEqual(fresh.guide, FIRST, 'a new game starts with the opening');
 assert(fresh.vault.ash_salt > 0, 'the salt of the first dish is there from the start');
@@ -24,7 +24,7 @@ const old = plain(fresh); delete old.guide;
 assert.deepEqual(load(old), FIRST);
 assert.equal(load({ ...old, floor: 1 }).done, true, 'a running game is left alone');
 // Progress stays, and broken data does no harm.
-assert.deepEqual(load({ ...fresh, guide: { v: 7, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } }, floor: 2 }), { v: 7, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } });
+assert.deepEqual(load({ ...fresh, guide: { v: 8, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } }, floor: 2 }), { v: 8, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } });
 assert.deepEqual([0, 3, 9, 'x'].map(ease => load({ ...fresh, guide: { ...FIRST, ease } }).ease), [0, 3, 5, undefined], 'help against bosses is kept');
 assert.equal(load({ ...fresh, guide: { at: 2, n: {}, off: true } }).off, true, 'switched off stays off');
 for (const bad of [null, 5, 'x', [], { at: -4, n: 3 }, { at: 'x', n: { a: 'b', c: -1 } }, { v: 3, at: 7, seen: 2 }, { v: 3, at: [-1, 'x'], seen: ['a'] }]) { const g = load({ ...fresh, guide: bad }); assert(g.at.length === 4 && g.at.every(x => x >= 0) && g.n && !Object.values(g.n).some(v => !(v > 0)), JSON.stringify(bad)); }
@@ -41,6 +41,13 @@ const step = (ch, guide) => SETS[ch][load({ ...fresh, guide }).at[ch]] || 'over'
 assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [0, 0, 0, 0], n: {} })), ['guest', 'hire', 'catch', 'first']);
 assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [5, 2, 7, 1], n: {} })), ['over', 'crew', 'over', 'range'], 'the opening over, hired and a pot made, every step outside done, one field sown');
 assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [5, 10, 7, 7], n: {} })), ['over', 'over', 'over', 'over'], 'nobody starts again');
+// v14.32 had no goals between the staff and level 5. A diner that waits there gets them, also when everything else was over; one that is past it, or from before the levels, does not.
+{ const at = (guide, more = {}) => load({ ...fresh, floor: 3, guide: { n: {}, seen: [5, 4, 2, 1], v: 7, ...guide }, ...more });
+  const a = at({ at: [5, 5, 4, 9] }); assert.deepEqual(a.at, [5, 5, 4, 9]); assert.deepEqual([SETS[1][a.at[1]], a.seen[0], a.seen[2]], ['star', 5, 2]);
+  const b = at({ at: [5, 5, 11, 13], done: true }); assert(!b.done && SETS[1][b.at[1]] === 'star');
+  assert.equal(SETS[1][at({ at: [5, 1, 4, 9] }).at[1]], 'dish'); assert.equal(SETS[1][at({ at: [5, 3, 4, 9] }).at[1]], 'pot');
+  for (const more of [{ floor: 5 }, { paced: 0 }]) { const c = at({ at: [5, 5, 11, 13], done: true }, more); assert(c.done && c.at[1] === SETS[1].length, JSON.stringify(c)); } }
+{ const { s } = boot({ [KEY]: read('tests/saves/v14.32.json') }); assert(!s.guide.done && SETS[1][s.guide.at[1]] === 'star' && s.guide.n.earn_gold === 7200, 'a real save of v14.32'); }
 // A newcomer of v14.31 in the middle of everything keeps what was open and goes on where they were.
 { const { s, G } = boot({ [KEY]: read('tests/saves/v14.31.json') }); assert(['farm', 'kitchen', 'trip', 'staff', 'lab'].every(G.featureOpen) && !s.paced, 'nothing closes again'); assert.deepEqual(plain(s.guide.at).map((i, ch) => SETS[ch][i] || 'over'), ['over', 'crew', 'daily', 'sell']); }
 // Whatever is counted is really reported by the game.
@@ -70,7 +77,9 @@ const src = art.slice(art.indexOf('const STEPS = ['), art.indexOf('const LAST = 
 for (const [, list] of src.matchAll(/items: \{([^}]*)\}/g)) for (const [, id] of list.matchAll(/(\w+):/g)) assert(D.ITEMS[id], 'no item ' + id);
 for (const [, list] of src.matchAll(/gear: \[('[^\]]*)\](?=,| \})/g)) for (const [, id] of list.matchAll(/'(\w+)'/g)) assert(D.EQUIP_ITEMS[id], 'no gear ' + id);
 assert.equal((src.match(/pack: \{/g) || []).length, 4);
-const gold = sum(/gold: (\d+)/g), energy = sum(/energy: (\d+)/g), floors = D.FLOORS.slice(1, 4).reduce((a, f) => a + f.cost, 0);
+// The goals on the way to level 5 stand apart: they come after the first three floors, and pay a small part of the 45,000.
+const late = src.slice(src.indexOf("{ id: 'star'"), src.indexOf("{ id: 'catch'")), extra = [...late.matchAll(/gold: (\d+)/g)].reduce((a, m) => a + Number(m[1]), 0); assert(extra > 0 && extra <= D.FLOORS[4].cost * .05, 'goals ' + extra);
+const gold = sum(/gold: (\d+)/g) - extra, energy = sum(/energy: (\d+)/g), floors = D.FLOORS.slice(1, 4).reduce((a, f) => a + f.cost, 0);
 assert(gold >= 4000 && gold - D.FARM.helper.hire[0].gold <= floors * 1.25, 'gold ' + gold); assert(energy <= 4 * D.ENERGY.add, 'about a day of energy: ' + energy);
 // Energy won as a reward goes above the store, survives a save, and what an older save kept waiting is added once.
 { const b = boot({}), st = b.s, most = D.ENERGY.most; st.energy = most - 2; b.G.giveEnergy(6); assert.equal(st.energy, most + 4); }
