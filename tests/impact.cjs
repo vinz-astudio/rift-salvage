@@ -2,13 +2,19 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 (async()=>{
- const {verify,plan,conflicts,focused,FULL_ONLY}=await import('../tools/impact.mjs');
+ const {verify,plan,conflicts,focused,FULL_ONLY,DATA_SAVE}=await import('../tools/impact.mjs');
  assert.deepEqual(verify(),[]);
  const subset=focused(['app.js','src/app/A7-quests.js']);
  assert(subset.includes('tests/quests.cjs') && subset.includes('tests/cloud.cjs') && subset.length<30);
  assert.equal(focused(['app.js','story.js']),null);
  assert.equal(focused(['app.js']),null);
- assert.equal(focused(['quests.js','src/app/05-defaults-migration.js']),null);
+ // Numbers and save conversions: all unit tests and the old saves, no playthrough. Cloud sync and the tools still run everything.
+ for(const f of DATA_SAVE){
+   const wide=focused([f,'app.js','src/app/A7-quests.js']);
+   assert(wide && fs.readdirSync('tests').filter(t=>t.endsWith('.cjs')).every(t=>wide.includes('tests/'+t)),f);
+   assert(wide.includes('tools/smoke-saves.mjs') && wide.includes('tests/art.py') && !wide.some(t=>t.startsWith('tools/screens/')||t==='tools/smoke.mjs'),f);
+ }
+ for(const f of ['cloud-sync.js','src/app/C5-cloud-sync.js','tools/smoke.mjs','tools/smoke-saves.mjs','unknown.js'])assert.equal(focused(['data.js',f]),null,f);
  assert.equal(focused(['unknown.js']),null);
  const uiPatch=focused(['adventure.js','styles.css','lang-en.js','sw.js','index.html','tests/adventure.cjs']);
  assert(uiPatch && uiPatch.includes('tests/adventure.cjs') && uiPatch.includes('tests/i18n.cjs') && uiPatch.includes('tests/version.cjs') && uiPatch.length<15);
