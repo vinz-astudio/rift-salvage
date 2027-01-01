@@ -1059,9 +1059,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .head-tag { flex:0 1 auto; min-width:0; min-height:30px; display:flex; align-items:center; gap:7px; padding:3px 10px; border:1px solid #c38450; border-radius:12px; background:#271d2de6; color:#ffe6b7;
   font-size:13px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums; }
 .head-tag:empty { display:none; }
-@media (max-width:360px) { .scene-head { gap:4px; padding-right:6px; } .scene-head .head-tag { gap:4px; padding-inline:5px; font-size:11px; } .scene-head .corner-keys { gap:3px; } .scene-head .corner-key { min-width:44px; } }
-/* A narrow phone with all four keys of a cruise (the camera failed): the recipe chance gives way. */
-@media (max-width:374px) { .ar-top-strip:has(#btnRetryCam:not(.hidden)):has(#btnReturnCruise:not([hidden])) .head-tag { display:none; } }
+@media (max-width:359px) { .ar-top-strip { gap:4px; } .ar-top-strip .head-tag { padding-inline:5px; font-size:10.5px; } .ar-top-strip .corner-keys { gap:4px; } }
 /* The name of the diner, below that row. */
 /* A painted board (art/sign-*.webp, 768 x 256: 250 px of emblem, a plain part that is stretched to the name, 143 px of end). --h: its height on the screen; the same board hangs large over a diner we visit. */
 .sign-spot { position:absolute; left:4px; top:54px; z-index:3; display:flex; max-width:calc(100% - 8px); }
@@ -1113,8 +1111,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 #orderBadge,#friendBadge { background:#f03e3e; color:#fff; }
 @media(max-height:730px) {
   .top-bar { padding-block:var(--safe-top) 0; }
-  :root { --me:46px; }
-  .me-box { margin-top:0; }
+  .me-box { --me:46px; margin-top:0; }
   .mode-btn { min-height:46px; --icon:25px; }
   .sub-btn { min-height:40px; --icon:21px; }
   .live-ticker { padding-block:3px; }
@@ -1433,12 +1430,15 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 /* The player's card: face, frames and medals (honors.js draws them, --s is their size) */
 .social-btn[hidden]{display:none}
 /* The player's face in the top bar. The key is larger than the picture, so a thumb hits it. */
-.me-box{--fo:calc(var(--me,54px) * .155);flex:none;align-self:flex-start;width:var(--me,54px);height:var(--me,54px);margin:calc(var(--fo) - 2px) calc(var(--fo) * -.2) calc(-20px - var(--fo)) calc(var(--fo) - 4px)}   /* the frame hangs 15.5% over the face: the whole is moved down and in so its top stays on screen, and the row below does not move */
+.me-box{--fo:calc(var(--me,54px) * .155);flex:none;align-self:flex-start;width:var(--me,54px);height:var(--me,54px);margin:calc(var(--fo) - 2px) calc(6px - var(--fo) * .2) calc(-20px - var(--fo)) calc(var(--fo) - 4px)}   /* the frame hangs 15.5% over the face: the whole is moved down and in so its top stays on screen, and the row below does not move */
 .me-box .key-wrap{display:grid}
-.me-key{position:relative;display:block;width:100%;height:var(--me,54px);padding:0;background:none;border:0;cursor:pointer}
+.me-key{position:relative;display:flex;align-items:flex-start;width:100%;height:var(--me,54px);padding:0;background:none;border:0;cursor:pointer}
 .me-key:active{transform:scale(.95)}
-.me-key .face{--s:var(--me,54px) !important}
-.me-key.todo::after{top:1px;right:1px}
+/* The picture is a little smaller than its box, with the top left corner of the frame held where it was: clear of the gold
+   beside it, and hanging only lightly over the row below. */
+.me-box{--face:calc(var(--me,54px) * .89);--in:calc((var(--me,54px) - var(--face)) * -.155)}
+.me-key .face{--s:var(--face) !important;margin:var(--in) 0 0 var(--in)}
+.me-key.todo::after{top:1px;right:calc(var(--me,54px) - var(--face) - var(--in) + 1px)}
 /* It hangs over the scene, so the row below starts a little lower on the left. */
 .top-bar{z-index:45}
 .rank-key::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg stroke='%233a2218' stroke-width='3.500' stroke-linejoin='round'%3E%3Cpath d='M17 14H6c0 13 5 20 15 21M47 14h11c0 13-5 20-15 21' fill='none' stroke-width='9'/%3E%3Cpath d='M17 14H6c0 13 5 20 15 21M47 14h11c0 13-5 20-15 21' fill='none' stroke='%23d9922e' stroke-width='4'/%3E%3Cpath d='M27 38h10v11H27z' fill='%23c97a24'/%3E%3Cpath d='M15 6h34v14c0 13-7 22-17 22S15 33 15 20z' fill='%23f6bd42'/%3E%3Cpath d='M18 49h28l3 10H15z' fill='%23a4482f'/%3E%3C/g%3E%3Cpath d='M20 10h5v12c0 6 2 10 5 13-7-2-10-8-10-15z' fill='%23ffe49a'/%3E%3Cpath d='M34 13l2.600 5.300 5.900.8-4.300 4.100 1 5.800-5.200-2.800-5.200 2.800 1-5.800-4.300-4.100 5.900-.8z' fill='%23fff3d0'/%3E%3C/svg%3E") center/contain no-repeat}
@@ -1514,12 +1514,6 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .rank-mine .face{margin-left:4px}
 .rank .face{margin-right:3px}
 .duel-vs-face{padding:8px}
-/* The face and its frame hang over the row below (.scene-head, and the head of a full-height window): that row starts right of
-   them, on every page, with or without a frame. --me-room: the left edge of the screen to the first thing in the row. */
-.scene-head,.drawer .drawer-head{--me-room:calc(var(--me,54px) * 1.31 + 6px)}
-.scene-head{padding-left:var(--me-room)}
-.visit-sign{top:calc(var(--me,54px) * .55)}      /* the big sign of a diner we visit hangs below the face */
-.drawer .drawer-head{padding-left:calc(var(--me-room) - 8px)}
 .medals{display:inline-flex;gap:6px;flex:none}
 .frame-only{vertical-align:middle;margin:5px}
 .prize-chip .frame-only{margin:4px}
@@ -1687,7 +1681,6 @@ html:not(.gm-account) .gm-tab,html:not(.gm-account) .key-wrap:has(> .gm-tab),htm
 .codex-bar b,.codex-bar small{min-width:0;overflow:hidden;text-overflow:ellipsis} .codex-bar b{flex:none;font-size:13px} .codex-bar small{flex:0 1 auto;font-size:11px;opacity:.75}
 .codex-bar em{flex:none;margin-left:auto;font-style:normal;font-weight:800;font-size:15px;color:#ffc85a}
 .codex-bar > i{--p:0;display:block;height:10px;margin-top:3px;border:1px solid #7c5738;border-radius:6px;background:linear-gradient(90deg,#d9822e,#ffc85a) 0 0/calc(var(--p)*1%) 100% no-repeat #120d15;transition:background-size .3s}
-@media (max-width:360px){.codex-bar small{display:none}}      /* no room for the count of pieces beside the face */
 .codex-bar.full > i{background-image:linear-gradient(90deg,#4f9a5b,#8fd98a)} .codex-bar.full em{color:#8fd98a}
 @media (prefers-reduced-motion:reduce){.codex-bar > i{transition:none}}
 .codex-find{display:flex;gap:6px;margin:6px 0}
@@ -2654,7 +2647,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 @media(max-width:360px) {
   #btnMail { min-width:32px; --icon:25px; }
   #btnAccount { min-width:32px; }
-  :root { --me:44px; }
+  .me-box { --me:44px; }
   #missions #raidEvent .event-foot { gap:6px; } .event-foot > em { padding-inline:14px; } #missions #raidEvent .raid-medals { gap:1px; padding-inline:5px; }
   .event-goals .event-goal { padding-inline:2px; } .event-goal b { font-size:13px; }
   .social-btn { padding-inline:6px 8px; font-size:13px; }
@@ -4071,7 +4064,7 @@ html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
 .pause-book { display:block; box-sizing:border-box; width:100%; min-height:48px; margin:0 0 10px; padding:4px; font-size:16px; font-weight:900; background:#f6e3b8; color:#4a2c22; border-color:#4a2c22; }
 /* The corner of the avatar: only the tail of a red ribbon peeks out under the lower right of the portrait, behind it, like a bookmark in a book. It takes no touch. */
 .me-key > .face { position:relative; z-index:1; }
-.me-ribbon { position:absolute; z-index:0; right:6px; top:calc(100% - 13px); width:13px; height:26px; background:url('./art/excuse-ribbon.webp') center top / 100% 100% no-repeat; image-rendering:auto; pointer-events:none; }
+.me-ribbon { position:absolute; z-index:0; right:calc(var(--me,54px) - var(--face) + 5px); top:calc(var(--face) - 13px); width:13px; height:26px; background:url('./art/excuse-ribbon.webp') center top / 100% 100% no-repeat; image-rendering:auto; pointer-events:none; }
 /* The player's page: the bookmark on the lips hangs over the top right edge of the pass (which clips its own corners, so it stands on the wrap), turned by 4 degrees. The name keeps its room. */
 .me-pass-wrap { position:relative; flex:none; }
 .me-mark { position:absolute; z-index:3; top:-26px; right:10px; width:calc((26px + 2px + 11px + 76px) * 300 / 510); pointer-events:auto; }   /* 26 px over the top edge of the pass, its foot level with the foot of the frame: border 2, padding 11, frame 76 */
