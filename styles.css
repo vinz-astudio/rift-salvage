@@ -2596,10 +2596,13 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 @keyframes air { from { opacity:0; } 20% {opacity:1;} to { transform:translateY(-18px); opacity:0; } }
 
 /* Unified AR Cruise Dock, Compact Bar & Typed Contact Portals */
-.cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
+.cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 64px 16px 10px; background: rgba(16, 14, 22, 0.86); }
 .cruise-dock[hidden] { display: none; }
 .cruise-card { width: min(360px, 100%); display: grid; gap: 10px; padding: 18px 16px; border: 3px solid #af7142; border-radius: 18px; background: #241d26; color: #ffe8c8; text-align: center; box-shadow: 0 10px 28px #000a; }
 .cruise-card h3 { margin: 0; font-size: 19px; color: #ffd27d; }
+/* With quests to show the card can be taller than the screen: it scrolls under the corner keys, the quests come first and the launch key stays in view. */
+.cruise-card { max-height: 100%; overflow-y: auto; grid-auto-rows: max-content; }
+.cruise-card #btnDepartCruise { position: sticky; bottom: 0; z-index: 1; }
 .cruise-card p { margin: 0; font-size: 13px; line-height: 1.5; color: #d6c5b3; }
 .cruise-card p.cruise-cam-note { font-size: 12px; color: #b7e3ec; background: rgba(104, 236, 255, 0.08); border: 1px solid rgba(104, 236, 255, 0.25); border-radius: 10px; padding: 8px 10px; }
 .cruise-cost { font-size: 15px; font-weight: 900; color: #68ecff; }
@@ -4201,7 +4204,8 @@ button.quest-line{cursor:pointer}
 .cruise-quests{display:grid;gap:4px;margin:8px 0;text-align:left} .cruise-quests[hidden]{display:none} .cruise-quests > b{font-size:14px;color:#ffcf8a}
 .rift-portal-tag .face{vertical-align:middle;margin-right:4px}
 .hole-readout .quest-kind{font-size:12px;color:var(--muted)} .hole-readout .quest-see{font-size:14px;font-weight:800;line-height:1.4}
-.quest-banner{margin:6px 0;padding:8px 10px;border:1px solid #efad56;border-radius:10px;background:rgba(239,173,86,.14);color:#fff0d2;text-align:left}
+/* Its own dark ground: the line lands on cream result cards as well as dark ones. */
+.quest-banner{margin:6px 0;padding:8px 10px;border:2px solid #efad56;border-radius:10px;background:#3a2a22;color:#fff0d2;text-align:left}
 .quest-banner p{margin:0 0 2px;font-size:14px;line-height:1.5} .quest-banner small{font-size:12px;font-weight:800;color:#ffcf8a}
 .quest-offer p{text-align:left}
 .ask-card.quest-offer .ask-icon{width:70px;height:70px;margin-top:-52px;line-height:0} .quest-say{display:block;margin-bottom:6px}
@@ -4224,3 +4228,5 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 
 /* The four keys over the street side by side on the narrowest phones. */
 @media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
+/* Short screens: the departure card tightens so the quests fit above its sticky key. */
+@media (max-height:620px) { .cruise-card { padding: 10px 12px; gap: 6px; } .cruise-card h3 { font-size: 17px; } .cruise-quests { gap: 3px; margin: 0; } .cruise-quests .quest-line { min-height: 40px; padding: 2px 8px; } }

@@ -1242,7 +1242,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         storeAll();
         const inCruise = !!api.state().cruiseActive;
         result.text += '<br>' + (inCruise ? _t('本趟遗迹完成，战利品已存入收纳箱') : _t('本趟探索完成，战利品已存入仓库'));
-        result.text += api.ruinDone?.(route.quest) || '';   // a quest: its line, or the one that begins here
+        result.text = (api.ruinDone?.(route.quest) || '') + result.text;   // a quest: its line, or the one that begins here. Under the title: the loot list can be long
         result.keys = [[_t('收队'), () => { close(); if (inCruise) api.openCruise?.(); }]];
       } else {
         result.keys = [[_t('下一事件'), reveal], [_t('收队'), retire]];
