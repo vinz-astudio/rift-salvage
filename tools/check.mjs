@@ -44,7 +44,8 @@ const failed = [], run = ([cmd, file]) => new Promise(done => {
   job.on('close', code => { clearTimeout(stop); if (code) { failed.push(file); console.log(`FAIL ${file}\n${text.trim().split('\n').slice(-25).join('\n')}\n`); } else console.log('ok   ' + file); done(); });
 });
 
-const queue = [...jobs]; await Promise.all([1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));
+// A browser check among them starts first: it takes the longest, and the unit tests run beside it.
+const queue = [...jobs].sort((a, b) => b[1].startsWith('tools/') - a[1].startsWith('tools/')); await Promise.all([1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));
 const played = (quick || selected) ? [] : ['tools/smoke.mjs', 'tools/screens/guide-play.mjs', 'tools/screens/stay-open.mjs', 'tools/screens/guest-check.mjs'];
 await Promise.all(played.map(file => run([process.execPath, file])));
 const label = selected ? 'READY (focused)' : 'READY';

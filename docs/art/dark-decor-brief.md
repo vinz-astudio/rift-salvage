@@ -36,4 +36,4 @@
 3. **更新测试与指纹**：
    - 更新 `docs/art/attribution.json` 与 `tests/furniture.cjs` 的 `paired` 计数、`asymLeft` / `asymBack` 映射。
    - 跑 `python tools/art-sums.py` 更新指纹。
-   - 跑全量验收：`python tests/art.py`、`python tests/angles.py`、`python tests/art-consistency.py`、`node tests/scene.cjs`、`node tools/check.mjs`，以及四向并排截图验收。
+   - 跑全量验收：`python tests/art.py`、`python tests/angles.py`、`python tests/art-consistency.py`、`node tests/scene.cjs`、`node tools/check.mjs --focus --base=origin/main`，以及四向并排截图验收。
