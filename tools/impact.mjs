@@ -64,7 +64,8 @@ export const FULL_ONLY = [
  'src/app/05-defaults-migration.js','src/app/15-save-sync-marks.js','src/app/C5-cloud-sync.js',
  'tools/check.mjs','tools/impact.mjs','tools/parts.mjs','tools/smoke.mjs',
  'tools/screens/cdp.mjs','tools/screens/serve.mjs','tools/screens/mock-cloud.js','tools/screens/drive-all.mjs',
- '.github/workflows/check.yml'
+ '.github/workflows/check.yml',
+ 'tests/saves/older.cjs'
 ];
 const fullOnlySet = new Set(FULL_ONLY);
 const focus = {

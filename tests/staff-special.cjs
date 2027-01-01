@@ -26,13 +26,14 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure'
   vm.runInContext(src, c, { filename: file + '.js' });
 }
 const g = c.game, state = g.state, D = g.D;
+require('./saves/older.cjs')(state, D);
 const same = (a, b, m) => assert.equal(JSON.stringify(a), JSON.stringify(b), m);
 const worker = (uid, role, skill, extra = {}) => ({ uid, role, name: String(uid), skill, onDuty: true, shiftMorning: true, shiftEvening: true, stamina: 100, mood: 100, loyalty: 100, wage: 1, ...extra });
 const level = n => { state.floor = n - 1; };
 const ids = D.SPECIAL_STAFF.map(k => k.id);
 
 { // The table: levels, jobs, pictures and names.
-  same(D.SPECIAL_STAFF.map(k => [k.id, k.level, k.roles, k.wage]), [['buy', 3, ['chef'], 1.3], ['door', 4, ['waiter'], 1.3], ['thrift', 5, ['chef'], 1.4],
+  same(D.SPECIAL_STAFF.map(k => [k.id, k.level, k.roles, k.wage]), [['buy', 4, ['chef'], 1.3], ['door', 4, ['waiter'], 1.3], ['thrift', 5, ['chef'], 1.4],
     ['night', 6, ['chef', 'waiter'], 1.4], ['away', 7, ['waiter'], 1.5], ['safe', 9, ['chef'], 1.4]]);
   const others = Object.values(D.STAFF_NAMES).flat(), mine = D.SPECIAL_STAFF.map(k => k.name);
   assert.equal(new Set(mine).size, mine.length, 'a name each');
@@ -64,14 +65,14 @@ const ids = D.SPECIAL_STAFF.map(k => k.id);
   state.staff = []; state.open.all = false;
   level(2); g.ensure(true);
   assert.equal(state.staffMarket.list.length, 6); assert(!state.staffMarket.list.some(t => t.perk), 'nothing is open at level 2');
-  level(3); g.ensure(false);
+  level(4); g.ensure(false);
   assert(!state.staffMarket.list.some(t => t.perk), 'a kind that just opened comes in the next list, not this one');
   g.ensure(true);
   const special = state.staffMarket.list.filter(t => t.perk);
-  assert.equal(state.staffMarket.list.length, 7); assert.equal(special.length, 1); assert.equal(special[0].perk, 'buy');
-  const k = D.SPECIAL_STAFF[0];
-  assert.equal(special[0].name, k.name); assert.equal(special[0].spriteId, k.look.chef); assert.equal(special[0].role, 'chef'); assert.equal(special[0].trait, '特');
-  assert.equal(special[0].wage, D.staffWage('chef', special[0].skill, 1.3)); assert(special[0].skill <= 5, 'the same limit as the others');
+  assert.equal(state.staffMarket.list.length, 7); assert.equal(special.length, 1); assert(['buy', 'door'].includes(special[0].perk));
+  const k = D.SPECIAL_STAFF.find(x => x.id === special[0].perk), role = special[0].role;
+  assert.equal(special[0].name, k.name); assert.equal(special[0].spriteId, k.look[role]); assert.equal(role, k.roles[0]); assert.equal(special[0].trait, '特');
+  assert.equal(special[0].wage, D.staffWage(role, special[0].skill, 1.3)); assert(special[0].skill <= 5, 'the same limit as the others');
   assert(String(special[0].id).startsWith('spc_'), 'the name is never changed by the old-save fix for names');
   for (const lv of [3, 5, 6, 9]) {
     level(lv);
@@ -160,10 +161,10 @@ const ids = D.SPECIAL_STAFF.map(k => k.id);
 
 { // The next-level line and the card name them; the staff to come are on the list of what is still to come.
   state.open.all = false; state.staff = [];
-  level(2); assert(g.nextOpens().includes('采买老赵'), 'the line names him');
-  level(3); assert(!g.nextOpens().includes('采买老赵') && g.nextOpens().includes('迎宾小飞'));
+  level(3); assert(g.nextOpens().includes('采买老赵') && g.nextOpens().includes('迎宾小飞'), 'the line names them');
+  level(4); assert(!g.nextOpens().includes('采买老赵') && g.nextOpens().includes('省料大妈'));
   const group = lv => g.openGroups.map(f => f(lv, [])).filter(Boolean).find(x => x.title === '新人才');
-  assert.equal(group(3).count, 1); assert(group(3).html.includes('采买老赵') && group(3).html.includes('staff-sprite-thumb') && group(3).html.includes('当值时，买食材便宜 10%'));
+  assert.equal(group(4).count, 2); assert(group(4).html.includes('采买老赵') && group(4).html.includes('staff-sprite-thumb') && group(4).html.includes('当值时，买食材便宜 10%'));
   assert(!group(2), 'no group where nothing opens');
   level(1); const fold = g.comingFold(); assert(D.SPECIAL_STAFF.every(k => fold.includes(k.name)));
   level(7); const later = g.comingFold(); assert(later.includes('暗厨阿毒') && !later.includes('看店老憨') && !later.includes('采买老赵'));

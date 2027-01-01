@@ -17,6 +17,7 @@ function boot(saved) {
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, foodOpen, recipeDrawable, bossWin, giveBossGifts, owedBossGifts, firstGiftLine, floorDeeds, floorReady, ask: f => { ASK.sure = f; }, catchUp: catchUpGifts, normalize: normalizeExplore, mergeOpen, save: () => JSON.stringify(state) };\n})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  require('./saves/older.cjs')(c.game.state, c.game.D);
   return { ...c.game, get state() { return c.game.state; }, c };
 }
 const g = boot(), { D } = g, W = g.c.window, A = W.RIFT_ADVENTURE, H = W.RIFT_HONORS, B = A.BOSSES;
@@ -47,7 +48,7 @@ assert(!D.LEVEL_GIFTS.flat().some(x => Object.values(BOSS_RECIPE).includes(x)), 
   win(o, 0, 1); o.bossWin('boss', 1); assert(D.BOSS_GIFTS.boss.foods[1].every(id => have(o, id) === 2)); assert.equal(o.bossWin('boss', 1), '');
   assert.equal(json(s.open.taken), '["boss_d1","boss_d2"]'); assert(!s.urUnlocked.includes('ur_19'), 'no recipe below hell'); }
 // A win at a higher difficulty gives the lower ones not yet given. Hell gives the recipe, once.
-{ const o = boot(), s = o.state; s.floor = D.FEATURE_LEVEL.rank - 1; win(o, 1, 3); const html = o.bossWin('boss2', 3);
+{ const o = boot(), s = o.state; s.floor = D.FEATURE_BEFORE.rank - 1; win(o, 1, 3); const html = o.bossWin('boss2', 3);
   for (const list of D.BOSS_GIFTS.boss2.foods) for (const id of list) assert.equal(have(o, id), 2, id);
   assert(s.urUnlocked.includes('ur_32') && s.dishes.some(d => d.id === 'ur_32'), 'the recipe of the boss'); assert.equal(json(s.open.taken), '["boss2_d1","boss2_d2","boss2_d3","boss2_d4"]');
   assert(html.includes('首领招牌菜') && html.includes('称号、头像框和勋章') && html.includes('退潮者') && html.includes('深渊食客'), 'recipe, hard and hell marks are shown');
@@ -81,7 +82,7 @@ for (const where of [a => { a.gearInv.star_pan = 1; }, a => { a.equip.handR = 's
   assert(at[0] > end && at[0] < sweep, 'after the practice branch has returned, and not in the quick win'); }
 
 // ---- An old save (`all`) with wins is paid once, in one message together with the recipes of its levels.
-{ const old = JSON.parse(g.save()); delete old.open; old.floor = 5; old.bestTimes = { boss_d4: 60, boss2_d3: 61, boss3_d1: 62, boss4_d1: 63, boss5_d3: 64 };
+{ const old = JSON.parse(g.save()); delete old.open; delete old.paced; old.floor = 5; old.bestTimes = { boss_d4: 60, boss2_d3: 61, boss3_d1: 62, boss4_d1: 63, boss5_d3: 64 };
   const o = boot(JSON.stringify(old)), s = o.state, asked = [], had = s.urUnlocked.length; assert.equal(s.open.all, true);
   o.ask(x => { asked.push(x); return Promise.resolve(true); });
   o.catchUp(); assert.equal(asked.length, 1, 'one message'); const text = String(asked[0].text);
@@ -90,7 +91,7 @@ for (const where of [a => { a.gearInv.star_pan = 1; }, a => { a.equip.handR = 's
   assert(D.BOSS_GIFTS.boss2.foods.flat().every(id => have(o, id) === 2) && D.BOSS_GIFTS.boss3.foods[0].every(id => have(o, id) === 2) && D.BOSS_GIFTS.boss3.foods[1].every(id => have(o, id) === 0));
   assert(!s.rares.includes('star_pan'), 'boss three and four are beaten at easy only');
   const bag = json(s.vault); o.catchUp(); assert.equal(asked.length, 1, 'once'); assert.equal(json(s.vault), bag); }
-{ const old = JSON.parse(g.save()); delete old.open; old.bestTimes = Object.fromEntries(B.map(b => [A.bossKey(b.key, 2), 60])); old.urUnlocked = [...old.urUnlocked, 'ur_19'];
+{ const old = JSON.parse(g.save()); delete old.open; delete old.paced; old.guide.done = true; old.bestTimes = Object.fromEntries(B.map(b => [A.bossKey(b.key, 2), 60])); old.urUnlocked = [...old.urUnlocked, 'ur_19'];
   const o = boot(JSON.stringify(old)), s = o.state, asked = []; o.ask(x => { asked.push(x); return Promise.resolve(true); }); const dishes = s.dishes.length;
   o.catchUp(); assert.equal(asked.length, 1); assert(s.rares.includes('star_pan'), 'five at hard: the pan'); assert(String(asked[0].text).includes('奇珍')); assert.equal(s.dishes.length, dishes, 'nothing for a recipe it knows'); }
 // A save without wins hears nothing; saves merge the list of what was given.

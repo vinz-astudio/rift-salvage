@@ -16,11 +16,12 @@ const c = vm.createContext({
 for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
   let src = fs.readFileSync(file + '.js', 'utf8');
   if (file === 'app') src = src.replace(/\}\)\(\);\s*$/, `
-    globalThis.game = { get pageOf() { return pageOf; }, WINDOWS, CODEX, setMainMode, setBuildMode, orderView, build: t => t ? buildTab = t : buildTab, orders: t => t ? orderTab = t : orderTab, closeDrawer, openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab, labFilter, ask: v => v === undefined ? dropAsk : dropAsk = v, get state() { return state; } };
+    globalThis.game = { state, D, get pageOf() { return pageOf; }, WINDOWS, CODEX, setMainMode, setBuildMode, orderView, build: t => t ? buildTab = t : buildTab, orders: t => t ? orderTab = t : orderTab, closeDrawer, openDrawer, showPage, drawWindow, openCodex, drawCodex, codexView, renderLab, lab: () => lab, labFilter, ask: v => v === undefined ? dropAsk : dropAsk = v, get state() { return state; } };
   })();`);
   vm.runInContext(src, c, { filename: file + '.js' });
 }
 const g = c.game;
+require('./saves/older.cjs')(g.state, g.D);
 const after = (id, act) => { get(id).scrollTop = 300; act(); return get(id).scrollTop; };
 g.openDrawer('rest');
 assert.equal(after('tabRest', g.drawWindow), 300, 'the same tab stays');

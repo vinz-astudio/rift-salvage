@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="废土餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土餐厅 · PWA v14.31</title>
+  <title>废土餐厅 · PWA v14.32</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=14.31" />
+  <link rel="stylesheet" href="./styles.css?v=14.32" />
   <script>
     // In a browser this address shows only how to install the game (install.js). Signing in and playing need the installed app.
     // Local servers play at once, for work on the game; add ?install there to see the install page.
@@ -62,8 +62,8 @@
       <div class="top-chips">
         <button type="button" class="top-chip gold" id="goldTop" aria-label="金币" aria-expanded="false">100</button>
         <span class="top-chip rep" id="repTop">⭐ 20</span>
-        <span class="top-chip exp" id="expTop">🔭 Lv.1</span>
-        <span class="top-chip energy" id="energyTop">⚡ 12/12</span>
+        <span class="top-chip exp" id="expTop" data-feat="trip">🔭 Lv.1</span>
+        <span class="top-chip energy" id="energyTop" data-feat="trip">⚡ 12/12</span>
       </div>
       <div class="gold-full" id="goldFull" role="status" hidden></div>
       <div class="top-actions">
@@ -83,8 +83,8 @@
             <span class="head-tag" id="dayLabel"></span>
             <div class="corner-keys" id="restKeys">
               <button class="corner-key" id="btnLessons">任务</button>
-              <button class="corner-key win-btn" id="btnDaily">每日</button>
-              <button class="corner-key rank-key" id="btnRankDiner">排行</button>
+              <button class="corner-key win-btn" id="btnDaily" data-feat="trip">每日</button>
+              <button class="corner-key rank-key" id="btnRankDiner" data-feat="rank">排行</button>
             </div>
             <div class="corner-keys" id="buildKeys" hidden>
               <button class="corner-key" id="draftTurn">转向</button>
@@ -96,9 +96,9 @@
           <div class="visit-sign" id="visitSign" hidden></div>
           <div class="decor-key"><button class="social-btn win-btn" id="btnEditLayout">布置</button></div>
           <div class="social-dock" id="socialDock">
-            <button class="social-btn" id="btnStroll">逛街</button>
-            <button class="social-btn" id="btnFriends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
-            <button class="social-btn" id="btnDuel">踢馆</button>
+            <button class="social-btn" id="btnStroll" data-feat="friends">逛街</button>
+            <button class="social-btn" id="btnFriends" data-feat="friends">好友<span class="badge-num" id="friendBadge" hidden>0</span></button>
+            <button class="social-btn" id="btnDuel" data-feat="duel">踢馆</button>
           </div>
           <div class="visit-bar" id="visitBar" hidden></div>
           <div class="trader-call" id="traderCall" hidden></div>
@@ -199,10 +199,10 @@
           <div class="head-tag adv-info" id="advInfo"></div>
           <button class="pill-btn adv-centre" id="btnCentre" aria-label="回到自己身边" hidden>◎ 回到我</button>
           <button class="pill-btn" id="btnGoHome" hidden>回店里</button>
-          <div class="corner-keys"><button class="corner-key rank-key" id="btnRankBoss">排行</button></div>
+          <div class="corner-keys"><button class="corner-key rank-key" id="btnRankBoss" data-feat="rank">排行</button></div>
         </div>
         <div id="missions" class="field-scroll" hidden>
-          <button class="route-card" id="raidEvent" hidden></button>
+          <button class="route-card" id="raidEvent" data-feat="event" hidden></button>
           <button class="route-card expedition" id="expedition">
             <i class="trip-art" aria-hidden="true"><i class="trip-glow"></i><i class="corn"></i><i class="cap"></i><i class="enoki"></i><i class="meat"></i><i class="fish"></i><i class="gem"></i><i class="coin c1"></i><i class="coin c2"></i><i class="coin c3"></i><i class="coin c4"></i><i class="coin c5"></i><i class="trip-front"></i></i>
             <small>裂隙寻宝</small><b>巡航探索</b><span>撬开宝箱<br>满载而归</span><strong id="routeAction">出发</strong>
@@ -227,7 +227,7 @@
         <div class="scene-head">
           <button class="help-btn" data-help="codex" aria-label="功能介绍" title="功能介绍">?</button>
           <div class="head-tag codex-bar" role="img"><span><b id="codexCount"></b><small id="codexStock"></small><em id="codexPct"></em></span><i id="codexFill"></i></div>
-          <div class="corner-keys"><button class="corner-key rank-key" id="btnRankCodex">排行</button></div>
+          <div class="corner-keys"><button class="corner-key rank-key" id="btnRankCodex" data-feat="rank">排行</button></div>
         </div>
         <div class="drawer-scroll" id="codexScroll">
           <div class="page-top">
@@ -286,19 +286,19 @@
 
         <!-- One block per window, one pane per tab: WINDOWS in app.js lists them. -->
         <div class="drawer-scroll" id="tabRest" style="display:none;">
-          <div class="subtabs page-top">
+          <div class="subtabs page-top" data-feat="staff">
             <button class="subtab-btn" data-page="rest:upg">餐厅升级</button>
-            <button class="subtab-btn" data-page="rest:hire">人才招聘</button>
-            <button class="subtab-btn" data-page="rest:crew">人员管理</button>
+            <button class="subtab-btn" data-page="rest:hire" data-feat="staff">人才招聘</button>
+            <button class="subtab-btn" data-page="rest:crew" data-feat="staff">人员管理</button>
           </div>
           <div id="restUpgPane"></div>
           <div id="restHirePane"></div>
           <div id="restCrewPane"></div>
         </div>
         <div class="drawer-scroll" id="tabMenu" style="display:none;">
-          <div class="subtabs page-top">
+          <div class="subtabs page-top" data-feat="lab">
             <button class="subtab-btn" data-page="menu:price">菜单定价</button>
-            <button class="subtab-btn" data-page="menu:lab">菜品实验</button>
+            <button class="subtab-btn" data-page="menu:lab" data-feat="lab">菜品实验</button>
           </div>
           <section id="menuBoard" hidden>
             <div class="dish-search"><input type="search" placeholder="搜索菜名" aria-label="搜索菜名"><button type="button" class="drop-key" aria-haspopup="listbox" aria-expanded="false"></button><button type="button" class="drop-key sort-key" id="menuSort" aria-haspopup="listbox" aria-expanded="false"></button><output></output></div>
@@ -310,7 +310,7 @@
         </div>
         <div class="drawer-scroll" id="tabKitchen" style="display:none;">
           <div class="subtabs page-top">
-            <button class="subtab-btn" data-page="kitchen:tools">厨具管理</button>
+            <button class="subtab-btn" data-page="kitchen:tools" data-feat="lab">厨具管理</button>
             <button class="subtab-btn" data-page="kitchen:market">食材市场</button>
             <button class="subtab-btn" data-page="kitchen:stock">素材库存</button>
           </div>
@@ -370,8 +370,8 @@
     <footer class="bottom-dock" id="bottomDock">
       <div class="sub-row" id="restBar">
         <button class="sub-btn win-btn" id="btnRest">运作经营</button>
-        <button class="sub-btn win-btn" id="btnMenu">菜单设计</button>
-        <button class="sub-btn win-btn" id="btnKitchen">后厨管理</button>
+        <button class="sub-btn win-btn" id="btnMenu" data-feat="kitchen">菜单设计</button>
+        <button class="sub-btn win-btn" id="btnKitchen" data-feat="kitchen">后厨管理</button>
       </div>
       <div class="sub-row" id="exploreBar" hidden>
         <button class="sub-btn win-btn" id="btnTrip">装备属性</button>
@@ -389,11 +389,11 @@
         <button class="sub-btn" id="btnCodexWar">战斗</button>
         <button class="sub-btn" id="btnCodexMore">其他</button>
       </div>
-      <div class="mode-row">
+      <div class="mode-row" data-feat="farm">
         <button class="mode-btn active" id="btnModeRest">餐厅</button>
-        <button class="mode-btn" id="btnModeMap">探险</button>
-        <button class="mode-btn" id="btnFarm">培育</button>
-        <button class="mode-btn" id="btnCodex">图鉴</button>
+        <button class="mode-btn" id="btnModeMap" data-feat="trip">探险</button>
+        <button class="mode-btn" id="btnFarm" data-feat="farm">培育</button>
+        <button class="mode-btn" id="btnCodex" data-feat="trip">图鉴</button>
       </div>
     </footer>
 
@@ -511,27 +511,27 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=14.31"></script>
-  <script src="./i18n.js?v=14.31"></script>
-  <script src="./data.js?v=14.31"></script>
-  <script src="./items-extra.js?v=14.31"></script>
-  <script src="./recipes-ur.js?v=14.31"></script>
-  <script src="./dish-notes.js?v=14.31"></script>
-  <script src="./talk-people.js?v=14.31"></script>
-  <script src="./talk-diner.js?v=14.31"></script>
-  <script src="./talk-stories.js?v=14.31"></script>
-  <script src="./talk.js?v=14.31"></script>
-  <script src="./quests.js?v=14.31"></script>
-  <script src="./plating-data.js?v=14.31"></script>
-  <script src="./plating.js?v=14.31"></script>
-  <script src="./iso-scene.js?v=14.31"></script>
-  <script src="./feedback.js?v=14.31"></script>
-  <script src="./adventure.js?v=14.31"></script>
+  <script src="./lang-en.js?v=14.32"></script>
+  <script src="./i18n.js?v=14.32"></script>
+  <script src="./data.js?v=14.32"></script>
+  <script src="./items-extra.js?v=14.32"></script>
+  <script src="./recipes-ur.js?v=14.32"></script>
+  <script src="./dish-notes.js?v=14.32"></script>
+  <script src="./talk-people.js?v=14.32"></script>
+  <script src="./talk-diner.js?v=14.32"></script>
+  <script src="./talk-stories.js?v=14.32"></script>
+  <script src="./talk.js?v=14.32"></script>
+  <script src="./quests.js?v=14.32"></script>
+  <script src="./plating-data.js?v=14.32"></script>
+  <script src="./plating.js?v=14.32"></script>
+  <script src="./iso-scene.js?v=14.32"></script>
+  <script src="./feedback.js?v=14.32"></script>
+  <script src="./adventure.js?v=14.32"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=14.31';
+      const url = './cloud-sync.js?v=14.32';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -551,20 +551,20 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=14.31"></script>
-  <script src="./boards.js?v=14.31"></script>
-  <script src="./fun.js?v=14.31"></script>
-  <script src="./events.js?v=14.31"></script>
-  <script src="./duel.js?v=14.31"></script>
-  <script src="./duel-stage.js?v=14.31"></script>
-  <script src="./app.js?v=14.31"></script>
-  <script src="./visit.js?v=14.31"></script>
-  <script src="./social.js?v=14.31"></script>
-  <script src="./help.js?v=14.31"></script>
-  <script src="./guide.js?v=14.31"></script>
-  <script src="./story.js?v=14.31"></script>
-  <script src="./lessons.js?v=14.31"></script>
+  <script src="./honors.js?v=14.32"></script>
+  <script src="./boards.js?v=14.32"></script>
+  <script src="./fun.js?v=14.32"></script>
+  <script src="./events.js?v=14.32"></script>
+  <script src="./duel.js?v=14.32"></script>
+  <script src="./duel-stage.js?v=14.32"></script>
+  <script src="./app.js?v=14.32"></script>
+  <script src="./visit.js?v=14.32"></script>
+  <script src="./social.js?v=14.32"></script>
+  <script src="./help.js?v=14.32"></script>
+  <script src="./guide.js?v=14.32"></script>
+  <script src="./story.js?v=14.32"></script>
+  <script src="./lessons.js?v=14.32"></script>
   </template>
-  <script src="./install.js?v=14.31"></script>
+  <script src="./install.js?v=14.32"></script>
 </body>
 </html>

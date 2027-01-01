@@ -130,8 +130,8 @@
     if (m.shopRest > 0) { m.shopRest--; return false; }
     if (!buysFood() || !getTotalVesselsInVault()) return false;
     const chefs = getOnDutyStaff('chef'), wanted = dishes.filter(d => wantsAutoBuy(d) && Object.keys(d.materials || {}).length);
-    // Closing costs guests, so the boss only goes when nothing is left to sell, and not while the first steps are being learned.
-    if (!chefs.length && (firstDay() || dishes.some(portionsOf))) return false;
+    // Closing costs guests, so the boss only goes when nothing is left to sell.
+    if (!chefs.length && dishes.some(portionsOf)) return false;
     const short = wanted.filter(d => portionsOf(d) <= (chefs.length ? lowMark(d, dishes.length) : 0)).sort((a, b) => portionsOf(a) - portionsOf(b));
     if (!short.length) return false;
     const cooking = new Set(state.seats.map(s => s?.cook).filter(Boolean));

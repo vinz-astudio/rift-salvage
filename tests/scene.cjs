@@ -61,6 +61,7 @@ function boot(save, pixelCanvas, more = {}) {
     vm.runInContext(src, c, { filename: file + '.js' });
   }
   const S = c.window.RIFT_SCENE;
+  require('./saves/older.cjs')(c.game.state, c.window.RIFT_DATA);
   return { ...c.game, S, get, calls, said, labelSizes, away(sec) { skipped += sec * 1000; }, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
     frames(n) { for (let i = 0; i < n; i++) { ms += 40; calls.length = 0; raf(ms); } },
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };

@@ -286,7 +286,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       let added = 0;
       // A notice may carry title_en / text_en for English players; without them the original shows.
       const en = window.RIFT_I18N?.lang === 'en';
-      for (const n of list) added += !!addMail('official', 'notice', (en && n.title_en) || n.title || _t('官方通知'), (en && n.text_en) || n.text || '', { id: 'n_' + n.id, at: Number(n.at) || Date.now() });
+      // A diner begun after a notice (state.paced) never saw the game it tells of.
+      for (const n of list) if (!(Number(n.at) < G.state.paced)) added += !!addMail('official', 'notice', (en && n.title_en) || n.title || _t('官方通知'), (en && n.text_en) || n.text || '', { id: 'n_' + n.id, at: Number(n.at) || Date.now() });
       if (added) G.save();
     } catch {}
   }
@@ -549,17 +550,17 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const tabs = $('socialTabs');
     $('socialTitle').textContent = _t('👤 个人主页');
     tabs.dataset.page = page;
-    // A page that is still closed keeps its tab, quiet and with a lock; a tap says what opens it.
-    const shut = id => GATE[id] && !featureOn(GATE[id]);
-    tabs.innerHTML = `<div class="subtabs me-tabs">${Object.entries(PAGES).map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''} ${shut(id) ? 'shut' : ''}" id="${key}" aria-pressed="${page === id}" ${shut(id) ? 'aria-disabled="true"' : ''}>${shut(id) ? '<span class="lock" aria-hidden="true">🔒</span>' : ''}${name}</button>`).join('')}</div>`;
-    for (const [id, [key]] of Object.entries(PAGES)) $(key).onclick = () => { ranks = ''; openView(id); };
+    // A page that is still closed has no tab yet.
+    const open = Object.entries(PAGES).filter(([id]) => !GATE[id] || featureOn(GATE[id]));
+    tabs.innerHTML = `<div class="subtabs me-tabs">${open.length > 1 ? open.map(([id, [key, name]]) => `<button class="subtab-btn ${page === id ? 'active' : ''}" id="${key}" aria-pressed="${page === id}">${name}</button>`).join('') : ''}</div>`;
+    if (open.length > 1) for (const [id, [key]] of open) $(key).onclick = () => { ranks = ''; openView(id); };
   }
   // The boards of one scene, opened by the key in its top right corner. The player's own page has all of them.
   const RANKS = { diner: [_t('🏆 餐厅排行'), ['fame', 'fans']], boss: [_t('🏆 首领排行'), ['boss']], codex: [_t('🏆 图鉴排行'), ['codex']] };
   let ranks = '';
   function openRanks(scene) { ranks = scene; openView('board'); }
-  // Boards and the claims open at diner level 4 (D.FEATURE_LEVEL.rank), the weekly event after three bosses, duels at level 5, strolling and friends at level 3.
-  // Before that, a key says what opens it in one toast (featureShut), and the pages say it too.
+  // Strolling, friends, boards, the claims and duels open at diner levels (D.FEATURE_LEVEL), the weekly event after three bosses.
+  // Before that their keys are hidden (data-feat), and whoever gets to a page by another way is told what opens it (featureShut).
   const closedNote = text => `<div class="account-card me-closed"><b>🔒 ${G.featureNeed('rank')}</b><small>${text}</small></div>`;
   let view = null, mailTab = 'official', reviewing = null, passing = null;       // passing: whose pass is open (the page of another player)
   function openWindow(name) {
@@ -851,28 +852,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const n = unread(), m = $('mailBadge'), f = $('friendBadge'), req = signedIn() && featureOn('friends') ? S().requests.length : 0;      // a guest cannot answer them, nor can a diner whose friends are closed
     m.hidden = !n; m.textContent = n > 99 ? '99+' : n;
     f.hidden = !req; f.textContent = req;
-    // The keys of features that are still closed stay in their place, quiet, with a lock.
-    for (const [id, name] of [['btnStroll', 'friends'], ['btnFriends', 'friends'], ['btnDuel', 'duel'], ['btnRankDiner', 'rank'], ['btnRankBoss', 'rank'], ['btnRankCodex', 'rank']]) lock($(id), !featureOn(name));
-  }
-  function lock(key, shut) {
-    key?.classList?.toggle?.('shut', shut); key?.setAttribute?.('aria-disabled', String(shut));
-    const had = key?.querySelector?.(':scope > .lock');
-    if (shut && !had) key?.insertAdjacentHTML?.('afterbegin', '<span class="lock" aria-hidden="true">🔒</span>');
-    else if (!shut && had) had.remove();
   }
   function paintDock() { $('socialDock').hidden = !!visiting; }
-  // Boards and claims open at diner level 4. A save with everything open (from before the levels) gets no letter about it.
+  // Boards and claims open at a diner level (D.FEATURE_LEVEL.rank). A save with everything open (from before the levels) gets no letter about it.
   function openCard() {
-    paintBadges();                      // the keys of features that have just opened lose their lock
+    paintBadges();
     if (!H.isOpen(G.state)) return;
     const h = H.of(G.state);
     if (h.told) return;
     h.told = true;
-    if (!G.state.open?.all) addMail('game', 'notice', _t('🏆 排行和成就开放了'), _t`餐厅扩建到 ${D.FEATURE_LEVEL.rank} 级了。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。`);
+    if (!G.state.open?.all) addMail('game', 'notice', _t('🏆 排行和成就开放了'), _t`餐厅扩建到 ${D.featureLevel(G.state, 'rank')} 级了。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。`);
     G.save();
   }
 
-  // Letters that introduce a new feature, once for each save. go: where the key in the letter leads (LEAD). known: whoever has already done it, such as a new player in the guide, needs no letter.
+  // Letters that introduce a new feature, once for each save. Those with `old` tell of changes up to v14.31: a diner begun later (state.paced) never saw it otherwise and gets none. go: where the key in the letter leads (LEAD). known: whoever has already done it, such as a new player in the guide, needs no letter.
   const LETTERS = [
     { id: 'duel-open', go: 'duel', title: _t('🔪 踢馆正式开放，来比刀工吧！'), text: _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守馆，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。') },
     { id: 'stock-open', go: 'stock', known: 'stock_look', title: _t('📦 后厨多了一页「素材库存」'), text: _t('不知道该收集什么？打开「后厨管理」的「素材库存」：\n\n· 每样素材还剩多少、菜单每小时用多少、还能撑多久，一眼看完。\n· 最上面的卡片写着哪一类最先用完，点一下就只看那一类。\n· 点一样素材，看哪些菜要用、去哪里找。\n· 标着「厨师会补」的，厨师会自己进货，不用操心。\n\n「后厨管理」的教程任务多了三项，都有奖励。') },
@@ -882,6 +875,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'gear-room', go: 'gear', title: _t('🛡️ 装备仓库变大了，制作搬到新的一页'), text: _t('「装备属性」现在有四页：\n\n· 「装备仓库」最多放 99 件，身上穿的不算。\n· 「装备制作」是新的一页，做装备到这里。\n· 仓库满了，不会再自动拆掉你的装备。新掉的先放在「待整理」，整理好才能继续打首领。\n· 想清得快：先筛选，再点「拆解筛出的」；或者点「多选」，一次挑好几件。') },
     { id: 'furn-values', go: 'build', title: _t('🛋️ 家具重新调整：喜欢哪件就摆哪件'), text: _t('同一级的家具，现在有 2 到 3 件可以选，主要数值一样，各有各的特点。\n\n· 你已有的家具，数值只升不降。\n· 桌子、炉灶、摆设都可以混着摆。订单会自动分给空着的炉灶。\n· 门面也一样，同样招客的有两种。墙面、地面和挂饰不影响数值，随你喜欢。\n· 打开「布置」，下面写着全店合计。看到「已到顶」，剩下的就照你喜欢的样子摆。') }
   ];
+  for (const letter of LETTERS) letter.old = true;      // the next letter is added after this line
   const LEAD = {
     duel: [_t('去踢馆'), () => openView('duel')],
     stock: [_t('去看库存'), () => { closeModal(); G.openStock(); }],
@@ -895,7 +889,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const g = G.state.guide;
     if (signedIn() && !G.synced || !(g?.done || g?.off || g?.at?.[0] >= 5)) return;
     let any = false;
-    for (const { id, go, known, title, text } of LETTERS) if (!(G.state.lessons?.n[known] > 0) && (!GATE[go] || featureOn(GATE[go])) && addMail('official', 'notice', title, text, { id, go })) any = true;
+    for (const { id, go, known, title, text, old } of LETTERS) if (!(old && G.state.paced) && !(G.state.lessons?.n[known] > 0) && (!GATE[go] || featureOn(GATE[go])) && addMail('official', 'notice', title, text, { id, go })) any = true;
     if (any) G.save();
   }
 

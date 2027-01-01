@@ -30,23 +30,24 @@
     if (it.curio) return curioWays(id);
     if (foodWait(id)) return [waitRow(foodWait(id))];      // not opened by the diner's level yet: nothing else is true until then
     const odds = D.EXPLORE_LEVELS.map(l => l.probs[tier]), last = D.EXPLORE_LEVELS.filter(l => l.probs[tier] > 0).at(-1).lv;
-    out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
+    const trips = featureOpen('trip');      // a diner that cannot go out yet hears only of ways it has
+    if (trips) out.push(['🧭', _t('巡航探索'), _t`裂隙、宝箱，还有遗迹的「${adventure.sitesOf(id).join(_t('」「'))}」。`
       + (comesAlong(id) ? _t('抓别的素材时也常附带。') : odds.at(-1) > odds[0] ? _t('扫描等级越高越容易遇到。') : last < odds.length ? _t`主要在扫描 Lv.1 到 Lv.${last}。` : '')]);
     const from = A.GRADES.filter(g => g.loot[tier] > 0);
-    if (from.length) {
+    if (trips && from.length) {
       const own = A.BOSSES.filter(b => b.cat === cat).map(b => b.name), grades = gradeWords(g => from.includes(g));
       out.push(['👑', _t('首领'), (A.BOSS_EXTRA.includes(cat) ? _t`${nameList(own)}掉得最多，其他首领也会掉` : _t`${nameList(own)}会掉`) + grades + _t('。')]);
     }
     if (tier <= D.AUTO_BUY.maxTier) out.push(['🏪', _t('食材市场'), _t('每小时随机上架。') + (canOrder(id) ? _t('见过以后还能指定订货。') : '')]);
     const sellers = tradersOf(id);
-    if (sellers.length) out.push(['🧳', _t('旅商'), _t`${nameList(sellers.map(m => m.name))}有时会卖。`]);
+    if (trips && sellers.length) out.push(['🧳', _t('旅商'), _t`${nameList(sellers.map(m => m.name))}有时会卖。`]);
     const grow = D.growPlan(id), make = D.makePlan(id), swap = swapLevel(id);
     if (grow) out.push(['🌱', _t('培育'), _t`工厂 Lv.${grow.lv} 起可以种养` + (tier > F.startTier ? _t('，要先有 1 份样本') : '') + _t('。')]);
     if (make) out.push(['⚗️', _t('加工坊'), _t`工厂 Lv.${make.lv} 起可以做` + (known ? _t('：') + partList(make.needs) : '') + _t('。')]);
     if (swap) out.push(['📋', _t('交换订单'), _t`工厂 Lv.${swap} 起，用养料来换。`]);
     if (id === F.scrap) out.push(['🍽️', _t('餐厅'), _t`每做 ${F.scrapEvery} 道菜留下 1 份。`]);
     if (tier <= GATHER_TOP) out.push(['🧺', _t('自动采集'), _t('菜单上的菜用到它又缺货时，会自己带回来。')]);
-    if (window.RIFT_EVENTS.paid(id)) out.push(['🏆', _t('首领狂想'), tier >= window.RIFT_EVENTS.PICKED ? _t('每周结算的奖励里可以自选，要先见过它。') : _t('每周结算的奖励里会有。')]);
+    if (trips && window.RIFT_EVENTS.paid(id)) out.push(['🏆', _t('首领狂想'), tier >= window.RIFT_EVENTS.PICKED ? _t('每周结算的奖励里可以自选，要先见过它。') : _t('每周结算的奖励里会有。')]);
     return out;
   }
   const catName = cat => FILTER_CATS.find(x => x[0] === cat)?.[1] || '';

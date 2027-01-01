@@ -24,11 +24,11 @@ async function newPage(browser, lang, fresh) {
   if (!fresh) {
     await js(en => {
       const G = RIFT_GAME, D = G.D, s = G.state;
-      s.guide.done = true; document.getElementById('guideModal').classList.remove('open');
+      s.guide.done = s.open.all = true; document.getElementById('guideModal').classList.remove('open');
       Object.assign(s, { gold: 48260, rep: 1280, energy: 15, exploreLv: 2, exploreXp: 340, floor: 2 });
       Object.keys(D.ITEMS).forEach((id, i) => { if (D.ITEMS[id].tier <= 3 && i % 5) { s.vault[id] = 4 + i * 7 % 40; if (!s.discoveredItems.includes(id)) s.discoveredItems.push(id); } });
       const names = en ? ['Roast Mushroom', 'Seared Potato', 'Kelp Soup'] : ['盐烤鹿香菇', '炙烤铁皮土豆', '海带清汤'], food = ['deer_mushroom', 'rust_potato', 'salt_kelp'];
-      names.forEach((name, i) => { s.dishes.push({ id: i + 1, name, reqLevel: 1, steps: 1 + i, edibleStars: 3 + i % 2, darkStars: 0, methods: ['flame'], utensils: [D.UTENSILS[0].name], materials: { [food[i]]: 1, ash_salt: 1 } }); s.menu[i + 1] = { active: true, price: 60 + i * 35 }; });
+      names.forEach((name, i) => { s.dishes.push({ id: 901 + i, name, reqLevel: 1, steps: 1 + i, edibleStars: 3 + i % 2, darkStars: 0, methods: ['flame'], utensils: [D.UTENSILS[0].name], materials: { [food[i]]: 1, ash_salt: 1 } }); s.menu[901 + i] = { active: true, price: 60 + i * 35 }; });
       s.unlockedUtensils = D.UTENSILS.slice(0, 5).map(u => u.id);
       s.adv.bxp = 900; const T = RIFT_ADVENTURE.TREE; Object.keys(T).slice(0, 7).forEach(k => { s.adv.tree[k] = 1; });
       for (const id of Object.keys(D.EQUIP_ITEMS).slice(0, 14)) s.adv.gearInv[id] = 1;
@@ -44,7 +44,7 @@ async function newPage(browser, lang, fresh) {
 const page = key => async ({ tap }) => { await tap(key[0]); if (key[1]) await tap(`[data-page="${key[1]}"]`); };
 const fightReady = async ({ js }) => js(() => { const t = __UI.t; t.intro = 0; document.getElementById('ringIntro').hidden = true; document.getElementById('captureRing').classList.remove('waiting'); });
 const SHOTS = {
-  start: { fresh: true, async go({ tap, wait }) { await tap('#guideGo'); await wait(500); await tap('#guideGo'); await wait(900); } },
+  start: { fresh: true, async go({ tap, wait, js }) { await tap('#guideGo'); await wait(500); await tap('#guideGo'); await wait(900); await js(() => document.getElementById('talkSkip')?.click()); await wait(2500); } },
   diner: { async go({ js, wait }) { await js(() => { for (let i = 0; i < 3; i++) __RIFT_TEST__.stepRestaurantTick(); }); await wait(3500); } },
   manage: { async go({ tap, js }) { await tap('#btnRest'); await tap('[data-page="rest:hire"]'); await js(() => document.querySelector('[data-hire]:not(:disabled)')?.click()); await tap('[data-page="rest:upg"]'); } },
   menu: { go: page(['#btnMenu', 'menu:price']) },

@@ -16,6 +16,7 @@ function boot(save) {
       winChest(t) { activeTarget = t; winChest(t); }, finish(...a) { activeTarget.finish(...a); }, get target() { return activeTarget; } };})();`);
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  require('./saves/older.cjs')(c.game.state, c.game.D);
   return { g: c.game, s: c.game.state, get, click: id => get(id).onclick(), random: f => { c.draw = f; vm.runInContext('Math.random = () => draw()', c); }, jump: sec => { now += sec * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7) };
 }
 

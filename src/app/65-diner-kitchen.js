@@ -249,7 +249,7 @@
     Object.assign(s, {
       dishId: dish.id, dishName: dish.name, price: priceOf(dish),
       edibleStars: dish.edibleStars || 0, darkStars: dish.darkStars || 0,
-      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep),
+      methods, stages, cookDuration: stages.at(-1).end, patienceSeconds: D.patienceSeconds(methods.length, state.upgrades.chef, state.rep) * waitLonger(),
       deliverDuration: Math.max(2, Math.round((Math.abs(table.x - stove.x) + Math.abs(table.y - stove.y)) * 0.75)),
       eatDuration: 18 + Math.floor(Math.random() * 11)
     });

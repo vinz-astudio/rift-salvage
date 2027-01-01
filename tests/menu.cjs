@@ -24,7 +24,7 @@ for (const file of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure',
   vm.runInContext(src, c, { filename: file + '.js' });
 }
 const { state, tick, D, normalizeExplore, renderRestaurantMenu } = c.game;
-state.upgrades.thrift = 0;   // these checks count every ingredient
+require('./saves/older.cjs')(state, D); state.upgrades.thrift = 0;   // these checks count every ingredient
 // Guest arrival depends on reputation (checked at the end). The older checks below want a guest at every free seat at once.
 const footfall = D.FOOTFALL.perHour, rival = D.FOOTFALL.rival; D.FOOTFALL.perHour = () => 3600; D.FOOTFALL.rival = 0;
 // Guests walk to a table first. Tick until the first of them sits.
@@ -105,7 +105,7 @@ state.dishes = [dish]; state.menu = { 1: { active: true, price: 5 } };
 let cooked = 0;
 for (let i = 0; i < 25; i++) { const was = [...state.seats]; tick(); state.seats.forEach((x, k) => { if (x && x !== was[k]) cooked++; }); }
 assert(cooked <= 3 + 2, 'more dishes than ingredients: ' + cooked);
-state.seats.fill(null); state.guests = []; state.vault = { cracked_bowl: 4 }; state.autoGatherSec = 0; state.events = [];
+state.seats.fill(null); state.guests = []; state.vault = { cracked_bowl: 4 }; state.autoGatherSec = 0; state.events = []; state.errand = null; state.shut = false; state.gold = 0;
 tick();
 assert(state.guests.length, 'guests cannot know that the pantry is empty');
 for (let i = 0; i < 11; i++) { tick(); if (i < 10) assert(state.seats.every(x => !x?.dishName), 'cooked with no ingredients'); }

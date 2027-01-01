@@ -289,6 +289,7 @@
         });
         cue('coin'); saveState(); updateHUD(); renderHirePane();
         toast(_t`成功聘请 ${tpl.name}！`);
+        lockIn(true); tellFeatures();   // the first chef opens the lab
       };
     });
   }

@@ -9,6 +9,7 @@ const c = vm.createContext({ window: { addEventListener: noop }, navigator: { us
 vm.runInContext('Date.now = () => wall()', c);
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 const T = c.window.__RIFT_TEST__, s = T.getState(), D = c.window.RIFT_DATA, F = D.FARM;
+require('./saves/older.cjs')(s, D);
 const keysOf = thing => { const x = T.todoList().find(e => e[0] === thing); return x && [...x.slice(1)]; };
 const waits = (thing, keys, why) => assert.deepEqual(keysOf(thing), keys, why || thing), done = (thing, why) => assert.equal(keysOf(thing), undefined, why || thing);
 

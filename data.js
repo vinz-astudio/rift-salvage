@@ -1616,7 +1616,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Special staff: one may stand in each hour's talent list, marked 特, once its level is reached and while not employed. `perk` is the field on the employee;
   // the game reads it where the number is made. `look` is the picture per job (a name fits its picture: tests/staff-special.cjs); `wage` multiplies the daily wage.
   const SPECIAL_STAFF = [
-    { id: 'buy', level: 3, roles: ['chef'], look: { chef: 5 }, name: _t('采买老赵'), skill: _t('当值时，买食材便宜 10%'), wage: 1.3, cut: .9 },
+    { id: 'buy', level: 4, roles: ['chef'], look: { chef: 5 }, name: _t('采买老赵'), skill: _t('当值时，买食材便宜 10%'), wage: 1.3, cut: .9 },
     { id: 'door', level: 4, roles: ['waiter'], look: { waiter: 6 }, name: _t('迎宾小飞'), skill: _t('招客和安抚，效果翻倍'), wage: 1.3, times: 2 },
     { id: 'thrift', level: 5, roles: ['chef'], look: { chef: 14 }, name: _t('省料大妈'), skill: _t('当值时，多 6% 的菜不用食材'), wage: 1.4, add: .06 },
     { id: 'night', level: 6, roles: ['chef', 'waiter'], look: { chef: 1, waiter: 3 }, name: _t('夜班鬼手'), skill: _t('只上晚班，晚班不耗体力'), wage: 1.4 },

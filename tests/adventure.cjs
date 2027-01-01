@@ -17,6 +17,7 @@ function boot(db = {}) {
   }
   const run = n => { for (let i = 0; i < n; i++) { ms += 40; now += 40; const list = [...frames.values()]; frames.clear(); list.forEach(f => f(ms)); } };
   const g = c.game;
+  require('./saves/older.cjs')(g.state, g.D);
   return { g, prompt: value => { c.window.RIFT_ASK = { sure: async () => true, text: async () => value }; }, rnd: v => { c.__rnd = v; }, A: c.window.RIFT_ADVENTURE, T: g.adventure.test, get, db, run, get adv() { return g.state.adv; }, get box() { return els.advStage.innerHTML; },
     fight(hit) { get('advKey0').onclick(); for (let i = 0; i < 40 && g.cap === 'capture' && !g.target.rush; i++) { g.press(hit); run(5); } run(60); } };
 }

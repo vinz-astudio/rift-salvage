@@ -20,10 +20,12 @@ const game = async (name, play) => {
   if (fs.readdirSync(out).length) faults.push(`${name}: the browser left files in ${out}`);
 };
 await game('new player', async (p, press) => {
-  await p.enter();
-  // Features open one at a time: a closed key says what opens it and opens nothing. Then everything is opened, for the rest of this tour.
-  await press('btnDuel', 500); if (!await p.js(`document.getElementById('btnDuel').classList.contains('shut') && !document.querySelector('#socialModal.open') && document.body.innerText.includes('扩建到 5 级开放')`)) faults.push('new player: the closed duel key did not say what opens it');
-  await p.js(`__RIFT_TEST__.getState().open.all = true`);
+  await p.enter(false);
+  // Features open one at a time: a new diner shows none of the keys of a closed one. Then everything is opened, for the rest of this tour.
+  const early = ['btnDuel', 'btnFriends', 'btnRankDiner', 'btnFarm', 'btnModeMap', 'btnMenu', 'btnKitchen'], shown = () => p.js(`${JSON.stringify(early)}.filter(id => document.getElementById(id)?.offsetParent).join()`);
+  { const wrong = await shown(); if (wrong) faults.push('new player: keys of closed features are on show: ' + wrong); }
+  await p.js(`RIFT_GAME.state.open.all = true; RIFT_GAME.hud()`);
+  if (await shown() !== early.join()) faults.push('new player: keys missing once everything is open: ' + await shown());
   await p.js(`(() => { const s = __RIFT_TEST__.getState(); s.gold = 50000; s.rep = 400; document.getElementById('btnDemoSupply').click(); })()`); await sleep(1500);
   await press('btnAccount'); for (const t of ['feedback', 'screen', 'guide']) await press(`[data-atab=${t}]`);
   // The page 「餐厅故事」: every scene listed, one card opens and gives the page back, the page shuts.
@@ -97,7 +99,7 @@ await game('new player', async (p, press) => {
   await sleep(2500);
 });
 const worth = `(() => { const s = __RIFT_TEST__.getState(), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0); return JSON.stringify({ gold: s.gold, fame: s.rep, goods: sum(s.vault), dishes: s.dishes.length, staff: s.staff.length, furniture: s.layout.length + sum(s.furnitureInv), gear: [s.adv.equipBag, s.adv.gearWait || []].flat().length + sum(s.adv.gearInv) + Object.values(s.adv.equip).filter(id => RIFT_DATA.EQUIP_ITEMS[id]).length }); })()`;
-for (const file of fs.readdirSync(path.join(root, 'tests/saves')).sort()) {
+for (const file of fs.readdirSync(path.join(root, 'tests/saves')).filter(f => f.endsWith('.json')).sort()) {
   const save = JSON.parse(fs.readFileSync(path.join(root, 'tests/saves', file), 'utf8')), sum = o => Object.values(o || {}).reduce((n, v) => n + (+v || 0), 0);
   await game('save ' + file, async p => {
     save.seenAt = await p.js('Date.now()');

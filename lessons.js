@@ -16,7 +16,8 @@
   const upgrades = (sel, text) => page('rest', 'btnRest', 'rest', 'upg', _t('运作经营'), _t('餐厅升级'), sel, text);
   const crew = (sel, text) => page('rest', 'btnRest', 'rest', 'crew', _t('运作经营'), _t('人员管理'), sel, text);
   const prices = (sel, text) => page('rest', 'btnMenu', 'menu', 'price', _t('菜单设计'), _t('菜单定价'), sel, text);
-  const cook = text => page('rest', 'btnMenu', 'menu', 'lab', _t('菜单设计'), _t('菜品实验'), '', text);
+  // Before the lab opens, a dish comes from the recipes one has: switched on in the price list.
+  const cook = text => () => G.featureOpen('lab') ? page('rest', 'btnMenu', 'menu', 'lab', _t('菜单设计'), _t('菜品实验'), '', text)() : prices(S().dishes.some(d => !S().menu[d.id]?.active) ? '[data-toggle-dish]' : '', _t('把还没卖的菜谱打开，扩建后会有更多'))();
   const tools = (sel, text) => page('rest', 'btnKitchen', 'kitchen', 'tools', _t('后厨管理'), _t('厨具管理'), sel, text);
   const stock = (sel, text) => page('rest', 'btnKitchen', 'kitchen', 'stock', _t('后厨管理'), _t('素材库存'), sel, text);
   const gear = (tab, name, sel, text) => page('trip', 'btnTrip', 'trip', tab, _t('装备属性'), name, sel, text);
@@ -87,7 +88,7 @@
     { id: 'diner', title: _t('餐厅'), art: 'guest', pack: { monster_loin: 3, glow_spore_cap: 3 }, levels: [[
       ['talk', _t('和店里的人说话'), _t('点一点客人、员工或街上的路人，他们会回应。'), () => n('talk'), 1, diner(_t('点一个店里或街上的人'))],
       ['serve', _t('招待 5 位客人'), _t('客人会自己进门、点菜、付钱。菜单上要有做得出的菜。'), () => n('serve_customer'), 5, diner(_t('客人正在过来，看看店里'))],
-      ['name', _t('给餐馆起个名字'), _t('点餐厅画面左上方的招牌。逛街、踢馆和排行里，别人都会看到。'), () => S().dinerName ? 1 : 0, 1, () => toDiner() || ['#dinerSign', _t('点招牌，写上名字')]]
+      ['name', _t('给餐馆起个名字'), _t('点餐厅画面左上方的招牌，写上名字。'), () => S().dinerName ? 1 : 0, 1, () => toDiner() || ['#dinerSign', _t('点招牌，写上名字')]]
     ], [
       ['named', _t('挂着招牌招待 30 位客人'), _t('先给餐馆起个名字，之后来的客人才算。'), () => n('serve_named'), 30, () => toDiner() || (S().dinerName ? ['', _t('餐厅会自己营业，去忙别的也行')] : ['#dinerSign', _t('点招牌，写上名字')])],
       ['story', _t('听人把话说完'), _t('气泡右下角有「下一步」，就是还没说完。点气泡接着听。'), () => n('talk_next'), 2, diner(_t('点一个人，再点气泡里的「下一步」'))],
@@ -282,10 +283,14 @@
   const byId = Object.fromEntries(ALL.map(t => [t.id, t])), topicOf = Object.fromEntries(TOPICS.map(t => [t.id, t]));
 
   // A lesson of a feature that is still closed (app.js, featureOpen) waits: it has no key that leads in, nothing to claim and no bar. A topic or one task of it.
-  const FEATURE_OF = { social: 'friends', duel: 'duel', event: 'event', 'farm.make': 'shop' };
-  const featureOf = t => FEATURE_OF[t.id] || FEATURE_OF[t.topic?.id], closed = t => { const f = featureOf(t); return !!f && G.featureOpen?.(f) === false; };
+  const FEATURE_OF = { social: 'friends', duel: 'duel', event: 'event', 'farm.make': 'shop', menu: 'kitchen', 'menu.rename': 'lab', lab: 'lab', workshop: 'kitchen', farm: 'farm',
+    'workshop.pot': 'lab', 'workshop.pots': 'lab', 'workshop.pots2': 'lab', 'workshop.batch': 'staff', 'manage.hire': 'staff', 'manage.shift': 'staff', 'manage.both': 'staff', 'manage.crew': 'staff',
+    ...Object.fromEntries(['map', 'fight', 'ar', 'chest', 'storage', 'trader', 'gear', 'codex', 'daily'].map(id => [id, 'trip'])) };
+  // The pages do not show it at all. A task may need its own feature besides that of its topic.
+  const featureOf = t => [FEATURE_OF[t.id], FEATURE_OF[t.topic?.id]].find(f => f && G.featureOpen?.(f) === false), closed = t => !!featureOf(t);
   const need = t => G.featureNeed(featureOf(t));
   const got = t => S().lessons.got.includes(t.id), reached = t => t.count() >= t.goal, ready = t => !got(t) && reached(t) && !closed(t);
+  const shownTasks = () => ALL.filter(t => got(t) || !closed(t));
   const tasks = topic => topic.levels.flat(), full = list => list.every(got), taken = list => list.filter(got).length;
   const current = () => { const t = byId[S().lessons.on]; return t && !got(t) ? t : null; };
 
@@ -337,40 +342,43 @@
   function rowOf(t) {
     const done = got(t), ok = ready(t), on = current() === t;
     const part = !done && !ok && t.goal > 1 ? ` <small>${Math.max(0, Math.min(t.goal, Math.floor(t.count())))}/${t.goal}</small>` : '';
-    const key = done ? `<span>✓ ${_t('已领取')}</span>` : closed(t) ? `<span class="lesson-lock">🔒 ${need(t)}</span>` : `<button class="pill-btn ${ok ? 'ok' : 'amber'}" data-lesson="${t.id}">${ok ? _t('领取') : on ? _t('继续') : _t('去做')}</button>`;
+    const key = done ? `<span>✓ ${_t('已领取')}</span>` : `<button class="pill-btn ${ok ? 'ok' : 'amber'}" data-lesson="${t.id}">${ok ? _t('领取') : on ? _t('继续') : _t('去做')}</button>`;
     return `<li class="${done ? 'done' : on ? 'now' : ''}" data-row="${t.id}"><div><b>${t.title}${part}</b><p>${t.how}</p></div><div class="lesson-pay"><em>${COIN}${t.gold}</em>${key}</div></li>`;
   }
-  const giftLine = g => (g.energy ? `<b><i class="coin energy"></i>+${g.energy}</b>` : '') + Object.entries(g.items || {}).map(([id, k]) => `<span>${G.itemIco(D.ITEMS[id])}${D.ITEMS[id].name} ×${k}</span>`).join('');
+  const giftLine = g => (g.energy && G.featureOpen?.('trip') !== false ? `<b><i class="coin energy"></i>+${g.energy}</b>` : '') + Object.entries(g.items || {}).map(([id, k]) => `<span>${G.itemIco(D.ITEMS[id])}${D.ITEMS[id].name} ×${k}</span>`).join('');
   const allKey = k => _t`一键领取 ${k} 项奖励`;
   function levelLine(topic, lv) {
-    return `<p class="lesson-bonus ${full(topic.levels[lv]) ? 'done' : ''}"><span>${_t('全部完成再送')}</span>${giftLine(levelGift(topic, lv))}</p>`;
+    const more = giftLine(levelGift(topic, lv));
+    return !more ? '' : `<p class="lesson-bonus ${full(topic.levels[lv]) ? 'done' : ''}"><span>${_t('全部完成再送')}</span>${more}</p>`;
   }
   function openTopic(id, news = '') {
     const topic = topicOf[id];
     if (!topic) return openHub('', 'lessons');
     if (closed(topic)) return void G.toast(need(topic));
-    const list = tasks(topic), many = list.filter(ready).length, on = current(), next = list.find(ready) || (on?.topic === topic ? on : list.find(t => !got(t)));
+    const list = tasks(topic).filter(t => !closed(t)), later = tasks(topic).length - list.length, many = list.filter(ready).length, on = current(), next = list.find(ready) || (on?.topic === topic ? on : list.find(t => !got(t)));
     Q.sheet(topic.art, _t`教程任务 · 已完成 ${taken(list)}/${list.length}`, topic.title, (news ? `<div class="lesson-news">✓ ${news}</div>` : '')
-      + topic.levels.map((tier, lv) => `<section class="lesson-level"><h3><span>${LEVELS[lv].name}</span><small>${taken(tier)}/${tier.length}</small></h3><ul>${tier.map(rowOf).join('')}</ul>${levelLine(topic, lv)}</section>`).join(''),
+      + topic.levels.map((tier, lv) => tier.every(closed) ? '' : `<section class="lesson-level"><h3><span>${LEVELS[lv].name}</span><small>${taken(tier)}/${tier.length}</small></h3><ul>${tier.filter(t => !closed(t)).map(rowOf).join('')}</ul>${levelLine(topic, lv)}</section>`).join('') + (later ? `<p class="exp-note">${_t`餐厅升级后，这里还会多 ${later} 项。`}</p>` : ''),
       many > 1 ? allKey(many) : next ? ready(next) ? _t`领取「${next.title}」` : _t`去做「${next.title}」` : _t('看别的功能'), many > 1 ? () => claimAll(topic) : next ? () => start(next) : () => openHub('', 'lessons'), on ? _t('先不做任务') : _t('关上'), () => openHub('', 'lessons'), on ? stop : Q.close);
     $('guideBody').querySelectorAll('[data-lesson]').forEach(b => { b.onclick = () => start(byId[b.dataset.lesson]); });
   }
   function cardOf(t) {
-    const list = tasks(t), pay = list.some(ready), shut = closed(t);
-    return `<button class="lesson-card ${full(list) ? 'over' : ''} ${pay ? 'pay' : ''} ${shut ? 'shut' : ''}" data-lessons="${t.id}">${Q.mini(t.art)}<span><b>${shut ? '🔒 ' : ''}${t.title}</b><small>${shut ? need(t) : pay ? _t('可以领奖') : full(list) ? _t('全部完成') : `${taken(list)}/${list.length}`}</small></span><i aria-hidden="true">${t.levels.map(x => `<u class="${full(x) ? 'on' : ''}"></u>`).join('')}</i></button>`;
+    const list = tasks(t), pay = list.some(ready);
+    return `<button class="lesson-card ${full(list) ? 'over' : ''} ${pay ? 'pay' : ''}" data-lessons="${t.id}">${Q.mini(t.art)}<span><b>${t.title}</b><small>${pay ? _t('可以领奖') : full(list) ? _t('全部完成') : `${taken(list)}/${list.length}`}</small></span><i aria-hidden="true">${t.levels.map(x => `<u class="${full(x) ? 'on' : ''}"></u>`).join('')}</i></button>`;
   }
   // The task page: 主线 · 委托 · 教程. With no tab asked for, it opens on the one with something new, else on the one seen last.
   let hubTab = 'main';
   function openHub(news = '', tab = '') {
     const many = ALL.filter(ready).length, on = current(), quests = G.quests;
+    const trips = G.featureOpen?.('trip') !== false, here = TOPICS.filter(t => !closed(t));   // cruise quests come with the cruise
     hubTab = tab || (quests?.news ? 'quest' : many ? 'lessons' : window.RIFT_STORY?.unread().length ? 'main' : hubTab);
-    const tabs = `<div class="subtabs">${[['main', _t('故事')], ['quest', _t('委托')], ['lessons', _t('教程')]].map(([id, label]) => `<button class="subtab-btn ${id === hubTab ? 'active' : ''}" data-qtab="${id}">${label}</button>`).join('')}</div>`;
+    if (hubTab === 'quest' && !trips) hubTab = 'main';
+    const tabs = `<div class="subtabs">${[['main', _t('故事')], ['quest', _t('委托')], ['lessons', _t('教程')]].filter(([id]) => id !== 'quest' || trips).map(([id, label]) => `<button class="subtab-btn ${id === hubTab ? 'active' : ''}" data-qtab="${id}">${label}</button>`).join('')}</div>`;
     const body = hubTab === 'main' ? window.RIFT_GUIDE.row() || `<p class="exp-note">${_t('主线任务都完成了。')}</p>`
       : hubTab === 'quest' ? quests?.page() || ''
-      : `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做到了就能领奖。')}</p><div class="lesson-grid">${TOPICS.map(cardOf).join('')}</div>`;
+      : `<p class="lesson-intro">${_t('每个功能一套，分三级，想先学哪个都行。做到了就能领奖。')}</p><div class="lesson-grid">${here.map(cardOf).join('')}</div>${here.length < TOPICS.length ? `<p class="exp-note">${_t('餐厅升级后，会有更多功能的教程。')}</p>` : ''}`;
     const claim = hubTab === 'lessons' && many;
     const hubArt = hubTab === 'main' ? 'last' : hubTab === 'quest' ? 'quest' : 'floor';
-    Q.sheet(hubArt, hubTab === 'lessons' ? _t`已完成 ${taken(ALL)}/${ALL.length}` : '', _t('任务'), tabs + (news ? `<div class="lesson-news">✓ ${news}</div>` : '') + body,
+    Q.sheet(hubArt, hubTab === 'lessons' ? _t`已完成 ${taken(shownTasks())}/${shownTasks().length}` : '', _t('任务'), tabs + (news ? `<div class="lesson-news">✓ ${news}</div>` : '') + body,
       claim ? allKey(many) : on && hubTab === 'lessons' ? _t`继续「${on.title}」` : _t('继续营业'), claim ? () => claimAll() : Q.close, claim ? _t('关上') : '', null, Q.close);
     const box = $('guideBody');
     box.querySelectorAll('[data-qtab]').forEach(b => { b.onclick = () => openHub('', b.dataset.qtab); });
@@ -390,11 +398,11 @@
 
   // For the "?" pages: the tasks of that feature. For the daily page and Settings: a row that is always there.
   function helpKey(id) {
-    const t = topicOf[id], list = t ? tasks(t) : ALL;
-    if (t && closed(t)) return { text: '🔒 ' + need(t), pay: false, open: () => G.toast(need(t)) };
+    const t = topicOf[id], list = t ? tasks(t).filter(x => got(x) || !closed(x)) : shownTasks();
+    if (t && closed(t)) return null;
     return { text: t ? _t`这个功能的教程任务 ${taken(list)}/${list.length}` : _t`全部教程任务 ${taken(list)}/${list.length}`, pay: list.some(ready), open: () => openTopic(id) };
   }
-  const row = () => `<button class="quest-row lesson-row" id="lessonRow"><span><b>${_t('教程任务')}</b><small>${ALL.some(ready) ? _t('有奖励可以领') : _t('每个功能一套，分三级，都有奖励')}</small></span><i>${taken(ALL)}/${ALL.length} ›</i></button>`;
+  const row = () => `<button class="quest-row lesson-row" id="lessonRow"><span><b>${_t('教程任务')}</b><small>${ALL.some(ready) ? _t('有奖励可以领') : _t('每个功能一套，分三级，都有奖励')}</small></span><i>${taken(shownTasks())}/${shownTasks().length} ›</i></button>`;
   $('btnLessons').onclick = () => openHub();
-  window.RIFT_LESSONS = { current, reached, claim, claimAll, openHub, openTopic, helpKey, row, get ready() { return ALL.some(ready); }, _test: { TOPICS, ALL, LEVELS, start, stop } };
+  window.RIFT_LESSONS = { current, reached, claim, claimAll, openHub, openTopic, helpKey, row, get ready() { return ALL.some(ready); }, _test: { TOPICS, ALL, LEVELS, start, stop, closed } };
 })();

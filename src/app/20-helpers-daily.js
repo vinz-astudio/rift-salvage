@@ -192,10 +192,11 @@
   }
   // Hands over the gifts of every level reached, each one once. `part` keeps how many of a level were given; a level is in `gifts` only when all of it was.
   // What no open recipe can be given waits for the next try (the next expansion, or the next load). Gives back the recipes handed over now.
+  const giftsOf = lv => (state.paced ? D.LEVEL_GIFTS : D.LEVEL_GIFTS_BEFORE)[lv - 1] || [];
   function handOutGifts() {
     const o = state.open, given = [];
     for (let lv = 2; lv <= dinerLevel(); lv++) {
-      const list = D.LEVEL_GIFTS[lv - 1] || [];
+      const list = giftsOf(lv);
       if (!list.length || o.gifts.includes(lv)) continue;
       o.part ||= {};
       for (let i = o.part[lv] || 0; i < list.length; i++) {
@@ -233,39 +234,86 @@
     const kind = key.split(':')[0], x = thingDef(key);
     return kind === 'item' ? wallIcon(x) : kind === 'front' ? `<span aria-hidden="true">🏮</span>` : furnitureIcon(x);
   }
+  // What comes along with a system (D.LEVEL_PACKS), once: state.levelPacks keeps the keys, outside `open`, so that an older version leaves them alone. Only for a diner that opens
+  // its systems one at a time. key: a level, or 'lab'. Gives back the pack handed over now, or null.
+  function handOutPack(key, older = false) {
+    const pack = D.LEVEL_PACKS[key], done = state.levelPacks ||= [];
+    if (!pack || !(state.paced || older) || done.includes(String(key))) return null;
+    done.push(String(key));
+    state.gold += pack.gold || 0;
+    if (pack.energy) giveEnergy(pack.energy);
+    for (const [id, n] of Object.entries(pack.items || {})) { state.vault[id] = (state.vault[id] || 0) + n; markDiscoveredItem(id); }
+    for (const id of pack.furn || []) state.furnitureInv[id] = (state.furnitureInv[id] || 0) + 1;
+    for (const id of pack.gear || []) window.RIFT_ADVENTURE.gainGear(state.adv, id);
+    return pack;
+  }
+  const handOutPacks = () => Array.from({ length: dinerLevel() }, (_, i) => handOutPack(i + 1)).filter(Boolean);
+  function packGroup(packs) {
+    const one = (pic, name, n) => `<i class="gift">${pic}<b>${plainName(name)}<small>×${n}</small></b></i>`;
+    const rows = packs.flatMap(p => [...(p.gold ? [one(COIN, _t('金币'), D.money(p.gold))] : []), ...(p.energy ? [one('<i class="coin energy"></i>', _t('传送能源'), p.energy)] : []),
+      ...(p.furn || []).map(id => one(thingPic('furn:' + id), thingDef('furn:' + id).name, 1)), ...(p.gear || []).map(id => one(D.kitPic(id), D.EQUIP_ITEMS[id].name, 1)),
+      ...Object.entries(p.items || {}).map(([id, n]) => one(itemIco(D.ITEMS[id]), D.ITEMS[id].name, n))]);
+    return rows.length ? [{ title: _t('送你开始用'), count: rows.length, html: rows.join('') }] : [];
+  }
+  // A new diner opens with three dishes on sale and food for them. The menu page is still closed at level 1, so they are put on sale here. Whoever had just begun when v14.32 came gets them too:
+  // the opening of the main quest builds on them.
+  function firstPack() {
+    if (!(state.paced || firstDay()) || state.levelPacks?.includes('1') || state.floor > 0) return false;
+    handOutPack(1, true);
+    for (const id of D.LEVEL_GIFTS[0]) {
+      const r = D.UR_RECIPES.find(x => x.id === id);
+      if (!state.urUnlocked.includes(id)) learnUR(r);
+      if (state.menu[id]) state.menu[id].active = true;
+    }
+    saveState();
+    return true;
+  }
   const thingGroup = keys => keys.length ? [{ title: _t('送你的东西'), count: keys.length, html: keys.map(k => `<i class="gift">${thingPic(k)}<b>${plainName(thingDef(k).name)}<small>${k.startsWith('front:') ? _t('门面样式，在「布置」里换上') : _t('已放进布置库存。')}</small></b></i>`).join('') }] : [];
   // What reaching a level opens, by the tables: { foods, furn, looks: [[kind, id]], recipes }. Foods best first.
   function opensAt(lv) {
     const at = table => Object.keys(table).filter(id => table[id] === lv);
     return { foods: at(D.OPEN_FOODS).filter(id => D.ITEMS[id]).sort((a, b) => D.ITEMS[b].tier - D.ITEMS[a].tier), furn: at(D.OPEN_FURNITURE), recipes: at(D.OPEN_RECIPES),
-      looks: Object.entries(D.OPEN_LOOKS).flatMap(([kind, table]) => at(table).map(id => [kind, id])), gifts: (D.LEVEL_GIFTS[lv - 1] || []).length, thing: D.LEVEL_THINGS[lv] || '' };
+      looks: Object.entries(D.OPEN_LOOKS).flatMap(([kind, table]) => at(table).map(id => [kind, id])), gifts: giftsOf(lv).length, thing: D.LEVEL_THINGS[lv] || '' };
   }
   const looksName = (kind, id) => (kind === 'item' ? D.WALL_ITEMS : kind === 'outdoor' ? D.OUTDOOR_ITEMS : kind === 'front' ? D.FRONT_STYLES : kind === 'floor' ? D.FLOOR_STYLES : kind === 'base' ? D.WALL_BASES : kind === 'paper' ? D.WALL_PAPERS : D.WALL_COLORS).find(x => x.id === id);
   const giftGroup = (lv, gifts) => gifts.length && { title: _t('送你的菜谱'), count: gifts.length, html: gifts.map(r => `<i class="gift">${recipePage(r, 58)}<b>${plainName(r.name.replace(_t('【UR】'), ''))}</b></i>`).join('') };
   // ---- Features that open one at a time: some at a diner level (D.FEATURE_LEVEL), some with boss wins. featureOpen asks, and every key, page, dot, quest, lesson and letter
   // that leads into one asks first. What is in use is open; what once opened is kept in state.open.feats, so unlocking never closes again. `open.all` has them all.
   const winsAt = () => window.RIFT_ADVENTURE.bossesBeaten(state.bestTimes);
+  const PACED_TEXT = {
+    farm: ['🌱', _t('培育工厂'), _t('自己种食材，收进仓库就能做菜。')], kitchen: ['🍲', _t('菜单和后厨'), _t('给菜定价，看库存，去市场补食材。')],
+    trip: ['🧭', _t('探险'), _t('巡航抓食材、挑战首领。图鉴和每日任务也一起开放。')], staff: ['🧑‍🍳', _t('人才'), _t('请厨师和服务员，老板不用一个人忙。')], lab: ['🔥', _t('菜品实验'), _t('自己研究新菜，打造厨具。')]
+  };
+  const chefHired = () => state.staff.some(e => e.role === 'chef');
   const FEATURES = [
-    { id: 'friends', ico: '🤝', name: _t('逛街和好友'), about: _t('去别人的店吃饭，加好友，互相拜访。'), level: D.FEATURE_LEVEL.friends, used: () => !!state.social?.friends?.length },
-    { id: 'rank', ico: '🏆', name: _t('排行和成就'), about: _t('和好友、全部玩家比成绩，领头像框和勋章。'), level: D.FEATURE_LEVEL.rank, used: () => false },
-    { id: 'duel', ico: '🔪', name: _t('踢馆'), about: _t('和别的店长比刀工，赢走对方押上的名声。'), level: D.FEATURE_LEVEL.duel, used: () => !!(state.duel?.auto || state.duel?.set) },
+    ...D.PACED_FEATURES.map(id => ({ id, ico: PACED_TEXT[id][0], name: PACED_TEXT[id][1], about: PACED_TEXT[id][2], ...(id === 'lab' ? { chef: true } : { get level() { return D.featureLevel(state, id); } }), used: () => false })),
+    { id: 'friends', ico: '🤝', name: _t('逛街和好友'), about: _t('去别人的店吃饭，加好友，互相拜访。'), get level() { return D.featureLevel(state, 'friends'); }, used: () => !!state.social?.friends?.length },
+    { id: 'rank', ico: '🏆', name: _t('排行和成就'), about: _t('和好友、全部玩家比成绩，领头像框和勋章。'), get level() { return D.featureLevel(state, 'rank'); }, used: () => false },
+    { id: 'duel', ico: '🔪', name: _t('踢馆'), about: _t('和别的店长比刀工，赢走对方押上的名声。'), get level() { return D.featureLevel(state, 'duel'); }, used: () => !!(state.duel?.auto || state.duel?.set) },
     { id: 'event', ico: '🌀', name: _t('每周活动'), about: _t('每周一位打不死的首领，比总伤害，领奖励。'), bosses: 3,
       used: () => { const h = window.RIFT_HONORS.of(state); return !!(h.event.best || h.event.used || h.event.sent || h.prizes.length); } },
     { id: 'shop', ico: '⚗️', name: _t('加工坊'), about: _t('在工厂把 III 级食材做成更高级的。'), win: 'normal',
       used: () => !!(state.makers?.some(m => m?.id) || D.FARM.halls.slice(0, state.farmHalls || 0).some(h => h.kind === 'make')) },
     { id: 'sweep', ico: '⚡', name: _t('速战'), about: _t('打赢过的首领，不用再打，直接领奖励。'), win: 'any', used: () => false }
   ];
-  const featureMet = f => f.level ? dinerLevel() >= f.level : f.bosses ? winsAt() >= f.bosses : f.win === 'normal' ? window.RIFT_ADVENTURE.normalBeaten(state.bestTimes) : winsAt() > 0;
+  const featureMet = f => f.chef ? dinerLevel() >= D.FEATURE_LEVEL.lab && chefHired() : f.level ? dinerLevel() >= f.level : f.bosses ? winsAt() >= f.bosses : f.win === 'normal' ? window.RIFT_ADVENTURE.normalBeaten(state.bestTimes) : winsAt() > 0;
+  const levelFeatures = lv => FEATURES.filter(f => f.level === lv && (state.paced || !D.PACED_FEATURES.includes(f.id)));   // what a level opens; an older diner has the first systems already
   const featureOf = id => FEATURES.find(f => f.id === id);
   const featureOpen = id => { const f = featureOf(id); return !f || allOpen() || !!state.open?.feats?.includes(id) || featureMet(f) || f.used(); };
   // What opens it, in the words of a closed key's toast.
   function featureNeed(id) {
     const f = featureOf(id);
-    return f.level ? _t`扩建到 ${f.level} 级开放` : f.bosses ? _t`再打败 ${Math.max(1, f.bosses - winsAt())} 位首领开放` : f.win === 'normal' ? _t('打赢一位「普通」首领开放') : _t('打赢一位首领开放');
+    return f.chef ? dinerLevel() < D.FEATURE_LEVEL.lab ? _t`扩建到 ${D.FEATURE_LEVEL.lab} 级开放` : _t('请到第一位厨师后开放') : f.level ? _t`扩建到 ${f.level} 级开放` : f.bosses ? _t`再打败 ${Math.max(1, f.bosses - winsAt())} 位首领开放` : f.win === 'normal' ? _t('打赢一位「普通」首领开放') : _t('打赢一位首领开放');
   }
   // A closed key says what opens it, once. True when it was closed.
   const featureShut = id => { if (featureOpen(id)) return false; toast(featureNeed(id)); return true; };
-  // Keeps what is open for good. A boss win (byWin) also puts what it opened on the list for its card.
+  // What is closed has no key at all: #app lists the closed features, and styles.css hides everything marked data-feat with one of them.
+  let featPainted = null;
+  function paintFeatures() {
+    const now = FEATURES.filter(f => !featureOpen(f.id)).map(f => f.id).join(' ');
+    if (now !== featPainted) $('app').dataset.shut = featPainted = now;
+  }
+  // Keeps what is open for good. A boss win or a first chef (byWin) also puts what it opened on the list for its card.
   let newFeatures = [];
   function lockIn(byWin = false) {
     const o = state.open;
@@ -280,9 +328,11 @@
   // The card of a feature a boss win opened, shown once the result page is closed.
   function tellFeatures() {
     if (!newFeatures.length || away) return;
-    const list = newFeatures; newFeatures = [];
+    const list = newFeatures, pack = list.some(f => f.id === 'lab') && handOutPack('lab'); newFeatures = [];
+    if (pack) saveState();
+    paintFeatures();
     cue('upgrade');
-    Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span></span>`, yes: _t('好') })).catch(() => {});
+    Promise.resolve(ASK.sure({ only: true, html: true, icon: '🏗️', cls: 'opens-card', title: _t('新玩法'), text: `<span class="opens"><span class="opens-group"><b>${_t('新玩法')}<em>${list.length}</em></b><span class="opens-pics">${featureRows(list)}</span></span>${pack ? packGroup([pack]).map(groupHtml).join('') : ''}</span>`, yes: _t('好') })).catch(() => {});
   }
   // ---- What the first win by hand of a boss gives (D.BOSS_GIFTS). state.open.taken keeps what was given: bossKey(boss, difficulty), for 简单, 普通, 困难 and 地狱.
   // A win at a higher difficulty gives the lower ones not yet given. 简单 and 普通: 3 foods (open for good, 2 pieces of each). 困难: a title, a frame and a medal (honors.js: they wait to be
@@ -353,12 +403,14 @@
   }
   // The fold on the expansion page: what is still to come, and what opens it. A save with everything open has no such page.
   function comingFold() {
-    const list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id)), staff = allOpen() ? [] : D.SPECIAL_STAFF.filter(k => dinerLevel() < k.level && !state.staff.some(e => e.perk === k.id)), guests = allOpen() ? [] : D.SPECIAL_GUESTS.filter(k => dinerLevel() < k.level);
+    // A paced diner hears of the next level only, and of what bosses open once it can meet them.
+    const near = k => !state.paced || !(k.level > dinerLevel() + 1), list = allOpen() ? [] : FEATURES.filter(f => !featureOpen(f.id) && near(f) && (f.level || (f.chef ? featureOpen('staff') : featureOpen('trip'))));
+    const staff = allOpen() ? [] : D.SPECIAL_STAFF.filter(k => dinerLevel() < k.level && near(k) && !state.staff.some(e => e.perk === k.id)), guests = allOpen() ? [] : D.SPECIAL_GUESTS.filter(k => dinerLevel() < k.level && near(k));
     return list.length || staff.length || guests.length ? `<details class="rule-fold coming-fold" data-fold="coming"><summary>${_t('以后还会开放')}</summary><ul>${list.map(f => `<li><span aria-hidden="true">${f.ico}</span> <b>${f.name}</b> <small>${featureNeed(f.id)}</small></li>`).join('')}${guests.map(k => `<li><span aria-hidden="true">${k.sign}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}${staff.map(k => `<li><span aria-hidden="true">${k.roles[0] === 'chef' ? '👨‍🍳' : '🏃'}</span> <b>${k.name}</b> <small>${_t`扩建到 ${k.level} 级开放`}</small></li>`).join('')}</ul></details>` : '';
   }
   // The groups of the card of an expansion, in this order: each is (level, what was given) => { title, count, html } or null. Later features add theirs before the gifts.
   const openGroups = [
-    lv => { const list = FEATURES.filter(f => f.level === lv); return list.length && { title: _t('新玩法'), count: list.length, html: featureRows(list) }; },
+    lv => { const list = levelFeatures(lv); return list.length && { title: _t('新玩法'), count: list.length, html: featureRows(list) }; },
     lv => { const list = D.SPECIAL_GUESTS.filter(k => k.level === lv); return list.length && { title: _t('新客人'), count: list.length,
       html: list.map(k => `<i class="gift"><span class="staff-sprite-thumb" style="background-position:${spriteThumbPos(k.look)};"></span><b>${k.name}<small>${k.wants}</small></b></i>`).join('') }; },
     lv => { const list = D.SPECIAL_STAFF.filter(k => k.level === lv); return list.length && { title: _t('新人才'), count: list.length,
@@ -381,14 +433,17 @@
   // After an expansion to the level now reached: the gifts, then the scene of the story of that level (when it has one), then the card.
   function afterExpand() {
     lockIn();
-    const gifts = handOutGifts(), things = thingGroup(handOutThings()), lv = dinerLevel(), card = () => showOpens(lv, gifts, things);
+    const gifts = handOutGifts(), things = [...packGroup(handOutPacks()), ...thingGroup(handOutThings())], lv = dinerLevel(), card = () => showOpens(lv, gifts, things);
+    if (state.paced && lv === D.FEATURE_LEVEL.trip) { state.daily.date = ''; ensureDailyQuests(); }   // the daily tasks begin now, with ones this diner can do
+    paintFeatures();
     saveState();
     if (!window.RIFT_STORY?.grown(lv, card)) card();
   }
   // On load: gifts owed to a save from before, once, as one message.
   // The things of the levels reached and the first-win gifts of bosses already beaten come in the same message.
   function catchUpGifts() {
-    const gifts = handOutGifts(), owed = [...thingGroup(handOutThings()), ...giftGroups(owedBossGifts())];
+    firstPack();
+    const gifts = handOutGifts(), owed = [...packGroup(handOutPacks()), ...thingGroup(handOutThings()), ...giftGroups(owedBossGifts())];
     if (!gifts.length && !owed.length) return;
     saveState();
     showOpens(0, gifts, owed);
@@ -398,7 +453,7 @@
   function nextOpens() {
     const lv = dinerLevel() + 1, o = lv <= D.FLOORS.length && opensAt(lv);
     if (!o) return '';
-    const parts = allOpen() ? [] : [...FEATURES.filter(f => f.level === lv).map(f => f.name), ...D.SPECIAL_GUESTS.filter(k => k.level === lv).map(k => _t`客人 ${k.name}`), ...D.SPECIAL_STAFF.filter(k => k.level === lv).map(k => _t`人才 ${k.name}`), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
+    const parts = allOpen() ? [] : [...levelFeatures(lv).map(f => f.name), ...D.SPECIAL_GUESTS.filter(k => k.level === lv).map(k => _t`客人 ${k.name}`), ...D.SPECIAL_STAFF.filter(k => k.level === lv).map(k => _t`人才 ${k.name}`), o.foods.length && _t`${o.foods.length} 种食材`, o.furn.length && _t`${o.furn.length} 件家具`, o.looks.length && _t`${o.looks.length} 种外观`, o.recipes.length && _t`${o.recipes.length} 道菜谱`];
     parts.push(o.gifts && _t`送 ${o.gifts} 道菜谱`, o.thing && _t`送「${plainName(thingDef(o.thing).name)}」`);
     const list = parts.filter(Boolean);
     return list.length ? _t('下一级开放：') + list.join(' · ') : '';
@@ -459,7 +514,7 @@
     const d = ms ? new Date(ms) : new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   }
-  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => !t.needs || (state[t.needs]?.auto || state[t.needs]?.set) && featureOpen(t.needs));
+  const offeredDaily = () => D.DAILY_QUEST_TEMPLATES.filter(t => (t.type !== 'cook_dish' || featureOpen('lab')) && (!t.needs || (state[t.needs]?.auto || state[t.needs]?.set) && featureOpen(t.needs)));
   function ensureDailyQuests() {
     const today = todayKey();
     if (state.daily.date === today && Array.isArray(state.daily.quests) && state.daily.quests.length === 4) {
@@ -491,6 +546,9 @@
   const firstDay = () => !state.guide.done && !state.guide.off && state.guide.at[0] < 5;
   // What the main quest of a new player counts (guide.js).
   // The lessons of each feature (lessons.js) count for everybody, always.
+  // The first levels of a paced diner: fewer guests, who wait longer (D.PACE), or null.
+  const paceNow = () => state.paced ? D.PACE[state.floor || 0] || null : null;
+  const waitLonger = () => paceNow()?.patience || 1;
   function noteGuide(type, amount = 1) {
     state.lessons.n[type] = (state.lessons.n[type] || 0) + amount;
     const g = state.guide;

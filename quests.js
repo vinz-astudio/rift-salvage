@@ -53,8 +53,8 @@
       track: y.track || x.track, barOff: y.barOff, next: Math.max(x.next, y.next), trip: x.trip || y.trip });
   }
 
-  // ---- Who may come. s: the save. A new player is left alone until the first set of the main quest is over, or was stopped.
-  const gate = s => !!(s.guide?.done || s.guide?.off || s.guide?.at?.[0] >= 5);
+  // ---- Who may come. s: the save. A new player is left alone until the first set of the main quest is over, or was stopped, and until cruises are open (state.paced, D.FEATURE_LEVEL).
+  const gate = s => (!s.paced || s.open?.all === true || !!s.open?.feats?.includes('trip')) && !!(s.guide?.done || s.guide?.off || s.guide?.at?.[0] >= 5);
   const open = s => Object.keys(s.quests.on).length + Object.keys(s.quests.ask).length < MOST;
   const known = (q, id) => q.done.includes(id) || !!q.on[id] || !!q.ask[id] || q.wait.includes(id);
   const bossesWon = s => g.RIFT_ADVENTURE?.bossesBeaten(s.bestTimes || {}) || 0;

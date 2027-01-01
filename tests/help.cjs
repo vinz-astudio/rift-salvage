@@ -4,10 +4,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const html = fs.readFileSync('index.html', 'utf8'), css = fs.readFileSync('styles.css', 'utf8'), help = fs.readFileSync('help.js', 'utf8'), app = fs.readFileSync('app.js', 'utf8');
-const topics = [...help.matchAll(/\{ id: '([a-z]+)', ico:/g)].map(m => m[1]);
+const topics = [...help.matchAll(/\{ id: '([a-z]+)', (?:feat: '\w+', )?ico:/g)].map(m => m[1]);
 assert(topics.length >= 10, 'help topics');
 for (const id of topics) for (const lang of ['zh', 'en']) assert(fs.existsSync(`art/help/${lang}/${id}.jpg`), `screenshot art/help/${lang}/${id}.jpg`);
-assert.equal((help.match(/ first: _t\('/g) || []).length, topics.length, 'every topic starts with what to do first');
+assert.equal((help.match(/ first: (?:\['\w+', )?_t\('/g) || []).length, topics.length, 'every topic starts with what to do first');
 for (const id of topics) for (const lang of ['zh', 'en']) assert(fs.readFileSync('sw.js', 'utf8').includes(`'./art/help/${lang}/${id}.jpg'`), `art/help/${lang}/${id}.jpg is cached offline`);
 const keys = [...html.matchAll(/data-help="([^"]+)"/g)].map(m => m[1]);
 for (const k of keys) assert(['@window', '@stage', '@social'].includes(k) || topics.includes(k), 'unknown help topic ' + k);

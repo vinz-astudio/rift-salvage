@@ -389,11 +389,15 @@
   function floorDeeds(floor) {
     const A = window.RIFT_ADVENTURE, d = floor?.deed || {}, kinds = state.discoveredItems.filter(id => D.ITEMS[id] && !id.endsWith('__up') && !D.ITEMS[id].curio).length;   // a copied curio food is no kind of its own
     const beaten = d.bosses ? A.BOSSES.filter(b => A.bossBeaten(state.bestTimes, b.key, d.grade)).length : 0, gradeName = d.bosses ? A.GRADES[d.grade].name : '';   // any bosses, at this difficulty or a higher one
-    return [d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
+    const task = state.paced && D.LEVEL_TASKS[D.FLOORS.indexOf(floor)], did = task ? Math.min(task.need, state.lessons.n[task.count] || 0) : 0;   // the small thing of the first levels
+    return [task && [{ serve_customer: _t`招待 ${task.need} 位客人（已招待 ${did}）`, harvest: _t('在培育收获 1 次'), teleport: _t('探险时传送回家 1 次') }[task.count], did >= task.need],
+      d.explore && [_t`探索执照升到 Lv.${d.explore}`, state.exploreLv >= d.explore],
       d.bosses && [d.bosses === 1 ? _t`打败任意一位首领（${gradeName}）` : _t`打败任意 ${d.bosses} 位首领（${gradeName}）（现有 ${beaten}）`, beaten >= d.bosses],
       d.farm && [_t`培育工厂升到 Lv.${d.farm}`, (state.farmLv || 1) >= d.farm],
       d.items && [_t`图鉴收集 ${d.items} 种素材（现有 ${kinds}）`, kinds >= d.items]].filter(Boolean);
   }
+  // The first thing that is still open for the next expansion, besides gold: for the main quest.
+  const floorLeft = () => { const next = D.FLOORS[state.floor + 1], open = floorDeeds(next); return !next || !open.length || open.some(x => x[1]) ? null : { text: open[0][0], count: state.paced ? D.LEVEL_TASKS[state.floor + 1]?.count : '' }; };
   const floorReady = floor => { const deeds = floorDeeds(floor); return !!floor && state.gold >= floor.cost && stockHas(floor.parts || {}) && (!deeds.length || deeds.some(x => x[1])); };
   function renderRestaurantUpgrades() {
     const pane = $('restUpgPane');

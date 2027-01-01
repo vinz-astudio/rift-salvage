@@ -12,7 +12,7 @@ function boot(db = {}) {
   return { s: c.window.__RIFT_TEST__.getState(), D: c.window.RIFT_DATA, G: c.window.RIFT_GAME };
 }
 const plain = x => JSON.parse(JSON.stringify(x)), save = s => JSON.stringify(s), load = s => plain(boot({ [KEY]: save(s) }).s.guide);
-const FIRST = { v: 6, at: [0, 0, 0, 0], seen: [], n: {} };
+const FIRST = { v: 7, at: [0, 0, 0, 0], seen: [], n: {} };
 const { s, D } = boot(), fresh = plain(s);
 assert.deepEqual(fresh.guide, FIRST, 'a new game starts with the opening');
 assert(fresh.vault.ash_salt > 0, 'the salt of the first dish is there from the start');
@@ -24,25 +24,31 @@ const old = plain(fresh); delete old.guide;
 assert.deepEqual(load(old), FIRST);
 assert.equal(load({ ...old, floor: 1 }).done, true, 'a running game is left alone');
 // Progress stays, and broken data does no harm.
-assert.deepEqual(load({ ...fresh, guide: { v: 4, at: [4, 2, 5, 0], seen: [3, 2], n: { harvest: 2 }, bank: 5 }, floor: 1 }), { v: 6, at: [5, 2, 5, 0], seen: [3, 2], n: { harvest: 2 } });
-assert.deepEqual([3, 4, 8].map(at => load({ ...fresh, guide: { v: 3, at: [4, at, 0, 0], seen: [], n: {} } }).at[1]), [3, 6, 10], 'v13.54 had two steps less in the diner');
+assert.deepEqual(load({ ...fresh, guide: { v: 7, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } }, floor: 2 }), { v: 7, at: [5, 0, 4, 9], seen: [3, 2], n: { harvest: 2 } });
 assert.deepEqual([0, 3, 9, 'x'].map(ease => load({ ...fresh, guide: { ...FIRST, ease } }).ease), [0, 3, 5, undefined], 'help against bosses is kept');
 assert.equal(load({ ...fresh, guide: { at: 2, n: {}, off: true } }).off, true, 'switched off stays off');
 for (const bad of [null, 5, 'x', [], { at: -4, n: 3 }, { at: 'x', n: { a: 'b', c: -1 } }, { v: 3, at: 7, seen: 2 }, { v: 3, at: [-1, 'x'], seen: ['a'] }]) { const g = load({ ...fresh, guide: bad }); assert(g.at.length === 4 && g.at.every(x => x >= 0) && g.n && !Object.values(g.n).some(v => !(v > 0)), JSON.stringify(bad)); }
 
-// Four sets: a short opening, then one each for diner, expedition and factory.
-const STEPS = [...read('guide.js').matchAll(/\{ id: '([a-z]+)', ch: (\d)/g)].map(m => [m[1], Number(m[2])]), SETS = [0, 1, 2, 3].map(ch => STEPS.filter(x => x[1] === ch).map(x => x[0]));
+// Four sets: a short opening at level 1, then one each for staff (level 4), expedition (level 3) and factory (level 2).
+const app = read('app.js');
+const STEPS = [...read('guide.js').matchAll(/\{ id: '([a-z0-9]+)', ch: (\d)/g)].map(m => [m[1], Number(m[2])]), SETS = [0, 1, 2, 3].map(ch => STEPS.filter(x => x[1] === ch).map(x => x[0]));
 assert.equal(new Set(STEPS.map(x => x[0])).size, STEPS.length);
 assert(STEPS.every(([, ch], i) => !i || ch - STEPS[i - 1][1] === 0 || ch - STEPS[i - 1][1] === 1), 'sets in order');
-assert(SETS[0].length <= 5, 'the opening stays short'); assert(SETS.slice(1).every(x => x.length >= 6), 'each scene has a set of its own');
-// The 11 steps of v13.52 go on at the same place, or at the opening when that was not over.
-['first', 'first', 'first', 'hire', 'pot', 'range', 'soup', 'pantry', 'pantry', 'pantry', 'pantry'].forEach((id, at) => { const g = load({ ...fresh, guide: { at, n: {}, seen: at } }), ch = g.at[0] < 5 ? 0 : 1; assert.equal(SETS[ch][g.at[ch]], id, 'old step ' + at); });
+assert(SETS[0].length <= 5, 'the opening stays short'); assert(SETS.slice(1).every(x => x.length >= 5), 'each feature has a set of its own');
+assert.deepEqual(SETS.map(x => x.join(' ')), eval(app.match(/const GUIDE_SETS = (\[.*?\])\.map/)[1]), 'app.js moves old saves by the same list');
+// Older guides (v3 to 6) had other sets. What was done stays done, the first step not done yet comes next, and a finished set stays finished.
+const step = (ch, guide) => SETS[ch][load({ ...fresh, guide }).at[ch]] || 'over';
+assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [0, 0, 0, 0], n: {} })), ['guest', 'hire', 'catch', 'first']);
+assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [5, 2, 7, 1], n: {} })), ['over', 'crew', 'over', 'range'], 'the opening over, hired and a pot made, every step outside done, one field sown');
+assert.deepEqual([0, 1, 2, 3].map(ch => step(ch, { v: 6, at: [5, 10, 7, 7], n: {} })), ['over', 'over', 'over', 'over'], 'nobody starts again');
+// A newcomer of v14.31 in the middle of everything keeps what was open and goes on where they were.
+{ const { s, G } = boot({ [KEY]: read('tests/saves/v14.31.json') }); assert(['farm', 'kitchen', 'trip', 'staff', 'lab'].every(G.featureOpen) && !s.paced, 'nothing closes again'); assert.deepEqual(plain(s.guide.at).map((i, ch) => SETS[ch][i] || 'over'), ['over', 'crew', 'daily', 'sell']); }
 // Whatever is counted is really reported by the game.
-const guide = read('guide.js'), app = read('app.js'), html = read('index.html'), all = app + html + read('adventure.js') + read('events.js') + read('iso-scene.js');
+const guide = read('guide.js'), html = read('index.html'), all = app + html + read('adventure.js') + read('events.js') + read('iso-scene.js');
 for (const [, type] of guide.matchAll(/\bn\('([a-z_]+)'\)/g)) assert(new RegExp(`(noteGuide|advanceDailyQuest|note\\?\\.)\\([^)]*'${type}'`).test(app + read('adventure.js')), 'nothing reports ' + type);
-// A recipe found before the first cooking counts as a dish only once it is sold (v14.02: the quest went on without a dish, and no guest came).
-const cookedNow = (dishes, menu) => vm.runInNewContext('(' + guide.match(/const cooked = (.*);/)[1] + ')()', { S: () => ({ dishes, menu }) });
-assert.deepEqual([cookedNow([], {}), cookedNow([{ id: 'u', isUR: true }], { u: { active: false } }), cookedNow([{ id: 'u', isUR: true }], { u: { active: true } }), cookedNow([{ id: 1 }], {})], [false, false, true, true]);
+// The cooking can only begin once a dish is on sale (v14.02: the quest went on without one, and no guest came).
+const onSale = (dishes, menu) => vm.runInNewContext('(' + guide.match(/const onSale = (.*?), hired =/)[1] + ')()', { S: () => ({ dishes, menu }) });
+assert.deepEqual([onSale([], {}), onSale([{ id: 'u' }], { u: { active: false } }), onSale([{ id: 'u' }], { u: { active: true } })], [false, false, true]);
 // Whatever is pointed at exists.
 const steps = guide.slice(guide.indexOf('function toPage'), guide.indexOf('// ---- The steps'));
 const ids = new Set([...steps.matchAll(/'[^'\n]*?#([A-Za-z][\w-]*)/g)].map(m => m[1]));

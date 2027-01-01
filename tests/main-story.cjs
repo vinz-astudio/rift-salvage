@@ -83,7 +83,7 @@ for (const s of [byId('open'), byId('plan'), ...LEVELS]) for (const [, lines] of
 { const text = id => byId(id).pics.flatMap(p => p[1].map(l => l[1])).join('');
   const looks = { item: D.WALL_ITEMS, outdoor: D.OUTDOOR_ITEMS, front: D.FRONT_STYLES };
   for (const [lv, key] of Object.entries(D.LEVEL_THINGS)) { const [kind, id] = key.split(':'), def = (kind === 'furn' ? D.FURNITURE : looks[kind]).find(x => x.id === id); assert(def && text('f' + lv).includes(def.name), 'f' + lv + ' does not name ' + key); }
-  D.LEVEL_GIFTS.forEach((g, i) => g.forEach(x => { if (typeof x === 'string') { const name = D.UR_RECIPES.find(r => r.id === x).name.replace('【UR】', ''); assert(text('f' + (i + 1)).includes(name), 'f' + (i + 1) + ' does not name ' + name); } }));
+  D.LEVEL_GIFTS.forEach((g, i) => i && g.forEach(x => { if (typeof x === 'string') { const name = D.UR_RECIPES.find(r => r.id === x).name.replace('【UR】', ''); assert(text('f' + (i + 1)).includes(name), 'f' + (i + 1) + ' does not name ' + name); } }));
   assert.equal(D.LEVEL_GIFTS[1].length, 2); assert(text('f2').includes('两页'), 'the two recipes of level 2');
   // People of a level come to apply: nobody is hired in the story.
   for (const s of LEVELS) assert(!/雇了|雇用|录用/.test(text(s.id)), s.id + ' hires someone'); }
