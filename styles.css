@@ -1463,7 +1463,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .fb-auto-hint{color:#d9c4ab;font-size:11.5px;line-height:1.4;text-align:center}
 #socialFoot:has(.fb-send-btn){display:block;width:100%}
 #socialFoot .fb-send-btn{display:block;width:100%;min-height:46px;font-size:16px;font-weight:900}
-#socialTabs .subtabs{gap:4px}
+#socialTabs .subtabs{gap:4px;flex-wrap:wrap}
 #socialTabs .subtab-btn{min-width:0;padding-inline:3px;white-space:nowrap;font-size:12px}
 #socialTabs .mail-tools.fb-mail-tools{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:6px;margin:2px 0 0;padding:6px 0}
 #socialTabs .mail-tools.fb-mail-tools::before{content:none;display:none}

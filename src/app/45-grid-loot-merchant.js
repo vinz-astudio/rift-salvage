@@ -66,7 +66,7 @@
 
   // What a trader carries besides furniture. The codex reads this too.
   const TRADER_TOP = 3, tradersOf = id => D.ITEMS[id].tier > TRADER_TOP ? [] : D.MERCHANT_TYPES.filter(m => m.specialty === 'all' || m.specialty === D.ITEMS[id].cat);
-  function generateMerchantOffer(merchantType, merchantLv) {
+  function generateMerchantOffer(merchantType, merchantLv, home = false) {
     const mType = merchantType || D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const mLv = Math.max(1, Math.min(5, merchantLv || 1));
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
@@ -79,6 +79,7 @@
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    const reserved = home ? dinerLife.pack(mType, pool) : null;
     const offer = pool.slice(0, count).map(id => ({
       id,
       price: D.getMerchantSellPrice(id, mLv),
@@ -96,7 +97,7 @@
         furnOffer.push({ id: f.id, price: Math.round(f.goldCost * 1.15), stock: 1 });
       });
     }
-    return { type: mType, lv: mLv, offer, furnOffer };
+    return { type: mType, lv: mLv, offer, furnOffer, reserved };
   }
 
   function captureQuantity(id, level) {
@@ -219,7 +220,8 @@
     // A trader out on a cruise: going in is the step of a quest, or what brings one.
     const questRow = source === 'rift' ? questDone('trader', target?.quest) : '';
     if (target) delete target.quest;
-    activeMerchant = { ...generateMerchantOffer(mType, mLv), candIdx, source, questRow };
+    activeMerchant = { ...generateMerchantOffer(mType, mLv, source === 'diner'), candIdx, source, questRow };
+    if (activeMerchant.reserved) dinerLife.invoice(activeMerchant);
     if (source === 'diner' && $('traderCall')) $('traderCall').hidden = true;
     if (!state.discoveredMerchants.includes(mType.id)) state.discoveredMerchants.push(mType.id);
     activeMerchantTab = 'buy';
@@ -234,7 +236,14 @@
     if (!activeMerchant) return;
     const { type, lv, offer, furnOffer } = activeMerchant;
     if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} <span>${type.name} Lv.${lv}</span>`;
-    if ($('merchantDesc')) { $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`; if (activeMerchant.questRow) $('merchantDesc').insertAdjacentHTML?.('beforeend', activeMerchant.questRow); }
+    if ($('merchantDesc')) {
+      $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
+      if (activeMerchant.reserved) {
+        const product = D.ITEMS[activeMerchant.reserved.id].name;
+        $('merchantDesc').textContent += ' · ' + (activeMerchant.reserved.times > 2 ? _t`你常买的「${product}」这回也带了。` : _t`我给你把「${product}」放在货单最前面了。`);
+      }
+      if (activeMerchant.questRow) $('merchantDesc').insertAdjacentHTML?.('beforeend', activeMerchant.questRow);
+    }
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     for (const [id, tab] of [['btnBuyAll', 'buy'], ['btnSellAll', 'sell']]) if ($(id)) { $(id).style.display = activeMerchantTab === tab ? 'inline-flex' : 'none'; $(id).classList.toggle('hidden', activeMerchantTab !== tab); }
 
@@ -295,6 +304,7 @@
           if (want <= 0) { toast(_t('金币或库存不足')); return; }
           state.gold -= want * item.price;
           item.stock -= want;
+          dinerLife.bought(activeMerchant, item.id, want);
           const home = activeMerchant.source === 'diner', res = home ? null : addLoot(item.id, want);
           if (home) { state.vault[item.id] = (state.vault[item.id] || 0) + want; book('food', want * item.price); }
           markDiscoveredItem(item.id);
@@ -355,6 +365,7 @@
       if (canQty <= 0) continue;
       state.gold -= canQty * m.price;
       m.stock -= canQty;
+      dinerLife.bought(activeMerchant, m.id, canQty);
       if (activeMerchant.source === 'diner') { state.vault[m.id] = (state.vault[m.id] || 0) + canQty; book('food', canQty * m.price); }
       else addLoot(m.id, canQty);
       markDiscoveredItem(m.id);
