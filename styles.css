@@ -2968,7 +2968,7 @@ span.rarity {
 .story-modal { z-index:57; }
 .story-sheet { --warm:linear-gradient(#f4dcae, #e2a96a); max-width:370px; height:min(560px, calc(var(--dvh) * 92)); max-height:none; gap:8px; padding:12px; }
 .story-pic { flex:none; position:relative; box-sizing:border-box; width:100%; aspect-ratio:3 / 2; overflow:hidden; border-radius:10px; border:2px solid #6b4a3a; background:var(--warm); }
-.story-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity .25s; }
+.story-pic img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; opacity:0; transition:opacity .1s; }
 .story-pic.shown img { opacity:1; }
 .story-text { flex:1; min-height:0; display:flex; flex-direction:column; overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .story-past { flex:1; min-height:0; overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end; gap:3px; color:#b9a994; font-size:13px; line-height:1.4; }
