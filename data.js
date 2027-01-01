@@ -1052,8 +1052,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     EQUIP_ITEMS[id] = { id, slot, name, ico, tier, fine: gold >= 1800, dmg: 0, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0, ...st, craftCost: { gold, items }, desc };
   });
   // Ultra-rare (RARES): never made and not a base of random gear. The recipe only says what taking it apart gives.
-  EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'handR', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 8.4, arc: 0, crit: .06, guard: 0, lives: 0, comboDmg: .02, petDmg: 0,
-    craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('天上掉下来的一口锅。自带 3 个回锅槽，可消耗多余装备吸收指定词条。') };
+  EQUIP_ITEMS.star_pan = { id: 'star_pan', slot: 'handR', name: _t('陨铁星空锅'), ico: '🍳', tier: 5, rare: true, dmg: 5, arc: 0, crit: 0, guard: 0, lives: 0, comboDmg: 0, petDmg: 0,
+    craftCost: { gold: 0, items: { copper_coil: 2, scrap_wire: 2 } }, desc: _t('天上掉下来的一口锅。基础只有攻击力，自带 2 个回锅槽，可消耗多余装备吸收指定词条。') };
   // The ultra-rare entries of the codex: 1 to 5 in 100 of every page, at least one. p: the chance each time `on` happens, until it is found.
   // 'story' with 0: never by chance, only the gift of the last scene of the story (owner, 2026-12-28).
   // own: the thing is also a real recipe, piece of furniture or gear with this id; the others are kept in the codex only.
@@ -1148,8 +1148,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       baseId: base.id, slot: base.slot, name: pref + ' · ' + base.name, ico: base.ico, tier, ...out, rolled: true, v: 2
     };
   }
-  // Meteor Star Pan: normal handR weapon with 3 reforge slots, each absorbing one distinct stat from a consumed item.
-  const PAN_SLOTS = 3;
+  // Meteor Star Pan: normal handR weapon with 2 reforge slots, each absorbing one distinct stat from a consumed item.
+  const PAN_SLOTS = 2;
   const STAT_KEYS = ['dmg', 'arc', 'crit', 'guard', 'lives', 'comboDmg', 'petDmg', 'multi'];
   const STAT_CAPS = Object.freeze({ crit: .6, multi: .45 });
   function panTrait(key, value) {
@@ -1162,10 +1162,20 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const out = Array(PAN_SLOTS).fill(null);
     const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : [];
     const seen = new Set();
-    for (let i = 0; i < PAN_SLOTS; i++) {
-      const t = panTrait(list[i]?.key, list[i]?.value);
-      if (t && !seen.has(t.key)) { out[i] = t; seen.add(t.key); }
+    if (list.length <= PAN_SLOTS) {
+      for (let i = 0; i < list.length; i++) {
+        const t = panTrait(list[i]?.key, list[i]?.value);
+        if (t && !seen.has(t.key)) { out[i] = t; seen.add(t.key); }
+      }
+      return out;
     }
+    // Old saves may carry 3 slots: keep the first 2 non-null unique traits in order.
+    const valid = [];
+    for (let i = 0; i < list.length; i++) {
+      const t = panTrait(list[i]?.key, list[i]?.value);
+      if (t && !seen.has(t.key)) { valid.push(t); seen.add(t.key); }
+    }
+    for (let i = 0; i < Math.min(PAN_SLOTS, valid.length); i++) out[i] = valid[i];
     return out;
   }
   function calcEquipStats(equipMap = {}, gearFallback = {}, equipBag = [], panTraits = null) {
