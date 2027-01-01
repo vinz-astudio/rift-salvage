@@ -117,6 +117,7 @@ renderRestaurantMenu();
 assert(html.includes('请重新研发'));
 // The restaurant used the chosen item while the player was still cooking.
 const pick = (id, n = 1) => wip().pot.push({ ...D.labItem(id, n), raw: true });
+state.labStep = D.LAB_ALL;   // every technique, several steps to a dish (D.LAB_STEPS)
 lab().method = 'quick_cure'; pick('rotten_beef'); state.vault = { cracked_bowl: 1, rotten_beef: 0 };
 runMethod();
 assert.equal(wip().pot.length, 0); assert.equal(wip().steps.length, 0);

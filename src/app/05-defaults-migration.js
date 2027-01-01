@@ -119,13 +119,15 @@
     energy: D.ENERGY.start,   // teleport energy
     cruiseActive: false,
     lessons: { got: [], n: {} },   // small tasks of each feature (lessons.js): rewards taken, what was done so far, on: the one being shown
-    guide: { v: 7, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
+    guide: { v: 9, at: [0, 0, 0, 0], seen: [], n: {} },   // the main quest of a new player (guide.js): the step in each set (opening, diner, expedition, factory), what was done so far, ease: help left against easy bosses (adventure.js)
     story: { seen: [], v: 2 },   // the story of the diner (story.js): the ids of the scenes that were read, held: reached by an older save, read only from the list; old, fill, plan: see tidyStory
     open: { all: false, foods: [], gifts: [], feats: [] },   // what each diner level opens (D.OPEN_*): all: nothing is closed (a save from before this), foods: opened early, gifts: levels whose gift was given completely, part: gifts of a level given so far, feats: features that are open for good (D.FEATURE_IDS), keep: pieces open by the levels of before v14.14 (OPEN_BEFORE)
     news: '14.17',          // the last release this save was told about (tellNews); loadState drops it for a save that has none
     keptAt: 0,              // the diner level at which the save was sorted for the move of v14.14 (OPEN_BEFORE); loadState drops it for a save that has none
     levelThings: [],        // levels whose real thing (D.LEVEL_THINGS) was given
     paced: Date.now(),      // when the diner began, v14.32 or later: the first levels open one system each (D.FEATURE_LEVEL, D.PACE). loadState drops it for a save that has none: such a diner keeps all it had
+    labStep: 1,             // how far the dish lab has opened (D.LAB_STEPS); loadState drops it for a save that has none, so that normalizeExplore can tell
+    labMade: 0,             // dishes made since the lab opened, for the next step
     levelPacks: [],         // the packs of D.LEVEL_PACKS that were given ('1' to '4', 'lab')
     bestGrades: {}, gradeTimes: {}, bestTimes: {}, handWeek: {}   // boss records: best rating, fastest time at that rating; fastest win at any rating; the week of the last win by hand (quick wins need this week's)
   });
@@ -318,10 +320,15 @@
   // The steps of the main quest (guide.js), set by set. v14.32 sorted them anew: one set for each of the first four levels. A set goes on behind the steps that were done before, in any
   // of the old sets, and a set that was finished stays finished.
   const GUIDE_BEFORE = ['first catch dish guest spend', 'hire pot range soup pantry stock upgrade daily floor table', 'gear boss skill slot craft win haul', 'sow reap fix level helper robot swap'].map(x => x.split(' '));
-  const GUIDE_SETS = ['guest table moss upgrade floor', 'hire crew dish pot soup', 'catch spend gear boss daily floor3 skill slot craft win haul', 'first sow range sell pantry stock floor2 reap fix level helper robot swap'].map(x => x.split(' '));
-  function regroup(at) {
-    const done = new Set(GUIDE_BEFORE.flatMap((list, ch) => list.slice(0, at[ch])));
-    return GUIDE_SETS.map((list, ch) => { const next = list.findIndex(id => !done.has(id)); return next < 0 || at[ch] >= GUIDE_BEFORE[ch].length ? list.length : next; });
+  const GUIDE_SETS = ['guest table moss upgrade floor', 'hire dish season crew pot soup star cook earn floor4', 'catch spend gear boss daily floor3 skill slot craft win haul', 'first sow range sell pantry stock floor2 reap fix level helper robot swap'].map(x => x.split(' '));
+  // v14.32 had these; then the first own dish came right after the chef, and four goals on the way to level 5 were added. A paced diner that had finished the staff goes on with them.
+  const GUIDE_V7 = GUIDE_SETS.map((list, ch) => ch === 1 ? ['hire', 'crew', 'dish', 'pot', 'soup'] : list);
+  // v8 had no step for seasoning, the third of the diner's set. Whoever has built the pot or gone further does not go back for it.
+  const GUIDE_V8 = GUIDE_SETS.map(list => list.filter(id => id !== 'season'));
+  function regroup(at, before = GUIDE_BEFORE, more = false) {
+    const done = new Set(before.flatMap((list, ch) => list.slice(0, at[ch])));
+    if (done.has('pot') || done.has('soup')) done.add('season');
+    return GUIDE_SETS.map((list, ch) => { const next = list.findIndex(id => !done.has(id)); return next < 0 || (at[ch] >= before[ch].length && !more) ? list.length : next; });
   }
   function normalizeExplore(save) {
     rescueUR(save);
@@ -376,14 +383,16 @@
     save.cruiseActive = !!save.cruiseActive;
     const g = obj(save.guide) ? save.guide : {};
     // v13.52 had 11 steps in one line: the first three are the opening now, the next four begin the diner's set. What else was done counts at once.
-    const was = whole(g.at, 10), now = [3, 4, 5, 6, 7].includes(g.v), sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [5, Math.min(4, was - 3), 0, 0];
+    const was = whole(g.at, 10), now = [3, 4, 5, 6, 7, 8, 9].includes(g.v), sets = now && Array.isArray(g.at) ? [0, 1, 2, 3].map(i => whole(g.at[i], 99)) : was < 3 ? [0, 0, 0, 0] : [5, Math.min(4, was - 3), 0, 0];
     const seen = now && Array.isArray(g.seen) ? g.seen.slice(0, 4).map(x => Number.isInteger(x) ? x : -1) : [];
     if (g.v === 3 && sets[1] > 3) { sets[1]++; delete seen[1]; }   // v13.54 had no step for buying food, the fifth of the diner
     const owedEnergy = whole(g.bank, 99);   // up to v13.63 a reward above the store waited here
     if (now && g.v < 5 && sets[0] === 4) sets[0] = 5;   // up to v13.63 the opening had four steps
     if (now && g.v < 6) { if (sets[1] > 4) sets[1]++; if (sets[1] >= 4) delete seen[1]; }   // up to v13.100 the diner's set had no step for the stock page, now its fifth
-    if (g.v !== 7) { sets.splice(0, 4, ...regroup(sets)); seen.length = 0; }
-    save.guide = { v: 7, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
+    if (g.v === 7) { const goals = !!save.paced && !(save.floor > 3); sets.splice(0, 4, ...regroup(sets, GUIDE_V7, goals)); delete seen[1]; if (goals) delete g.done; }
+    else if (g.v === 8) sets.splice(0, 4, ...regroup(sets, GUIDE_V8));
+    else if (g.v !== 9) { sets.splice(0, 4, ...regroup(sets)); seen.length = 0; }
+    save.guide = { v: 9, at: sets, seen, n: Object.fromEntries(Object.entries(obj(g.n) ? g.n : {}).filter(([, n]) => n > 0)), ...(g.done ? { done: true } : {}), ...(g.off ? { off: true } : {}), ...(Number.isInteger(g.ease) ? { ease: whole(g.ease, 5) } : {}),
       ...(Array.isArray(g.talk) && g.talk.length ? { talk: [...new Set(g.talk.filter(x => typeof x === 'string' && x.length < 20))].slice(0, 99) } : {}) };   // talk: the talks already heard
     save.story = tidyStory(save.story);
     if (QU) save.quests = QU.normalize(save.quests, save.quests ? [] : storiesTold());
@@ -414,6 +423,10 @@
     save.keptAt = Number.isInteger(save.keptAt) ? whole(save.keptAt, lastLevel) : Math.min(lastLevel, whole(save.floor, lastLevel - 1) + 1);
     const keep = [...new Set([...(Array.isArray(op.keep) ? op.keep : []).filter(k => Object.hasOwn(OPEN_BEFORE, k)), ...Object.keys(OPEN_BEFORE).filter(k => OPEN_BEFORE[k] <= save.keptAt)])];
     if (keep.length) save.open.keep = keep;
+    // How far the lab has opened (D.LAB_STEPS), and the dishes made on the way. A diner that had the lab before the steps came keeps all of it.
+    const hadLab = !(save.paced > 0) || save.open.all || save.open.feats.includes('lab') || (save.dishes || []).some(d => d && !d.isUR) || !!save.labDraft?.pot?.length;
+    save.labStep = save.labStep > 0 ? Math.min(D.LAB_ALL, Math.trunc(save.labStep)) : hadLab ? D.LAB_ALL : 1;
+    save.labMade = Math.max(0, Math.trunc(Number(save.labMade)) || 0);
     // A diner from before the paced levels closes nothing. It stands outside `open` like keptAt, so an older version leaves it alone.
     if (save.paced > 0) save.paced = Number(save.paced); else { delete save.paced; save.open.feats = [...new Set([...save.open.feats, ...D.PACED_FEATURES])]; }
     save.levelPacks = [...new Set((Array.isArray(save.levelPacks) ? save.levelPacks : []).map(String).filter(k => D.LEVEL_PACKS[k]))];

@@ -67,7 +67,7 @@ assert.equal(D.FLOORS.length, 26);
 assert.deepEqual(ids.slice(0, 5), ['open', 'plan', 'diner', 'trip', 'farm'], 'the opening, the short card of the plan, the sets of the quest');
 assert.deepEqual(LEVELS.map(s => s.id), Array.from({ length: D.FLOORS.length - 1 }, (_, i) => 'f' + (i + 2)), 'exactly one scene for each level, in order');
 for (const s of SCENES) if (/^f\d+$/.test(s.id)) assert.equal(s.reach.lv, Number(s.id.slice(1)), s.id + ' waits for its level');
-assert.deepEqual(ids.slice(5 + LEVELS.length), ['all', 'r_lobster', 'r_soup', 'r_cure', 'r_cake']);
+assert.deepEqual(ids.filter(id => id !== 'trial').slice(5 + LEVELS.length), ['all', 'r_lobster', 'r_soup', 'r_cure', 'r_cake']);
 assert.deepEqual(scenes.filter(s => s.only).map(s => s.id), ['plan'], 'only the plan is listed for some saves alone');
 { const PICS = { open: ['rumor', 'road', 'pages', 'offer', 'plan'], plan: ['plan'], f2: ['paint'], f3: ['street'], f4: ['taste'], f5: ['copies'], f6: ['inspector'], f7: ['elder'], f8: ['return'],
     f9: ['crate'], f10: ['feast'], f11: ['seeds'], f12: ['fire'], f13: ['letter'], f14: ['peach'], f15: ['circles'], f16: ['lamp'], f17: ['dayoff'], f18: ['page'], f19: ['water'], f20: ['puffer'],
@@ -119,7 +119,7 @@ for (const s of [byId('open'), byId('plan'), ...LEVELS]) for (const [, lines] of
   assert.deepEqual(plain(boot(b.db).s.story.seen), ['open'], 'kept in the save');
   rich(b);
   assert.deepEqual([...b.T.categories().matchAll(/data-library="(\w+)"/g)].map(m => m[1]), ['main','side','rare','recipe']);
-  assert(!drain(b).includes('plan'), 'no plan for a new game'); assert(b.T.row().includes(`/${ids.filter(id => b.T._test.MAIN.test(id) || b.T._test.SET_ID.includes(id)).length - 1} ›`), 'nor in the count of the list'); }
+  assert(!drain(b).includes('plan'), 'no plan for a new game'); assert(b.T.row().includes(`/${ids.filter(id => b.T._test.MAIN.test(id) || b.T._test.SET_ID.includes(id) || id === 'trial').length - 1} ›`), 'nor in the count of the list'); }
 // Read to the end: every line takes one tap, and the last one closes the card.
 for (const s of scenes) {
   const b = boot(), n = s.pics.reduce((a, p) => a + p[1].length, 0); assert(b.T._test.play(s.id)); assert(b.T._test.cur);
@@ -141,6 +141,7 @@ for (const s of scenes) {
   assert.deepEqual(drain(b), [], 'nothing waits in a new game after the opening');
   const stages = [['diner', () => { s.guide.at[1] = 99; }], ['trip', () => { s.guide.at[2] = 99; }], ['farm', () => { s.guide.at[3] = 99; }]];
   for (const id of ids.filter(x => /^f\d+$/.test(x))) stages.push([id, () => { s.floor = Number(id.slice(1)) - 1; }]);
+  stages.push(['trial', () => { s.staff.push({ id: 'c', role: 'chef' }); }]);
   for (const [id, ur] of [['r_lobster', 'ur_04'], ['r_soup', 'ur_03'], ['r_cure', 'ur_30'], ['r_cake', 'ur_cake']]) stages.push([id, () => { s.urUnlocked.push(ur); }]);
   stages.push(['all', () => { s.urUnlocked = [...new Set([...s.urUnlocked, ...b.D.UR_RECIPES.map(r => r.id)])]; }]);
   for (const [id, set] of stages) { assert.deepEqual(drain(b), [], 'too early: ' + id); set(); assert.deepEqual(drain(b), [id], 'its moment: ' + id); assert.deepEqual(drain(b), [], 'once: ' + id); }
@@ -149,7 +150,7 @@ for (const s of scenes) {
 { const b = boot(), s = b.s; s.story.seen = ['open']; s.floor = 4; assert.deepEqual(drain(b), ['f2', 'f3', 'f4', 'f5'], 'level 5 has told the levels up to 5'); }
 
 // ---- Several wait: one after another, in the order of the script.
-for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.story.seen = ['open'];
+for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.staff.push({ id: 'c', role: 'chef' }); b.s.story.seen = ['open'];
   assert.deepEqual(drain(b, how), ids.filter(x => !['open', 'plan'].includes(x)), 'script order (' + how + ')'); assert.deepEqual(drain(b, how), []); }
 { const b = boot(); rich(b); assert.deepEqual(drain(b)[0], 'open', 'the opening comes first'); }
 
@@ -167,6 +168,15 @@ for (const how of ['skip', 'read']) { const b = boot(); rich(b); b.s.story.seen 
   assert(T.play('diner', () => n++)); T.close(); assert.equal(n, 2, 'read again: its own then'); }
 { const b = boot(), T = b.T._test; b.s.guide.at[1] = 99; let n = 0; assert(b.T.before(1, () => n++));
   T.tick(); assert.equal(T.cur.s.id, 'open'); T.close(); assert.equal(n, 0, 'not after the opening'); T.tick(); assert.equal(T.cur.s.id, 'diner'); T.close(); assert.equal(n, 1); }
+
+// ---- The first levels: each story comes with what it tells of. The first harvest, the first chef (it leads to the dish lab), the first boiled dish.
+{ const b = boot(), T = b.T._test, s = b.s, one = () => drain(b).join(); b.s.story.seen = ['open']; assert.equal(one(), '', 'nothing yet');
+  s.guide.n.harvest = 1; assert.equal(one(), 'farm'); s.guide.at[3] = 99; assert.equal(one(), '', 'not again at the end of the set');
+  s.staff = [{ id: 'w', role: 'waiter' }]; assert.equal(one(), ''); b.G.window = 'rest'; s.staff.push({ id: 'c', role: 'chef' }); b.T.soon('trial'); assert.equal(T.cur.s.id, 'trial', 'told at once, over the page of the staff'); T.close(); b.G.window = null;
+  s.staff = []; assert(SCENES.find(x => x.id === 'trial').reach.call(null) === false && T.SCENES.find(x => x.id === 'trial').reach(), 'read once, it stays in the list');
+  s.guide.at[1] = 5; assert.equal(one(), ''); s.guide.at[1] = 6; assert.equal(one(), 'diner', 'after the soup, not at level 5'); }
+// A diner that has dishes of its own needs no invitation: the story waits in the list.
+{ const b = boot(); b.s.story.seen = ['open']; b.s.staff = [{ id: 'c', role: 'chef' }]; b.s.dishes.push({ id: 'd', name: 'x' }); assert.equal(drain(b).join(), ''); assert(b.T.unread().includes('trial')); }
 
 // ---- A diner that has just grown tells the scene of its level at once, and the card of what it opens follows.
 { const b = boot(), T = b.T._test; b.s.story.seen = ['open', 'f2']; let n = 0; b.s.floor = 2;
@@ -210,7 +220,7 @@ assert(read('src/app/20-helpers-daily.js').includes('RIFT_STORY?.foundDish(r.id)
   assert.equal(b.s.floor, 12); assert.equal(st.v, 2); assert(!st.fill && !st.old, 'sorted once: ' + JSON.stringify(st)); assert.equal(st.plan, true, 'it read the opening of then');
   assert(st.seen.includes('f8') && !st.seen.includes('f9'), 'the old f9 (back to his diner) is f8 now');
   assert.deepEqual([...st.held].sort(), ['f10', 'f12', 'f13', 'f2', 'f4', 'f6', 'f9'], 'the levels it has reached wait in the list');
-  assert.deepEqual(drain(b), ['plan'], 'the short card of the plan, nothing else'); assert(b.T.row().includes(`/${ids.filter(id => b.T._test.MAIN.test(id) || b.T._test.SET_ID.includes(id)).length} ›`), 'listed for this save');
+  assert.deepEqual(drain(b), ['plan'], 'the short card of the plan, nothing else'); assert(b.T.row().includes(`/${ids.filter(id => b.T._test.MAIN.test(id) || b.T._test.SET_ID.includes(id) || id === 'trial').length} ›`), 'listed for this save');
   const again = boot(b.db); assert.deepEqual(plain(again.s.story), plain(b.s.story), 'sorted once: loading again changes nothing'); assert.deepEqual(drain(again), []);
   b.s.floor = 13; assert(b.T.grown(14)); assert.equal(T.cur.s.id, 'f14', 'the next level plays'); T.close(); assert.deepEqual(drain(b), []); }
 // The old f23 (chefs on holiday) is f17 now; the old f26, read, is not told again, and gives nothing.

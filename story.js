@@ -14,6 +14,7 @@
   const WHO = { a: _t('阿禾'), y: _t('你'), m: _t('商人'), o: _t('老舌头'), c: _t('信使'), k: _t('老厨师'), l: _t('领队'), d: _t('阿毒'), x: _t('巡检'), t: _t('大妈'), g: _t('斗篷客人') };
   const level = () => S().floor + 1, floor = n => Object.assign(() => level() >= n, { lv: n }), upTo = n => _t`扩建到 ${n} 级`;
   const done = ch => () => Q.over(ch), learned = id => Object.assign(() => S().urUnlocked.includes(id), { dish: id }), found = _t('找到某一道奇珍菜');
+  const own = () => S().dishes.some(d => !d.isUR);   // a dish of one's own
   const SCENES = [
     { id: 'open', title: _t('他没开成的店'), when: _t('故事的开头'), reach: () => true, pics: [
       ['rumor', [['', _t('世界崩坏以后，遍地都是怪物和污染，一顿干净又好吃的饭，成了最奢侈的东西。')],
@@ -39,7 +40,7 @@
       ['plan', [['a', _t('我在收银柜台底下找到他画的图纸。他想要的店，一共有两百五十二格那么大。')],
         ['a', _t('他只修好了十二格。以后每扩建一次，我就用蜡笔把新的格子涂满。')],
         ['a', _t('我在图纸最下面写了一行，记着涂了多少格、收了几道菜谱。两样都满了，店才算开成。')]]]] },
-    { id: 'diner', title: _t('空盘子'), when: _t('完成主线任务「餐厅经营」'), reach: done(1), pics: [
+    { id: 'diner', title: _t('空盘子'), when: _t('做出第一道水煮菜'), reach: () => Q.past('soup'), pics: [
       ['plates', [['a', _t('你看，今天端出去的盘子，全部都是空着回来的，连酱汁都没有剩下。')],
         ['a', _t('他以前跟我说过，客人把盘子吃空，比付多少金币都让他高兴。')],
         ['y', _t('你这么喜欢这间店，怎么不自己也学着做一道菜？')],
@@ -49,8 +50,8 @@
         ['a', _t('他以前也是这样，打赢以后先不休息，马上去看附近有什么东西可以吃。')],
         ['a', _t('找到没见过的东西，他会先舔一下。要是舌头麻了，就在本子上写「有毒」。')],
         ['a', _t('你千万不要学他。哪些有毒，他都替我们试过了，你看图鉴就知道。')]]]] },
-    { id: 'farm', title: _t('发芽'), when: _t('完成主线任务「培育工厂」'), reach: done(3), pics: [
-      ['sprout', [['a', _t('你快来看，种子真的发芽了！我就说过，这片土地还能种出东西来。')],
+    { id: 'farm', title: _t('发芽'), when: _t('第一次收获作物'), reach: () => Q.over(3) || S().guide.n?.harvest > 0, pics: [
+      ['sprout', [['a', _t('自己种的玉米真的能吃！旁边的新种子也发芽了，这片土地还活着。')],
         ['a', _t('以前他到处去找食材，我就留在家里试种子。我试了很多年，一直没有成功。')],
         ['a', _t('如果我早一点种出干净的菜，他就不用吃那么多有毒的东西，也许现在还在。')],
         ['a', _t('所以这一次我会好好种。你需要什么食材就告诉我，不要自己去冒险试毒。')]]]] },
@@ -70,6 +71,12 @@
         ['', _t('尝味娃喝了一口汤，认真地说：「萝卜喜欢被炖久一点，它刚才还没睡够。」')],
         ['a', _t('你一个人忙不过来了，请些帮手吧。采买老赵和门口揽客的小飞，都来应征了。')],
         ['a', _t('店才到图纸的十分之一，就有客人来教我们做菜了。我们得赶快长大才行。')]]]] },
+    // Right after the first chef was hired: it leads to the dish lab, which has just opened. By itself only while there is no dish of one's own yet.
+    { id: 'trial', title: _t('空白的第一页'), when: _t('请到第一位厨师'), reach: () => seen('trial') || own() || S().staff.some(e => e.role === 'chef'), fresh: () => !own(), pics: [
+      ['trial', [['a', _t('我们终于有厨师了！以后你不用一个人守着灶台，可以腾出手来试新菜。')],
+        ['a', _t('我买了一本新的笔记本，第一页还空着。他的菜谱要慢慢找，我们自己的菜现在就能写。')],
+        ['', _t('厨师举着汤勺看了看空白的那一页，笑着问：「老板，第一道菜想放什么？」')],
+        ['a', _t('去「菜单设计」里的「菜品实验」吧，放什么食材、烤多久，都由你决定。')]]]] },
     { id: 'f5', title: _t('抄来的食谱'), when: upTo(5), reach: floor(5), pics: [
       ['copies', [['', _t('一位商人走进店里，神秘地打开大衣，里面塞满了发黄的旧纸。')],
         ['m', _t('这是最强冒险者亲手写的食谱！全世界只有这一张，便宜卖给你！')],
@@ -286,7 +293,7 @@
   // A scene that is `only` for some saves (the plan) is listed only where it is reached.
   const shown = () => SCENES.filter(s => !s.only || s.reach());
   // Plays by itself: reached and not read. What an older save had reached waits in the list, except what has a gift in it.
-  const wants = s => s.reach() && !seen(s.id) && (!(tale().held || []).includes(s.id) || !!s.gift);
+  const wants = s => s.reach() && !seen(s.id) && (!s.fresh || s.fresh()) && (!(tale().held || []).includes(s.id) || !!s.gift);
   const unread = () => SCENES.filter(s => s.reach() && !seen(s.id)).map(s => s.id);
   // Sorted once (tidyStory marks it). old, a save from before the story: only the opening plays, everything its progress has reached is in the list, unread.
   // fill, a save from before every level had its scene: the scenes of the levels it has reached are in the list; the next level plays as it comes.
@@ -415,6 +422,8 @@
     from(0);
     return true;
   }
+  // The cause of this scene has just happened: it is told as soon as the screen is clear, over a page too.
+  function soon(id) { due.add(id); tick(); }
   // A rare dish has just been found (app.js): its scene waits while the news of it is up, then comes at once.
   const holdDish = dish => SCENES.forEach(s => { if (s.reach.dish === dish) held.add(s.id); });
   function foundDish(dish) {
@@ -430,7 +439,7 @@
       + `<span><b>${s.title}</b><small>${fresh ? `<em>${_t('新')}</em> ` : ''}${s.when}</small></span></button>`;
   }
   const titles = { main: _t('餐厅故事'), side: _t('废土轶事'), rare: _t('奇珍故事'), recipe: _t('菜谱故事') };
-  const section = s => MAIN.test(s.id) || SET_ID.includes(s.id) ? 'main' : s.id.startsWith('r_') ? 'rare' : s.id === 'all' ? 'recipe' : 'side';
+  const section = s => MAIN.test(s.id) || SET_ID.includes(s.id) || s.id === 'trial' ? 'main' : s.id.startsWith('r_') ? 'rare' : s.id === 'all' ? 'recipe' : 'side';
   const scenesIn = key => shown().filter(s => section(s) === key);
   const escapeText = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const faceOf = who => {
@@ -580,6 +589,6 @@
 
   settle();
   setInterval(tick, 250);
-  window.RIFT_STORY = { row, categories, busy, before, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
+  window.RIFT_STORY = { row, categories, busy, before, soon, grown, holdDish, foundDish, unread, merge, open: openPage, sceneOf, tell, waiting: () => !!cur || !!SCENES.find(wants), get ids() { return SCENES.map(s => s.id); },
     _test: { SCENES, WHO, SET_ID, MAIN, RARE_LORE, planLine, wants, calm, play, next, close, tick, settle, thens, get cur() { return cur; }, skipAll() { const st = tale(); st.seen = SCENES.map(s => s.id); delete st.held; delete st.old; delete st.fill; G.save(); } } };
 })();

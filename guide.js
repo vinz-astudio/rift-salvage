@@ -10,7 +10,7 @@
   if (!G) return;
   const { D, COIN } = G, $ = id => document.getElementById(id), S = () => G.state;
   const n = type => S().guide.n[type] || 0, has = sel => document.querySelector(sel), name = id => D.ITEMS[id].name;
-  const POT = 'boil_pot', RANGE = 'f_gas_range', TABLE = 'f_scrap_table', MOSS = 'f_potted_moss', SPAM = 'canned_spam', FIRST = ['blue_corn', 'deer_mushroom', 'ash_salt'], SOUP = ['ash_bamboo', 'ash_salt'];
+  const POT = 'boil_pot', RANGE = 'f_gas_range', TABLE = 'f_scrap_table', MOSS = 'f_potted_moss', SPAM = 'canned_spam', FIRST = ['blue_corn', 'deer_mushroom'], SEASON = ['deer_mushroom', 'ash_salt'], SOUP = ['ash_bamboo', 'ash_salt'], CAP = ['glow_spore_cap', 'ash_salt'];
 
   // ---- Where the player has to press next. Each returns [selector or '', what to do].
   const toScene = (key, where) => ['#' + key, _t`点下方的「${where}」`];
@@ -33,6 +33,8 @@
   function toDish(foods = FIRST, way0 = 'flame') {
     const way = toPage('rest', 'btnMenu', 'menu', 'lab', _t('菜单设计'), _t('菜品实验'));
     if (way) return way;
+    // Seasonings are picked once the lab has taught them (D.LAB_STEPS).
+    if (G.labStep() < 2) foods = foods.filter(id => !D.isSpice(id));
     const pot = S().labDraft?.pot || [], steps = S().labDraft?.steps || [], food = pot.filter(it => !D.isSpice(it.id));
     if (has('#btnNewCook')) return ['#btnNewCook', _t('点「再做一道」')];
     if (has('#btnServeDish')) return ['#btnServeDish', _t('点「出菜」，菜就写进菜单')];
@@ -47,7 +49,9 @@
     const salt = foods.find(id => D.isSpice(id) && !pot.some(it => it.id === id) && S().vault[id] > 0);
     if (!steps.length && salt) return ['#btnLabAdd', _t`还缺「${name(salt)}」，点这里放进去`];
     const done = Math.max(...food.map(it => it.h / D.labLimit(it)));
-    if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b')?.textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
+    // With one step to a dish, a pot begun with another technique starts over.
+    if (!steps.includes(way0) && steps.length && G.labStep() < 4) return ['#btnLabReset', _t('这道菜换手法，要点两下「重来」')];
+    if (!steps.includes(way0) && done < .86 && has('#btnLabMethod b') && has('#btnLabMethod b').textContent !== D.LAB_METHODS[way0].name) return ['#btnLabMethod', _t`点「换手法」，选「${D.LAB_METHODS[way0].name}」`];
     if (!steps.length) return ['#btnLabRun', way0 === 'flame' ? _t('点一下开火，约 1 秒后再点一下停火') : _t('点一下开火，约 4 秒后再点一下停火')];
     if (done >= .86) return ['#btnLabReset', _t('烧焦了，没关系。点两下「重来」')];
     if (done < .42 && food.every(it => it.off)) return [`[data-in="${pot.indexOf(food[0])}"]`, _t('点「放一旁」，让它参加这一步')];
@@ -204,8 +208,8 @@
     const way = toPage('rest', 'btnKitchen', 'kitchen', 'stock', _t('后厨管理'), _t('素材库存'));
     return way || ['[data-stock]', _t('点一样素材，看它去哪里找')];
   }
-  function toUpgrade() {
-    const [key, u] = Object.entries(D.UPGRADES).sort((a, b) => upCost(a) - upCost(b))[0], cost = upCost([key, u]);
+  function toUpgrade(only = '') {
+    const [key, u] = Object.entries(D.UPGRADES).filter(([id]) => !only || id === only).sort((a, b) => upCost(a) - upCost(b))[0], cost = upCost([key, u]);
     if (S().gold < cost) return ['', short(cost)];
     return toPage('rest', 'btnRest', 'rest', 'upg', _t('运作经营'), _t('餐厅升级')) || [`[data-upg="${key}"]`, _t`升级「${u.name}」`];
   }
@@ -264,7 +268,7 @@
     { id: 'moss', ch: 0, title: _t('摆一盆苔藓'), gold: 100, done: () => potted() && !G.editMode, next: () => potted() ? leaveWindow() || ['', ''] : toPlace('decor', _t('摆设'), MOSS), why: [
       _t('摆在店外，能招来更多客人；摆在店里，客人更有耐心。'),
       _t('材料已经有了，点「制作」做一盆，再选个位置摆上。')] },
-    { id: 'upgrade', ch: 0, title: _t('升级一次餐厅设施'), gold: 150, done: () => Object.entries(D.UPGRADES).some(([key]) => S().upgrades[key] > (key === 'decor' ? 0 : 1)), next: toUpgrade, why: [
+    { id: 'upgrade', ch: 0, title: _t('升级一次餐厅设施'), gold: 150, done: () => Object.entries(D.UPGRADES).some(([key]) => S().upgrades[key] > (key === 'decor' ? 0 : 1)), next: () => toUpgrade(), why: [
       _t('出菜更快、客人更耐心、更省食材，选一项来升。'),
       _t('升级永久有效。先升「厨艺」，菜会更快做好。')] },
     { id: 'floor', ch: 0, title: _t('第一次扩建'), gold: 200, done: () => S().floor > 0, next: toFloor, why: [
@@ -273,18 +277,34 @@
     { id: 'hire', ch: 1, title: _t('请第一位厨师'), gold: 150, items: { pot_bottom: 1, rust_plate: 1 }, done: () => hired('chef'), next: () => toHire('chef'), why: [
       _t('客人多了，老板一个人忙不过来。'),
       _t('有了厨师，缺的食材会自动补买，也能开始做菜品实验。')] },
+    { id: 'dish', ch: 1, title: _t('研究第一道自己的菜'), gold: 60, items: { blue_corn: 6, deer_mushroom: 6, ash_salt: 6 }, done: () => S().dishes.some(d => !d.isUR), next: () => toDish(), why: [
+      _t('收藏的菜谱之外，你也能自己研究新菜。玉米和绒菇已经备好了。'),
+      _t('放进锅里用火烤，变成「香熟」就停火。')] },
+    { id: 'season', ch: 1, title: _t('做出 3 颗橘子的菜'), gold: 50, items: { deer_mushroom: 4, ash_salt: 3 }, done: () => G.labStep() >= 3, next: () => toDish(G.labStep() < 2 ? ['deer_mushroom'] : SEASON), why: [
+      _t('味道合了，菜更好吃。绒菇爱咸。'),
+      _t('绒菇加盐，用火烤到「香熟」。做出 3 颗橘子，就能学新手法。')] },
     { id: 'crew', ch: 1, title: _t('请一位服务员'), gold: 150, done: () => hired('waiter'), next: () => toHire('waiter'), why: [
       _t('服务员端菜、收桌子，客人就不用一直等。'),
       _t('没有合适的人，就等下一批来应聘。')] },
-    { id: 'dish', ch: 1, title: _t('研究第一道自己的菜'), gold: 100, items: { blue_corn: 6, deer_mushroom: 6, ash_salt: 6 }, done: () => S().dishes.some(d => !d.isUR), next: () => toDish(), why: [
-      _t('收藏的菜谱之外，你也能自己研究新菜。玉米和绒菇已经备好了。'),
-      _t('加盐用火烤，变成「香熟」就停火。')] },
     { id: 'pot', ch: 1, title: _t('打造一口煮锅'), gold: 80, items: { ash_bamboo: 6, ash_salt: 3 }, done: () => S().unlockedUtensils.includes(POT), next: toPot, why: [
       _t('厨具越多，能做的菜越多。材料你已经有了。'),
       _t('打造煮锅，就能做水煮的菜。')] },
-    { id: 'soup', ch: 1, title: _t('做一道水煮菜'), gold: 120, items: { ash_bamboo: 6, ash_salt: 3 }, done: () => S().dishes.some(d => d.methods?.includes('boil')), next: () => toDish(SOUP, 'boil'), why: [
+    { id: 'soup', ch: 1, tale: 'diner', title: _t('做一道水煮菜'), gold: 920, energy: 4, items: { ash_bamboo: 6, ash_salt: 6, glow_spore_cap: 6, monster_loin: 4, crystal_crab: 3, rad_chili: 3 }, done: () => S().dishes.some(d => d.methods?.includes('boil')), next: () => toDish(SOUP, 'boil'), why: [
       _t('菜单越丰富，客人越容易点到喜欢的。'),
-      _t('竹笋加盐，手法换成「水煮炖煮」，慢慢加热。')], pack: { gold: 800, energy: 4, items: { monster_loin: 4, glow_spore_cap: 4, crystal_crab: 3, rad_chili: 3 } } },
+      _t('竹笋加盐，手法换成「水煮炖煮」，慢慢加热。')] },
+    // From here to level 5 it takes 45,000 gold: a few smaller things to reach on the way.
+    { id: 'star', ch: 1, title: _t('做出 4 颗橘子的菜'), gold: 300, done: () => S().dishes.some(d => !d.isUR && d.edibleStars > 3), next: () => toDish(CAP), why: [
+      _t('橘子越多，菜越好吃，也能卖得更贵。'),
+      _t('食材旁写着它的「喜欢」。荧光孢子伞爱咸、爱焦：加盐，用火烤。')] },
+    { id: 'cook', ch: 1, title: _t('把厨艺升到 3 级'), gold: 300, done: () => S().upgrades.chef > 2, next: () => toUpgrade('chef'), why: [
+      _t('有了厨师，升级厨艺更划算，每道菜都做得更快。'),
+      _t('客人等得短，评分就高。')] },
+    { id: 'earn', ch: 1, title: _t('卖菜赚到 10000 金币'), gold: 400, goal: 10000, count: () => n('earn_gold'), next: () => ['', _t('餐厅会自己营业，去忙别的也行')], why: [
+      _t('下一次扩建很贵，先存下第一笔。'),
+      _t('多做几道高分的菜，把旧的换下来。关掉游戏，餐厅也会继续赚。')] },
+    { id: 'floor4', ch: 1, title: _t('扩建到 5 级'), gold: 500, done: () => S().floor > 3, next: toFloor, why: [
+      _t('到了 5 级，就能加好友，去看别人的餐厅。'),
+      _t('一边存金币，一边去探险和培育，用更好的食材做菜。')], pack: { gold: 500, items: { titan_bone: 3, velvet_ear: 3, mutant_squid: 3 } } },
     { id: 'catch', ch: 2, title: _t('抓一份素材带回家'), gold: 100, done: () => n('teleport'), next: toHome, why: [
       _t('温室种不出来的食材，要出门去抓。'),
       _t('点「扫描」找裂隙，看准亮色区按「抓住！」，再「传送」回仓库。')] },
@@ -398,7 +418,8 @@
     { id: 'menu', aim: '#btnMenu', in: ['dish'], pages: [['', _t('「菜单设计」：研究新菜，也在这里定价。')]] },
     { id: 'sell', aim: '#btnMenu', in: ['sell'], pages: [['', _t('「菜单设计」：决定卖哪几道菜、卖多少钱。')]] },
     { id: 'pot', aim: '#btnLabAdd', in: ['dish'], pages: [['', _t('这是你的锅。先放进去的是主材，菜名跟着它。')]] },
-    { id: 'pick', aim: '[data-pick=*', in: ['dish'], pages: [['', _t('「余」是仓库里还有几份。')], ['', _t('「喜欢」是它合适的味道和口感。合得越多，菜越好吃。')]] },
+    { id: 'pick', aim: '[data-pick=*', in: ['dish'], pages: [['', _t('「余」是仓库里还有几份。')]] },
+    { id: 'likes', aim: '[data-pick=*', in: ['season'], when: () => G.labStep() > 1, pages: [['', _t('「喜欢」是它合适的味道。合上了，菜更好吃。')]] },
     { id: 'fire', aim: '#btnLabRun', in: ['dish'], pages: [['.pot-row', _t('开火以后，圆点往右走，食材越来越熟。')], ['.pot-row', _t('写着「香熟」就停火，再过去会烧焦。')], ['', _t('点一下开火，再点一下停火。烧焦了可以重来。')]] },
     { id: 'serve', aim: '#btnServeDish', in: ['dish'], pages: [['', _t('出菜以后就写进菜单，客人来了就能点。')]] },
     { id: 'quick', aim: '#grow-*', in: ['sow'], pages: [['', _t('速生作物 15 秒就熟，急用时种它。')]] },
@@ -435,6 +456,7 @@
   const me = () => { const n = S().bossSprite ?? 8; return n < 8 ? n : n + 8; };   // front views stand in rows 1 and 3
   const TABLE_AT = 0, STOVE = 4, GAS = 5, BOWL = 18, PACK = 19, COINS = 8, MEDAL = 9, ENERGY = 11;
   const SCENES = {
+    season: ['room', ['item', 'deer_mushroom', 46, 13, 10], ['item', 'ash_salt', 36, 31, 10], ['people', 'me', 92, 54, 3], ['furn', BOWL, 84, 82, 0]],
     dish: ['room', ['furn', STOVE, 105, 24, 4], ['people', 'me', 92, 47, 3], ['item', 'blue_corn', 40, 62, 8], ['item', 'deer_mushroom', 26, 74, 8], ['furn', BOWL, 70, 91, 0]],
     guest: ['room', ['act', 1, 88, 24, 6], ['furn', TABLE_AT, 88, 42, 0], ['act', 2, 88, 60, 6, 1], ['people', 3, 88, 86, 4, 1]],
     first: ['green', ['grow', 0, 74, 18, 4], ['grow', 2, 90, 46, 2], ['people', 'me', 88, 78, 3, 1]],
@@ -443,6 +465,10 @@
     pot: ['room', ['item', 'pot_bottom', 40, 15, 10], ['icon', 4, 66, 37, 6], ['book', 'u_boil_pot', 78, 64, 8], ['item', 'rust_plate', 40, 88, 10]],
     range: ['room', ['furn', GAS, 122, 34, -2], ['people', 'me', 92, 66, 3, 1], ['icon', 13, 44, 88, 12]],
     soup: ['room', ['item', 'ash_bamboo', 46, 14, 10], ['furn', GAS, 108, 38, -2], ['book', 'u_boil_pot', 40, 38, 58], ['act', 0, 94, 66, 3, 1], ['furn', BOWL, 70, 88, 0]],
+    star: ['room', ['item', 'glow_spore_cap', 46, 13, 10], ['item', 'ash_salt', 36, 31, 10], ['people', 'me', 92, 54, 3], ['furn', BOWL, 84, 82, 0]],
+    cook: ['room', ['furn', STOVE, 105, 18, 4], ['people', 0, 92, 44, 3], ['icon', 13, 48, 65, 14], ['furn', BOWL, 78, 86, 0]],
+    earn: ['room', ['people', 3, 88, 16, 4], ['furn', TABLE_AT, 88, 40, 0], ['people', 'me', 92, 66, 3, 1], ['icon', COINS, 62, 89, 8]],
+    floor4: ['sand', ['people', 1, 88, 14, 4], ['people', 'me', 92, 38, 3], ['furn', 16, 92, 66, 4], ['icon', COINS, 46, 89, 8]],
     moss: ['room', ['item', 'j_coconut_shell', 46, 16, 10], ['item', 'wet_mud', 44, 38, 8], ['people', 'me', 92, 66, 3, 1]],
     crew: ['sand', ['people', 7, 88, 24, 4, 1], ['act', 3, 88, 52, 6], ['people', 'me', 88, 80, 3, 1]],
     sell: ['room', ['furn', BOWL, 84, 22, 0], ['icon', COINS, 52, 50, 10], ['people', 'me', 92, 78, 3, 1]],
@@ -500,7 +526,7 @@
   };
   const mini = id => { const list = SCENES[id].slice(1), one = list[MINI[id] ?? 0]; return `<span class="quest-mini">${thing([one[0], one[1], 100, 50, 0])}</span>`; };
   // Which thing of a scene stands for the step in the list.
-  const MINI = { moss: 0, crew: 0, sell: 0, floor2: 2, floor3: 2, duel: 2, chest: 1, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, pantry: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
+  const MINI = { moss: 0, crew: 0, season: 0, sell: 0, floor2: 2, floor3: 2, duel: 2, chest: 1, dish: 0, guest: 0, spend: 2, first: 1, hire: 1, pot: 2, range: 0, soup: 2, upgrade: 0, pantry: 0, stock: 3, catch: 1, home: 2, gear: 0, boss: 2, skill: 0, slot: 0, daily: 0, floor: 4, table: 1, craft: 3, win: 0, haul: 0, sow: 1, reap: 1, fix: 0, level: 3, helper: 2, robot: 1, swap: 3 };
 
   // ---- The card
   // A reward: gold and energy first, then every thing in a row of its own, picture, name, number.
@@ -598,13 +624,14 @@
     if (CHAPTERS.every((_, ch) => over(ch))) g.done = true;
     G.cue('coin'); G.touch(); G.save(); G.hud();
     // The story of a finished set is told first, and the closing card follows it (story.js). Without a story to tell, the card comes at once.
+    if (s.tale) window.RIFT_STORY?.soon(s.tale);
     const closing = g.done ? () => openLast(s.ch) : s.pack ? () => openChapter(s.ch) : null;
     if (closing) { if (!window.RIFT_STORY?.before(s.ch, closing)) closing(); } else if (calm() && !reached(step())) openCard();
     tick();
   }
   // Burnt everything before a dish was made: a little more to try with.
   function refill() {
-    const foods = step().id === 'dish' ? FIRST : step().id === 'soup' ? SOUP : null;
+    const foods = step().id === 'dish' ? FIRST : step().id === 'season' ? SEASON : step().id === 'soup' ? SOUP : step().id === 'star' ? CAP : null;
     if (!foods || S().labDraft?.pot?.length || Object.keys(S().vault).some(id => S().vault[id] > 0 && D.ITEMS[id] && !D.isSpice(id) && D.ITEMS[id].cat !== 'junk')) return;
     G.gift(Object.fromEntries(foods.map((id, i) => [id, i ? 1 : 2]))); G.save();
     G.toast(_t`又找到一些「${name(foods[0])}」，再试一次`);
@@ -800,5 +827,5 @@
   // What the lessons (lessons.js) share with the main quest.
   const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toStock, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
   // The rows on the pages that list the quest: the quest itself, and the story of the diner beneath it (story.js).
-  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.categories?.() || window.RIFT_STORY?.row() || ''), over, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.categories?.() || window.RIFT_STORY?.row() || ''), over, past: id => { const s = STEPS.find(x => x.id === id); return at(s.ch) > SETS[s.ch].indexOf(s); }, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

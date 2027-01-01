@@ -287,8 +287,11 @@
     'workshop.pot': 'lab', 'workshop.pots': 'lab', 'workshop.pots2': 'lab', 'workshop.batch': 'staff', 'manage.hire': 'staff', 'manage.shift': 'staff', 'manage.both': 'staff', 'manage.crew': 'staff',
     ...Object.fromEntries(['map', 'fight', 'ar', 'chest', 'storage', 'trader', 'gear', 'codex', 'daily'].map(id => [id, 'trip'])) };
   // The pages do not show it at all. A task may need its own feature besides that of its topic.
-  const featureOf = t => [FEATURE_OF[t.id], FEATURE_OF[t.topic?.id]].find(f => f && G.featureOpen?.(f) === false), closed = t => !!featureOf(t);
-  const need = t => G.featureNeed(featureOf(t));
+  const featureOf = t => [FEATURE_OF[t.id], FEATURE_OF[t.topic?.id]].find(f => f && G.featureOpen?.(f) === false);
+  // A lab task waits for the step of the lab that it needs (D.LAB_STEPS).
+  const LAB_AT = { 'lab.star3': 2, 'lab.ways': 4, 'lab.star5': 4, 'lab.dark3': 5 };
+  const early = t => (G.labStep?.() ?? D.LAB_ALL) < (LAB_AT[t.id] || 0), closed = t => !!featureOf(t) || early(t);
+  const need = t => featureOf(t) ? G.featureNeed(featureOf(t)) : _t('做菜实验学到这一步后开放');
   const got = t => S().lessons.got.includes(t.id), reached = t => t.count() >= t.goal, ready = t => !got(t) && reached(t) && !closed(t);
   const shownTasks = () => ALL.filter(t => got(t) || !closed(t));
   const tasks = topic => topic.levels.flat(), full = list => list.every(got), taken = list => list.filter(got).length;
@@ -357,7 +360,7 @@
     if (closed(topic)) return void G.toast(need(topic));
     const list = tasks(topic).filter(t => !closed(t)), later = tasks(topic).length - list.length, many = list.filter(ready).length, on = current(), next = list.find(ready) || (on?.topic === topic ? on : list.find(t => !got(t)));
     Q.sheet(topic.art, _t`教程任务 · 已完成 ${taken(list)}/${list.length}`, topic.title, (news ? `<div class="lesson-news">✓ ${news}</div>` : '')
-      + topic.levels.map((tier, lv) => tier.every(closed) ? '' : `<section class="lesson-level"><h3><span>${LEVELS[lv].name}</span><small>${taken(tier)}/${tier.length}</small></h3><ul>${tier.filter(t => !closed(t)).map(rowOf).join('')}</ul>${levelLine(topic, lv)}</section>`).join('') + (later ? `<p class="exp-note">${_t`餐厅升级后，这里还会多 ${later} 项。`}</p>` : ''),
+      + topic.levels.map((tier, lv) => tier.every(closed) ? '' : `<section class="lesson-level"><h3><span>${LEVELS[lv].name}</span><small>${taken(tier)}/${tier.length}</small></h3><ul>${tier.filter(t => !closed(t)).map(rowOf).join('')}</ul>${levelLine(topic, lv)}</section>`).join('') + (later ? `<p class="exp-note">${topic.id === 'lab' ? _t`做菜实验学到新东西后，这里还会多 ${later} 项。` : _t`餐厅升级后，这里还会多 ${later} 项。`}</p>` : ''),
       many > 1 ? allKey(many) : next ? ready(next) ? _t`领取「${next.title}」` : _t`去做「${next.title}」` : _t('看别的功能'), many > 1 ? () => claimAll(topic) : next ? () => start(next) : () => openHub('', 'lessons'), on ? _t('先不做任务') : _t('关上'), () => openHub('', 'lessons'), on ? stop : Q.close);
     $('guideBody').querySelectorAll('[data-lesson]').forEach(b => { b.onclick = () => start(byId[b.dataset.lesson]); });
   }
