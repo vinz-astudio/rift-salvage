@@ -283,6 +283,8 @@ const flush = () => new Promise(r => setTimeout(r, 0));
     const src = fs.readFileSync('social.js', 'utf8'), words = src.match(/id: 'new-home'.*?text: _t\('(.*?)'\)/)[1].replaceAll('\\n', '\n'), box = { window: {} };
     vm.runInNewContext(fs.readFileSync('lang-en.js', 'utf8'), box);
     for (const text of [words, box.window.RIFT_EN[words]]) assert(text && text.length <= 400 && text.includes(new URL(html.match(/'(https:[^']+)' : ''/)[1]).hostname), 'longer letters are cut (addMail)');
+    const all = a.T.S().mail, n = a.T.unread('official'); a.T.S().mail = [{ id: 'new-home', tab: 'official', go: 'move', title: 'x', text: 'x', at: 1, read: false }, ...all];
+    assert.equal(a.T.unread('official'), n, 'brought along in the save, it is not counted at the new address'); a.T.S().mail = all;
     assert(/重新安装/.test(words) && /快捷方式/.test(words) && /if \(window\.RIFT_NEW_HOME\) LEAD\.move/.test(src));
   }
 

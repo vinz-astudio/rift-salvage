@@ -180,11 +180,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (m.tab === 'official') s.gone.push(m.id);          // official notices come back from the server otherwise
     s.mail = s.mail.filter(x => x !== m);
   }
-  function openAll(tab) { S().mail.forEach(m => { if (m.tab === tab) m.read = true; }); }
-  function clearTab(tab) { for (const m of S().mail.filter(x => x.tab === tab)) removeMail(m.id); }
+  function openAll(tab) { S().mail.forEach(m => { if (m.tab === tab && shown(m)) m.read = true; }); }
+  // The letter about the move travels to the new address inside the save. There it is neither shown nor counted, but kept: another device may still need it.
+  const shown = m => m.go !== 'move' || !!window.RIFT_NEW_HOME;
+  function clearTab(tab) { for (const m of S().mail.filter(x => x.tab === tab && shown(x))) removeMail(m.id); }
   const gmUnread = () => isGM() ? gmFeedback.filter(f => f.status === 'new').length : 0;
   const unread = tab => tab === 'feedback' ? gmUnread()
-    : S().mail.filter(m => (!tab || m.tab === tab) && !m.read).length + (tab ? 0 : gmUnread());
+    : S().mail.filter(m => (!tab || m.tab === tab) && !m.read && shown(m)).length + (tab ? 0 : gmUnread());
 
   // ---- Order limits: the sender's client is not trusted, so the diner checks every payment itself ----
   const DAY = 86400000, dayOf = ms => Math.floor((ms + R.dayShift) / DAY);
@@ -909,7 +911,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       });
       return;
     }
-    const list = S().mail.filter(m => m.tab === mailTab);
+    const list = S().mail.filter(m => m.tab === mailTab && shown(m));
     for (const m of list) [...(m.names || []), ...[...String(m.title).matchAll(/「([^」]+)」/g)].map(q => q[1])].forEach(n => _t.own?.(n));
     const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
