@@ -217,6 +217,9 @@ RiftCloud.ranks = {
     if (!row) return deleteDoc(ref);
     await runTransaction(db, async tx => {
       const snap = await tx.get(ref), old = snap.exists() ? snap.data() : null;
+      const oldAt = old?.at?.toMillis ? old.at.toMillis() : Number(old?.at) || 0;
+      const age = Date.now() - oldAt;
+      if (oldAt && age >= -5000 && age < 25000) return;   // respect firestore.rules 20s cooldown (+5s clock margin)
       if (old && Object.keys(row).every(k => JSON.stringify(row[k]) === JSON.stringify(old[k])) && SCORES.every(k => k in row || !(k in old))) return;
       const next = { ...row, uid: u.uid, at: serverTimestamp() };
       for (const k of SCORES) if (k in row) next[k + 'At'] = old && old[k] === row[k] ? old[k + 'At'] : serverTimestamp();
@@ -232,7 +235,12 @@ RiftCloud.ranks = {
   async eventPut(week, row) {
     const u = me(); if (!u) return;
     const ref = doc(db, 'weeks', String(week), 'damage', u.uid);
-    return row ? setDoc(ref, { ...row, uid: u.uid, scoreAt: serverTimestamp() }) : deleteDoc(ref);
+    if (!row) return deleteDoc(ref);
+    await runTransaction(db, async tx => {
+      const snap = await tx.get(ref), old = snap.exists() ? snap.data() : null;
+      if (old && Number(row.score) <= Number(old.score)) return;   // firestore.rules only allows strictly higher score
+      tx.set(ref, { ...row, uid: u.uid, scoreAt: serverTimestamp() });
+    });
   },
   async eventTop(week, n) { return rows(await getDocs(query(collection(db, 'weeks', String(week), 'damage'), orderBy('score', 'desc'), limit(n)))); },
   async eventOf(week, uids) {
