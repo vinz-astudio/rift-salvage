@@ -667,7 +667,7 @@
   function bring(el, app) {
     // A bar that lies over the list is only noticed while the thing is under it: what was found is kept, or it swings between two places.
     // A panel still sliding in takes its edges with it: wait for it.
-    const { v, sy, sx } = windowOf(el, app), at = sy ? sy.getBoundingClientRect().top : 0; if (Math.abs(at - slid) > 1) { slid = at; tries = 0; return false; } if (tries) { v.top = Math.max(v.top, edge.top); v.bottom = Math.min(v.bottom, edge.bottom); } edge = v;
+    const { v, sy, sx } = windowOf(el, app), at = sy ? sy.getBoundingClientRect().top : 0; if (Math.abs(at - slid) > 1) { slid = at; tries = 0; edge = null; return false; } if (tries && edge) { v.top = Math.max(v.top, edge.top); v.bottom = Math.min(v.bottom, edge.bottom); } edge = v;
     const b = el.getBoundingClientRect(), tall = v.bottom - v.top;
     let still = true;
     if (sy && (b.top < v.top + 5 || b.bottom > v.bottom - 5)) { const was = sy.scrollTop; sy.scrollTop += b.height + 12 > tall ? b.top - v.top - 6 : (b.top + b.bottom - v.top - v.bottom) / 2; if (Math.abs(sy.scrollTop - was) > 1) still = false; }

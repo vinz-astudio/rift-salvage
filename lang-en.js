@@ -3457,7 +3457,7 @@ window.RIFT_EN = {
   "在「指定订货 › 杂物」订「{0}」": "Order {0} under \"Order › Junk\"",
   "打造「{0}」": "Craft the {0}",
   "点右下角的「布置」": "Tap \"Decorate\" at the bottom right",
-  "点「出发巡航」，不花能源": "Tap \"Launch Cruise\". It is free",
+  "点「出发巡航」，不花能源": "Tap \"Launch Cruise\" (free)",
   "选一个想抓的": "Pick one to catch",
   "点一个 🌀 裂隙，把它转到中间": "Tap a 🌀 rift to turn towards it",
   "准星锁定了，点「进入裂隙」": "Locked on. Tap \"Enter Rift\"",
