@@ -165,7 +165,7 @@ const PRECACHE_URLS = [
   './art/story/thumb/page.webp', './art/story/thumb/paint.webp', './art/story/thumb/peach.webp', './art/story/thumb/plan.webp',
   './art/story/thumb/plates.webp', './art/story/thumb/puffer.webp', './art/story/thumb/return.webp', './art/story/thumb/rice.webp',
   './art/story/thumb/rumor.webp', './art/story/thumb/seeds.webp', './art/story/thumb/snow.webp', './art/story/thumb/sprout.webp',
-  './art/story/thumb/street.webp', './art/story/thumb/taste.webp', './art/story/thumb/water.webp',
+  './art/story/thumb/street.webp', './art/story/thumb/taste.webp', './art/story/thumb/trial.webp', './art/story/thumb/water.webp',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png'

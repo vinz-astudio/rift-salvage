@@ -12,7 +12,7 @@ const p = await open({ out, lang, ios: true, width: w, height: h, url, args: ['-
 let no = 0; const shot = k => p.shot('g' + String(++no).padStart(3, '0') + '-' + k.replace(/[^\w-]/g, '').slice(0, 30));
 const mouse = (type, [x, y]) => p.s('Input.dispatchTouchEvent', { type: { mousePressed: 'touchStart', mouseMoved: 'touchMove', mouseReleased: 'touchEnd' }[type], touchPoints: type === 'mouseReleased' ? [] : [{ x, y }] }), tap = async at => { await mouse('mousePressed', at); await sleep(50); await mouse('mouseReleased', at); };
 await p.click('btnEnterGame', 2500); await p.click('confirmBossLook', 700); await sleep(600);
-const sets = [...from].map(Number), KEYS = ['btnModeRest', 'btnModeRest', 'btnModeMap', 'btnFarm'], SIZE = [5, 5, 11, 13];
+const sets = [...from].map(Number), KEYS = ['btnModeRest', 'btnModeRest', 'btnModeMap', 'btnFarm'], SIZE = [5, 9, 11, 13];
 // Begun at a later set: a diner of the level that opens it, loaded again so that the gifts of its levels are handed out.
 if (sets[0]) { await js(`(() => { const s = RIFT_GAME.state; s.guide.at[0] = 5; s.floor = ${[0, 3, 2, 1][sets[0]]}; s.gold = 700; RIFT_GAME.save(); setTimeout(() => location.reload(), 50); })()`); await sleep(2500); await p.click('btnEnterGame', 2500); await sleep(600); }
 let set = sets.shift(); if (set) await js(`document.getElementById('${KEYS[set]}').click()`);
@@ -49,6 +49,8 @@ for (let i = 0; i < 2500 && Date.now() - t0 < 900000; i++) {
   if (['upgrade', 'floor', 'floor2', 'floor3', 'hire', 'crew', 'pot', 'helper', 'stock'].includes(s.at) && !s.ring && s.gold < 2500) { await js(`(() => { RIFT_GAME.state.gold = 2600; RIFT_GAME.hud(); })()`); await sleep(300); continue; }
   if (s.at === 'swap' && !s.ring) await js(`(() => { const s = RIFT_GAME.state; s.vault.p_rotten_leaf = Math.max(s.vault.p_rotten_leaf || 0, ...(s.swaps?.list || []).map(o => o.feed)); document.getElementById('closeFarm')?.click(); })()`);
   if (s.at === 'daily' && !s.ring) await js(`(() => { const q = RIFT_GAME.state.daily.quests[0]; q.prog = q.target; })()`);
+  if (s.at === 'earn') await js(`RIFT_GAME.state.guide.n.earn_gold = 10000`);
+  if (s.at === 'floor4' && s.gold < 45000) await js(`(() => { RIFT_GAME.state.gold = 46000; RIFT_GAME.hud(); })()`);
   if (['guest', 'floor'].includes(s.at) && !s.ring) await js(`(() => { for (let k = 0; k < 6; k++) __RIFT_TEST__.stepRestaurantTick(); })()`);   // the wait for guests, in fast motion
   if (s.ring) {
     if (s.aim === '#btnLabRun' && !await js(`!!document.querySelector('#btnLabRun.running')`)) { await tap(s.ring); await sleep(s.at === 'soup' ? 3700 : 850); if (!no || !seen.has('run' + s.at)) { seen.add('run' + s.at); } await tap(s.ring); }
