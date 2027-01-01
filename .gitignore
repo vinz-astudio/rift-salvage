@@ -1,3 +1,4 @@
 /docs/art/source/
 /docs/art/*.png
 __pycache__/
+/dist/

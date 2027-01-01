@@ -135,7 +135,7 @@ const focus = {
  'feedback.js':['feedback','controls']
 };
 const DOC_FILES = new Set(['README.md','AGENTS.md','CLAUDE.md','INDEX.md','.gitignore','music/CREDITS.md','fonts/OFL.txt']);
-const STANDALONE_TOOLS = new Set(['tools/pan-balance.cjs','tools/event-sim.cjs','tools/event-kits.cjs','tools/fun-sim.cjs','tools/i18n-keys.cjs','tools/build-bosses.cjs','tools/pull-feedback.mjs']);
+const STANDALONE_TOOLS = new Set(['tools/pan-balance.cjs','tools/event-sim.cjs','tools/event-kits.cjs','tools/fun-sim.cjs','tools/i18n-keys.cjs','tools/build-bosses.cjs','tools/pull-feedback.mjs','tools/site.mjs']);
 const ART_TESTS = ['tests/art.py','tests/angles.py','tests/art-consistency.py','tests/version.cjs'];
 const isArtFile = f => f.startsWith('art/') || f === 'art-sums.json' || f === 'icon-192.png' || f === 'icon-512.png'
  || /^tests\/(art|angles|art-consistency|footprint|pack)\.py$/.test(f)
