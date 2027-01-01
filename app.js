@@ -10873,13 +10873,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let seenUid = null, settledUid = null, syncing = null, syncTimer = null, lastTry = 0, lastPush = 0;
   const entered = () => !!$('coverScreen')?.classList.contains('hidden');
   // What to do with the account copy: 'push' ours over it, 'load' it, 'ask' the player, or 'keep' both as they are.
-  // Each write costs two of the 20,000 that are free per day for all players together. What the player did goes up
-  // at the next look, 45 seconds at most; what the diner earned by itself waits up to 5 minutes. Looking costs one read.
-  const IDLE_PUSH = 300000;
+  // Each write costs two of the 20,000 that are free per day for all players together. While the game stays open, what the
+  // player did goes up about every 3 minutes, what the diner earned by itself every 5; leaving and coming back send at once.
+  // Looking costs one read and comes every 90 seconds, so that a newer copy of another device is noticed well before the next write.
+  const LOOK = 90000, PLAY_PUSH = 170000, IDLE_PUSH = 300000;      // 170: the second look is due a little before 180 seconds
   function judgeCopy(copy, uid, idle) {
     if (!copy) return 'push';
     const own = sync.uid === uid, stamped = !!copy.rev && copy.revAt === copy.updatedAt;
-    if (own && copy.updatedAt === sync.at) return sync.played || (idle && Math.abs(Date.now() - lastPush) >= IDLE_PUSH) ? 'push' : 'keep';   // nobody wrote since
+    if (own && copy.updatedAt === sync.at) {                                     // nobody wrote since
+      const since = Math.abs(Date.now() - lastPush);
+      if (sync.played) return !idle || since >= PLAY_PUSH ? 'push' : 'keep';     // only the timer waits
+      return idle && since >= IDLE_PUSH ? 'push' : 'keep';
+    }
     if (stamped && sync.trying.includes(copy.rev)) return 'push';               // our own write, only its answer got lost
     // kin: every write since then was made on top of the copy we had. Older game versions write blindly and break this.
     const kin = own && stamped && !!copy.line && copy.line === sync.line;
@@ -10893,8 +10898,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     return { ...copy, state: full, summary: copy.summary || { gold: full.gold, rep: full.rep, exploreLv: full.exploreLv } };
   }
   // over: the account copy the player decided to replace.
-  // idle: also send what the diner earned by itself. A mere look, on opening or coming back, leaves the account copy alone.
+  // idle: the look of the timer. It also sends what the diner earned by itself, and lets what was played wait for its turn.
+  // A mere look, on opening or coming back, leaves an unplayed account copy alone and sends what was played at once.
+  let lazy = false;      // the exchange on its way is the timer's
   function syncNow(over = null, idle = false) {
+    // The timer's exchange may leave what was played for later: whoever cannot wait asks again after it.
+    if (syncing && lazy && !idle) return syncing.catch(() => null).then(() => syncNow(over));
+    if (!syncing) lazy = idle;
     return syncing ??= exchangeSave(over, idle).finally(() => { syncing = null; });
   }
   async function exchangeSave(over, idle) {
@@ -10907,7 +10917,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       copy => leaving || otherTab ? 'stop' : over && copy?.updatedAt === over.updatedAt ? 'push' : judgeCopy(copy, uid, idle));
     if (!out || out.verdict === 'stop' || leaving || otherTab || cloud.user?.uid !== uid) return null;
     const { verdict, copy, old } = out;
-    if (verdict === 'keep') { sync.trying = []; keepSync(); settle(uid, mail); return 'keep'; }
+    if (verdict === 'keep') {
+      sync.trying = []; keepSync();
+      settle(uid, sync.played ? [] : mail);      // what still waits may hold new mail: it stays on the server
+      if (sync.played) queueSync();
+      return 'keep';
+    }
     if (verdict === 'push') {
       lastPush = Date.now();
       // What another device earned while standing open gives way to what the player did here.
@@ -10938,7 +10953,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function queueSync() {
     if (syncTimer || pendingCloudConflict || !window.RiftCloud?.user || !entered()) return;
-    syncTimer = setTimeout(() => { syncTimer = null; syncNow(null, true).catch(() => null); }, Math.max(2500, 45000 - (Date.now() - lastTry)));
+    syncTimer = setTimeout(() => { syncTimer = null; syncNow(null, true).catch(() => null); }, Math.max(2500, LOOK - (Date.now() - lastTry)));
   }
   async function handlePostGoogleSignIn() {
     const cloud = window.RiftCloud;
@@ -10969,6 +10984,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (otherTab) { location.reload(); return; }
     if (pendingCloudConflict) askWhichSave(); else syncNow().catch(() => null);
   });
+  // A window that stayed in sight, as on a computer, looks again when the player turns to it.
+  window.addEventListener('focus', () => { if (!document.hidden && !pendingCloudConflict && Date.now() - lastTry > 10000) syncNow(null, true).catch(() => null); });
   // Only the diner itself counts as playing, not the cover and the settings.
   for (const kind of ['pointerdown', 'keydown']) document.addEventListener(kind, e => {
     if (leaving || otherTab || !entered() || e.target?.closest?.('#accountModal,#langModal,#helpModal')) return;

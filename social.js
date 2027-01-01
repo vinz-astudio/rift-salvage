@@ -121,7 +121,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
     // The excuse on the lips: an id of a boss of ours whose week may have come, never the words of the card. Older cards have none.
     const F = window.RIFT_FUN, excuse = F && F.lineOf(body.excuse) && F.came(body.excuse) ? body.excuse : '';
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), excuse, layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
+    return { uid, code: codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), excuse, layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -226,7 +226,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const m of list) {
       if (!m || !m.id || s.seen.includes(m.id) || typeof m.from !== 'string') continue;
       s.seen.push(m.id);
-      const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24), names = [who.name, dish].filter(Boolean);
+      const who = { uid: m.from, code: codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24), names = [who.name, dish].filter(Boolean);
       names.forEach(n => _t.own?.(n));
       // Mail sent before our last look was collected then, so an older date is false and must not open another day.
       const at = Math.max(Number(m.at) || Date.now(), s.polled || 0);
@@ -268,7 +268,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
     if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
-    boards.rest(); events.rest(); duel.rest(); goBack();
+    boards.rest(); events.rest(); restDuel(); goBack();
   });
   // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
   const guestSeen = new Set();
@@ -282,10 +282,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }));
     if (news) G.save();
   }
-  let polling = false, wasSynced = false;
+  let polling = false, wasSynced = false, polled = 0, dueled = 0;
+  // Each look at the duels costs reads of the free daily amount, and every sync asks: once in a while is enough.
+  function restDuel() {
+    if (!signedIn() || !G.synced || Date.now() - dueled < R.pollSec * 1000) return;
+    dueled = Date.now(); duel.rest();
+  }
   async function poll() {
     if (!signedIn() || polling || !G.synced) return;       // mail read into progress that is then replaced would be lost
-    polling = true;
+    polling = true; polled = Date.now();
     try {
       const asked = Date.now() - 600000, list = await api().inbox();   // ten minutes for clocks that differ
       if (!G.synced) return;
@@ -545,7 +550,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (code.length !== 8) { G.toast(_t('ID 是 8 位英文和数字')); return; }
     if (code === myCode()) { G.toast(_t('这是你自己的 ID')); return; }
     try {
-      const doc = await api().shopByCode(code);
+      const doc = await api().shopByCode(code, d => codeOf(d.uid || d.id) === code);
       if (!doc) { G.toast(_t('找不到这个 ID 的店长')); return; }
       await requestFriend({ uid: String(doc.uid || doc.id), code, name: clip(doc.name, 20) });
     } catch (err) { G.toast(_t('查找失败：') + (err?.message || _t('请稍后重试'))); }
@@ -1161,12 +1166,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (view === 'join' && now && !back) setBack(joinTo);        // the account of last time answered only now
     if (view === 'join' || now !== wasIn && ['friends', 'board', 'event', 'mail', 'move'].includes(view)) render();
     if (!now && visiting) leave();
-    if (!now) { wasSynced = false; waiting.clear(); }
+    if (!now) { wasSynced = false; waiting.clear(); dueled = 0; }
     wasIn = now;
   });
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
-  setInterval(() => { if (!document.hidden) duel.rest(); }, R.pollSec * 5000);
+  setInterval(() => { if (!document.hidden) restDuel(); }, R.pollSec * 1000);
+  document.addEventListener?.('visibilitychange', () => { if (!document.hidden && Date.now() - polled > 60000) poll(); });
   setInterval(() => { if (!document.hidden) { openCard(); sendLetters(); } }, 4000);
   setInterval(goBack, 700);              // after the page was loaded again: as soon as the player is inside
   setTimeout(pollNotices, 3000);

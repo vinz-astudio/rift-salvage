@@ -29,6 +29,7 @@ import {
   getCountFromServer,
   serverTimestamp
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyD3rBURzz6yEbcvOQh7NgoEh5jRr5iC_hU",
@@ -40,6 +41,10 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+// App Check: Firebase is told that a request comes from the game's own pages. Off while the key is empty.
+// The key is public (reCAPTCHA Enterprise, registered in the Firebase console for both addresses of the game).
+const APP_CHECK_KEY = '';
+if (APP_CHECK_KEY) try { initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(APP_CHECK_KEY), isTokenAutoRefreshEnabled: true }); } catch (err) { console.warn('App Check', err); }
 const auth = getAuth(app);
 const db = getFirestore(app);
 const provider = new GoogleAuthProvider();
@@ -153,6 +158,22 @@ const RiftCloud = {
 // message into another inbox under their own uid; only the owner reads and deletes it.
 const me = () => auth.currentUser || RiftCloud.user;
 const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
+// A new document for others, counted in the same write on the sender's own daily tally (sent/{uid}, firestore.rules).
+// Where the count is refused (rules not there yet, a clock far off) it is sent without, for as long as the rules allow that.
+async function addCounted(kind, path, data) {
+  const u = me(), ref = doc(collection(db, ...path)), tally = doc(db, 'sent', u.uid, 'kinds', kind);
+  try {
+    await runTransaction(db, async tx => {
+      const old = (await tx.get(tally)).data(), day = Math.floor((Date.now() + 28800000) / 86400000);
+      tx.set(tally, { day, n: old?.day === day ? old.n + 1 : 1, last: path.length > 1 ? path[1] + '/' + ref.id : ref.id, at: serverTimestamp() });
+      tx.set(ref, data);
+    });
+    return ref;
+  } catch (err) {
+    if (err?.code !== 'permission-denied') throw err;
+    return addDoc(collection(db, ...path), data);
+  }
+}
 RiftCloud.social = {
   // Some diners of the whole server. The ID of a player is spread evenly, so any starting point is as good as another.
   async randomShops(from, n) {
@@ -160,9 +181,10 @@ RiftCloud.social = {
     const list = await some(where('code', '>=', from), orderBy('code'), limit(n));
     return list.length < n ? [...list, ...await some(where('code', '<', from), orderBy('code'), limit(n - list.length))] : list;
   },
-  async shopByCode(code) {
-    const found = rows(await getDocs(query(collection(db, 'shops'), where('code', '==', String(code).toUpperCase()), limit(1))));
-    return found[0] || null;
+  // A card says its own code: fits(card) tells whose code it really is.
+  async shopByCode(code, fits) {
+    const found = rows(await getDocs(query(collection(db, 'shops'), where('code', '==', String(code).toUpperCase()), limit(10))));
+    return found.find(fits) || null;
   },
   async shop(uid) {
     const snap = await getDoc(doc(db, 'shops', uid));
@@ -170,7 +192,7 @@ RiftCloud.social = {
   },
   async send(toUid, msg) {
     const u = me(); if (!u) throw new Error(_t('未登录游戏账户'));
-    await addDoc(collection(db, 'inbox', toUid, 'msgs'), { ...msg, from: u.uid, at: Date.now() });
+    await addCounted('mail', ['inbox', toUid, 'msgs'], { ...msg, from: u.uid, at: Date.now() });
   },
   // The game copies new messages into the save, then drops them here.
   async inbox() {
@@ -192,7 +214,7 @@ RiftCloud.feedback = {
     const u = me(); if (!u) throw new Error(_t('未登录游戏账户'));
     const clean = {};
     for (const [k, v] of Object.entries(entry || {})) if (v !== undefined && v !== null && v !== '') clean[k] = v;
-    const ref = await addDoc(collection(db, 'feedback'), { ...clean, from: u.uid, status: 'new', at: serverTimestamp() });
+    const ref = await addCounted('feedback', ['feedback'], { ...clean, from: u.uid, status: 'new', at: serverTimestamp() });
     return { id: ref.id };
   },
   async list(n = 60) {
