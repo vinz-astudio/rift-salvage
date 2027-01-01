@@ -4235,3 +4235,13 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 
 /* The four keys over the street side by side on the narrowest phones. */
 @media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
+.web-page .web-go{display:flex;align-items:center;justify-content:center;box-sizing:border-box;text-decoration:none}
+.move-page{display:flex;flex-direction:column;gap:10px;flex:none;font-size:14px;line-height:1.5}
+.move-page>b{color:#ffe19e;font-size:19px;text-align:center;overflow-wrap:anywhere}
+.move-page p,.move-page ol{margin:0;padding:0}
+.move-page .install-step{list-style:none}.move-page .install-step>div{flex:1;min-width:0}
+.move-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}
+.move-keys .pill-btn{display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;white-space:normal}
+.move-page .move-say{margin-top:8px;color:#a9e6b8}
+.cover-screen:not(.hidden)~#socialModal{z-index:61}
+#socialModal:has(#socialTabs[data-page=move]) .help-btn{visibility:hidden}

@@ -38,9 +38,9 @@ const UA = {
   windows: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0.0.0 Safari/537.36',
   firefox: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0'
 };
-function show(device, { db = {}, language = 'zh-CN' } = {}) {
+function show(device, { db = {}, language = 'zh-CN', home } = {}) {
   const main = { querySelector: () => null }, root = { classList: { add() {} } };
-  const window = { RIFT_WEB: true, addEventListener() {} };
+  const window = { RIFT_WEB: true, RIFT_NEW_HOME: home, addEventListener() {} };
   if (/android|windows|wechat/.test(device)) window.onbeforeinstallprompt = null;
   const document = { createElement: () => main, documentElement: root, body: { append() {} } };
   vm.runInNewContext(page, { window, document, URLSearchParams, location: { search: '', origin: '', pathname: '/' }, localStorage: { getItem: k => db[k] ?? null, setItem() {}, removeItem() {} },
@@ -65,7 +65,19 @@ assert(show('ios', { db, language: 'en-US' }).includes('以前的进度'), 'a pl
 assert(!show('ios', { db: { rift_bistro_v7: JSON.stringify({ boxes: [[]], bossPicked: false, dishes: [] }) } }).includes('data-do="save"'), 'an unused save is no progress');
 assert(html.includes('id="btnCoverMove"') && html.includes('id="btnEnterGame"') && app.includes("$('btnCoverMove').onclick = pasteSave"));
 
-// 5. Nothing about installing is left in the game.
+// 5. The old address leads to the new one; progress has to be carried there on every device.
+const newHome = host => { const window = {}; vm.runInNewContext(gate, { window, navigator: {}, location: { hostname: host, search: '' }, sessionStorage: { getItem: () => null, setItem() {} } }); return window.RIFT_NEW_HOME; };
+const home = newHome('vinz-astudio.github.io');
+assert(/^https:\/\/[\w.-]+\/$/.test(home) && newHome(new URL(home).hostname) === '' && newHome('localhost') === '');
+for (const device of Object.keys(UA)) for (const language of ['zh-CN', 'en-US']) {
+  const moved = show(device, { db, home, language: 'zh-CN' }), fresh = show(device, { home, language });
+  assert(fresh.includes(`href="${home}"`) && !fresh.includes('data-do="get"') && !fresh.includes('install-step') && !/undefined/.test(fresh), device);
+  assert(moved.includes('data-do="save"') && moved.includes('要自己带过去') && !moved.includes('自动跟过去'), device);
+}
+// Cloudflare sends /index.html on to /: a stored redirect cannot answer for a page.
+assert(!/index\.html/.test(fs.readFileSync('sw.js', 'utf8')) && app.includes("fetch('./?newest'"));
+
+// 6. Nothing about installing is left in the game.
 assert(!html.includes('data-atab="install"') && !app.includes('beforeinstallprompt'));
 assert(fs.readFileSync('sw.js', 'utf8').includes('./install.js?v='));
 console.log('Install passed');

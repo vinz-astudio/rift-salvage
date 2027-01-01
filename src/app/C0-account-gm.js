@@ -17,7 +17,7 @@
     online.at = Date.now();
     if (online.state === 'failed') { online.state = 'asking'; paintVersion(); }
     try {
-      const page = await fetch('./index.html?newest', { cache: 'no-store' });
+      const page = await fetch('./?newest', { cache: 'no-store' });
       online.version = (await page.text()).match(/\/app\.js\?v=([\d.]+)/)[1];
       online.state = newerThan(online.version, VERSION) ? 'old' : 'newest';
     } catch { if (online.state !== 'old') online.state = 'failed'; }
@@ -144,6 +144,10 @@
         <button class="pill-btn" id="btnFit">${_t`底部补满：${screenFit.on ? _t('开') : _t('关')}`}</button>
       </div>
     `;
+    if (window.RIFT_NEW_HOME) {
+      body.insertAdjacentHTML('afterbegin', `<button class="pill-btn amber" id="btnNewHome">${_t('🏠 游戏搬到新地址了，点这里搬家')}</button>`);
+      $('btnNewHome').onclick = () => { closeAccountModal(); window.RIFT_SOCIAL?.open('move'); };
+    }
     const cloudBox = $('cloudSyncInner');
     if (pendingCloudConflict && cloud?.user) {
       const cSum = pendingCloudConflict.summary || {};

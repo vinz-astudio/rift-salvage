@@ -10586,7 +10586,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     online.at = Date.now();
     if (online.state === 'failed') { online.state = 'asking'; paintVersion(); }
     try {
-      const page = await fetch('./index.html?newest', { cache: 'no-store' });
+      const page = await fetch('./?newest', { cache: 'no-store' });
       online.version = (await page.text()).match(/\/app\.js\?v=([\d.]+)/)[1];
       online.state = newerThan(online.version, VERSION) ? 'old' : 'newest';
     } catch { if (online.state !== 'old') online.state = 'failed'; }
@@ -10713,6 +10713,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         <button class="pill-btn" id="btnFit">${_t`底部补满：${screenFit.on ? _t('开') : _t('关')}`}</button>
       </div>
     `;
+    if (window.RIFT_NEW_HOME) {
+      body.insertAdjacentHTML('afterbegin', `<button class="pill-btn amber" id="btnNewHome">${_t('🏠 游戏搬到新地址了，点这里搬家')}</button>`);
+      $('btnNewHome').onclick = () => { closeAccountModal(); window.RIFT_SOCIAL?.open('move'); };
+    }
     const cloudBox = $('cloudSyncInner');
     if (pendingCloudConflict && cloud?.user) {
       const cSum = pendingCloudConflict.summary || {};
@@ -11021,6 +11025,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     toast(_t('没有读到进度。请先回浏览器打开游戏网址，点「复制进度」，再回来点这里。'));
   }
   if ($('btnCoverMove')) $('btnCoverMove').onclick = pasteSave;
+  if ($('btnCoverNew')) { $('btnCoverNew').hidden = !window.RIFT_NEW_HOME; $('btnCoverNew').onclick = () => window.RIFT_SOCIAL?.open('move'); }
+  // For the move to the new address (social.js). True once the account holds everything up to this moment, also what the diner earned by itself.
+  async function syncAll() {
+    saveState(); markPlayed();
+    for (let i = 0; i < 3 && sync.played; i++) if (!['push', 'keep'].includes(await syncNow())) break;      // the first may have begun before the last tap
+    return !sync.played && !pendingCloudConflict;
+  }
+  const saveText = () => JSON.stringify({ version: 6.1, account: { nickname: localAccount.nickname || '' }, state: fullState() });      // what importSave reads
 
   let stopCoverAnim = P && P.drawCoverArt ? P.drawCoverArt($('coverCanvas')) : null;
   let restRenderer = null;
@@ -11397,7 +11409,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get fighting() { return mode === 'capture' || !!adventure?.busy?.(); },
     stake: stakeFame,
     account: () => localAccount, get gm() { return gmOn(); }, paintGM,
-    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
+    openStock, openGear() { if (editMode) setBuildMode(false); $('btnModeMap').click(); openDrawer('trip', 'store'); }, openAccount: openAccountModal, closeAccount: closeAccountModal, signIn: googleSignIn, syncAll, saveText, openLook: openBossLookModal, nameDiner: () => nameDiner(), fitSign,
     activeDishes: getActiveMenuDishes,
     getDarkDecor,
     save: saveState, note: noteGuide, noteBest, advanceDailyQuest,

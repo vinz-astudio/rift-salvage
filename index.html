@@ -20,6 +20,8 @@
       var app = navigator.standalone === true || is('standalone') || is('minimal-ui') || is('window-controls-overlay');
       // The app's window may report another mode later (full screen), so it is remembered for this window.
       try { if (app) sessionStorage.setItem('rift_app', '1'); else app = sessionStorage.getItem('rift_app') === '1'; } catch (e) {}
+      // The game moved: on the old address every player is led to the new one (install.js in a browser, social.js in the app).
+      window.RIFT_NEW_HOME = /\.github\.io$/.test(location.hostname) ? 'https://badlands-diner.pages.dev/' : '';
       window.RIFT_WEB = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname) ? /[?&]install\b/.test(location.search) : !app;
     })();
   </script>
@@ -49,6 +51,7 @@
           <button class="cover-google-btn" id="btnCoverGoogle">G 使用 Google 登录</button>
           <div class="cover-account-sub" id="coverAccountSub">游客进度只保存在这台设备 · 登录后自动同步</div>
           <button class="cover-move" id="btnCoverMove" hidden>以前在浏览器里玩过？带入旧进度</button>
+          <button class="cover-move" id="btnCoverNew" hidden>游戏搬到新地址了，点这里搬家</button>
         </div>
         <div class="cover-lang" id="coverLang"></div>
         <div class="cover-load" id="coverLoad" role="status" hidden><i></i><span></span></div>

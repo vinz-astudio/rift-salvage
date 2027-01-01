@@ -6,7 +6,6 @@ const MUSIC_CACHE = 'rift-music-v1';
 const ART_CACHE = 'rift-art-v1', isArt = path => /\/(art|fonts)\//.test(path);
 const PRECACHE_URLS = [
   './',
-  './index.html',
   './styles.css?v=14.37',
   './lang-en.js?v=14.37',
   './i18n.js?v=14.37',
@@ -254,6 +253,6 @@ self.addEventListener('fetch', event => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then(cached => cached || caches.match('./index.html')))
+      .catch(() => caches.match(event.request).then(cached => cached || caches.match('./')))
   );
 });
