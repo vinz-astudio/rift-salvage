@@ -1705,7 +1705,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function orderCost(id, bought = 0, qty = 1, all = bought, size = 1) { let sum = 0; for (let i = 0; i < qty; i++) sum += orderPrice(id, bought + i, all + i, size); return sum; }
   const DINER_TRADER = { gapMin: 6, firstMin: 2, chance: 1 / 240, waitSec: 15 };
   const SOCIAL = { learnAfter: 5, learnChance: 0.05, learnStep: 0.01, learnMax: 0.15, learnSlow: [1, 2.5, 5, 8, 12], learnSlowFrom: Date.UTC(2027, 0, 2, 4), reviewMax: 80, strollPool: 20,
-    mailKeep: 80, pollSec: 60, noticeSec: 1800,
+    mailKeep: 80, pollSec: 300, noticeSec: 1800,
     // Paid orders one player can place at one diner per day, and how far back late ones are counted.
     // Payer and diner must agree on the day, so it is the same everywhere: it starts at midnight UTC+8.
     ordersPerDay: 3, payBackDays: 30, dayShift: 8 * 3600000 };

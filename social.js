@@ -268,7 +268,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const safe = (e.detail?.mail || []).filter(id => waiting.delete(id));
     if (safe.length) api()?.dropInbox(safe).catch(() => null);
     if (!wasSynced) { wasSynced = true; poll(); checkGuests(); }
-    boards.rest(); events.rest(); duel.rest(); goBack();
+    boards.rest(); events.rest(); restDuel(); goBack();
   });
   // The popularity board counts guests who finished the main line. Their diner tells: it has the last floor.
   const guestSeen = new Set();
@@ -282,10 +282,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }));
     if (news) G.save();
   }
-  let polling = false, wasSynced = false;
+  let polling = false, wasSynced = false, polled = 0, dueled = 0;
+  // Each look at the duels costs reads of the free daily amount, and every sync asks: once in a while is enough.
+  function restDuel() {
+    if (!signedIn() || !G.synced || Date.now() - dueled < R.pollSec * 1000) return;
+    dueled = Date.now(); duel.rest();
+  }
   async function poll() {
     if (!signedIn() || polling || !G.synced) return;       // mail read into progress that is then replaced would be lost
-    polling = true;
+    polling = true; polled = Date.now();
     try {
       const asked = Date.now() - 600000, list = await api().inbox();   // ten minutes for clocks that differ
       if (!G.synced) return;
@@ -1119,12 +1124,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (view === 'join' && now && !back) setBack(joinTo);        // the account of last time answered only now
     if (view === 'join' || now !== wasIn && ['friends', 'board', 'event', 'mail'].includes(view)) render();
     if (!now && visiting) leave();
-    if (!now) { wasSynced = false; waiting.clear(); }
+    if (!now) { wasSynced = false; waiting.clear(); dueled = 0; }
     wasIn = now;
   });
   setInterval(() => { if (!document.hidden) poll(); }, R.pollSec * 1000);
   setInterval(() => { if (!document.hidden) pollNotices(); }, R.noticeSec * 1000);
-  setInterval(() => { if (!document.hidden) duel.rest(); }, R.pollSec * 5000);
+  setInterval(() => { if (!document.hidden) restDuel(); }, R.pollSec * 1000);
+  document.addEventListener?.('visibilitychange', () => { if (!document.hidden && Date.now() - polled > 60000) poll(); });
   setInterval(() => { if (!document.hidden) { openCard(); sendLetters(); } }, 4000);
   setInterval(goBack, 700);              // after the page was loaded again: as soon as the player is inside
   setTimeout(pollNotices, 3000);
