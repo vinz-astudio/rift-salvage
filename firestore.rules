@@ -6,6 +6,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
     function isOwner(uid) { return signedIn() && request.auth.uid == uid; }
+    function isGM() { return signedIn() && request.auth.uid == 'zU01NKs48odfReB31ONZ9d8Xytn2'; }
 
     // No dish sells above what the diner's reputation allows (getMaxAcceptablePrice in data.js). The game checks the dish's own price.
     function topPrice(uid) { return 28 + math.round(get(/databases/$(database)/documents/shops/$(uid)).data.rep * 1.9); }
@@ -232,6 +233,32 @@ service cloud.firestore {
     match /notices/{id} {
       allow read: if true;
       allow write: if false;
+    }
+
+    // Player feedback (social.js): Bug / Idea / Wish with optional compressed screenshot.
+    // Players can only create their own feedback; only GM (LZ39ZCVY) may read, mark status, or delete.
+    match /feedback/{id} {
+      allow read, delete: if isGM();
+      allow update: if isGM()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt'])
+        && request.resource.data.status in ['new', 'read', 'done'];
+      allow create: if signedIn() && !blocked(request.auth.uid)
+        && request.resource.data.keys().hasOnly(['kind', 'text', 'image', 'from', 'fromCode', 'fromName', 'diner', 'version', 'lang', 'floor', 'rep', 'ua', 'status', 'at'])
+        && request.resource.data.keys().hasAll(['kind', 'text', 'from', 'fromCode', 'fromName', 'version', 'lang', 'floor', 'rep', 'status', 'at'])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.kind in ['bug', 'idea', 'wish']
+        && request.resource.data.text is string && request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 500
+        && (!('image' in request.resource.data) || (request.resource.data.image is string && request.resource.data.image.size() <= 260000 && request.resource.data.image.matches('^data:image/(jpeg|webp|png);base64,[A-Za-z0-9+/=]+$')))
+        && request.resource.data.fromCode is string && request.resource.data.fromCode.size() == 8
+        && request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40
+        && (!('diner' in request.resource.data) || (request.resource.data.diner is string && request.resource.data.diner.size() <= 40))
+        && request.resource.data.version is string && request.resource.data.version.size() <= 16
+        && request.resource.data.lang in ['zh', 'en']
+        && request.resource.data.floor is int && request.resource.data.floor >= 0 && request.resource.data.floor <= 50
+        && request.resource.data.rep is int && request.resource.data.rep >= 0 && request.resource.data.rep <= 1000000000
+        && (!('ua' in request.resource.data) || (request.resource.data.ua is string && request.resource.data.ua.size() <= 120))
+        && request.resource.data.status == 'new'
+        && request.resource.data.at == request.time;
     }
   }
 }
