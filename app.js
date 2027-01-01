@@ -7419,45 +7419,60 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const tip = !state.ratings ? _t('评分看菜、满意度和装潢') : weak === 'dish' ? _t('评分里最弱的是菜：做星级更高的菜') : weak === 'happy' ? _t('评分里最弱的是满意度：别让客人等太久') : _t('评分里最弱的是装潢：摆上不同种类的家具');
     const showRatingHelp = initialKind => {
       const live = readRating(), ds = decorSum(), liveGoal = D.FAME.deserved(live.score);
+      const scaleStrip = [['🍊0', 0], ['🍊1', 10], ['🍊2', 20], ['🍊3', 28], ['🍊4', 36], ['🍊5', 43], ['🍊6', 50]]
+        .map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+      const tierRow = (cls, tag, text) => `<div class="rh-tier"><span class="rh-tag ${cls}">${tag}</span><span>${text}</span></div>`;
       const specs = {
         dish: {
           ico: '<i class="rh-ico dish"></i>', title: _t('菜品评分（满分 50）'),
-          now: _t`当前 ${Math.round(live.dish)} / 50（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
-          how: _t('取最近最多 300 位吃过菜的客人的平均得分。按菜名右边亮的 🍊 数量（可食星级）计分：🍊0=0 分、🍊1=10 分、🍊2=20 分、🍊3=28 分、🍊4=36 分、🍊5=43 分、🍊6=50 分。'),
+          scoreText: _t`当前 ${Math.round(live.dish)} / 50`,
+          meta: _t`近 ${live.n}/${D.FAME.guests} 客`,
+          pct: 100 * live.dish / 50,
+          howLead: _t('取最近 300 位吃过菜的客人平均分（按 🍊 可食星级）'),
+          howBody: `<div class="rh-scale">${scaleStrip}</div>`,
           tips: [
-            _t('在「菜品实验」配齐食材喜欢的味道和口感，做出 🍊 更多的菜（高稀有食材可达 🍊4～6）。'),
-            _t('在「菜单定价」暂停贩卖 🍊 少的菜，让客人尽量点高分菜。'),
-            _t('保持高 🍊 菜的食材充足，避免缺料断供。')
+            [_t('菜品实验'), _t('配齐喜欢的味道和口感，做出更高 🍊（高稀有可达 🍊4～6）')],
+            [_t('菜单定价'), _t('暂停贩卖低 🍊 菜，让客人尽量点高分菜')],
+            [_t('备足食材'), _t('保持高 🍊 菜不断供，避免缺料断供')]
           ]
         },
         happy: {
           ico: '<i class="rh-ico happy"></i>', title: _t('满意度评分（满分 30）'),
-          now: _t`当前 ${Math.round(live.happy)} / 30（统计最近 ${live.n}/${D.FAME.guests} 位客人）`,
-          how: _t('取最近最多 300 位客人的平均满意度。没有失误算完全满意（100%）；等位、上菜、结账任一太慢或菜/厨艺低于期待算半满意（50%）；失误 2 次以上、气走、没菜吃或中毒算 0%。'),
+          scoreText: _t`当前 ${Math.round(live.happy)} / 30`,
+          meta: _t`近 ${live.n}/${D.FAME.guests} 客`,
+          pct: 100 * live.happy / 30,
+          howLead: _t('取最近 300 位客人平均满意度'),
+          howBody: `<div class="rh-tiers">${tierRow('ok', '100%', _t('全程无失误'))}${tierRow('mid', '50%', _t('等位 / 上菜 / 结账慢一次，或菜与厨艺低于期待'))}${tierRow('bad', '0%', _t('失误 2 次以上、气走、没菜吃或中毒'))}</div>`,
           tips: [
-            _t('多摆餐桌、多请厨师和服务员，减少等位、上菜和结账耗时。'),
-            _t('升级下方「餐厅装潢」，并摆放减慢耐心消耗的家具或门面。'),
-            _t('在「菜单定价」开启「缺料自动停业」，避免客人点不到菜离开。'),
-            _t('安排高厨艺厨师上岗、卖与当前名声相称的高 🍊 菜，避免普通客人吃到带毒的菜。')
+            [_t('人手与座位'), _t('多摆餐桌、多请厨师和服务员，减少等待')],
+            [_t('减慢掉耐心'), _t('升级「餐厅装潢」，摆放减慢耐心消耗的家具或门面')],
+            [_t('缺料自动停业'), _t('在「菜单定价」开启，防止客人没菜吃离开')],
+            [_t('厨艺与菜品'), _t('高厨艺厨师上岗、卖高 🍊 菜，别给普通客上毒菜')]
           ]
         },
         decor: {
           ico: '<i class="rh-ico decor"></i>', title: _t('装潢评分（满分 20）'),
-          now: _t`当前 ${Math.round(live.decor)} / 20（全店装潢值 ${ds} / 40）`,
-          how: _t('每 2 点装潢值换 1 分，满 40 点即得 20 分满分。只看种类不看数量：同一种室内家具摆多件只算 1 次。'),
+          scoreText: _t`当前 ${Math.round(live.decor)} / 20`,
+          meta: _t`装潢值 ${ds} / 40`,
+          pct: 100 * live.decor / 20,
+          howLead: _t('每 2 点装潢值 = 1 分，满 40 点得 20 分（同种只算 1 次）'),
+          howBody: `<div class="rh-cmp"><div class="rh-cmp-col yes"><b>${_t('✓ 计分')}</b>${_t('标有「装潢 +N」的室内家具、复古拱门 (+1)、霓虹门楼 (+3)')}</div><div class="rh-cmp-col no"><b>${_t('✕ 不计分')}</b>${_t('墙面/地面/窗与挂饰、下方「餐厅装潢」升级')}</div></div>`,
           tips: [
-            _t('打开「布置餐厅」，摆放不同种类、标有「装潢 +N」的室内家具（摆设、餐桌、炉灶、地毯都算）。'),
-            _t('在「布置 → 门面」换成带装潢加成的门面（复古拱门 +1、霓虹门楼 +3）。'),
-            _t('扩建店面腾出更多格子，就能摆下更多种家具。'),
-            _t('注意：墙面/地面/窗与挂饰、带「暗黑客」的暗黑摆设，以及下方的「餐厅装潢」升级（减慢耐心消耗用）都不加装潢分。')
+            [_t('布置餐厅'), _t('摆放不同种类、带「装潢 +N」的室内家具（摆设/餐桌/炉灶/地毯）')],
+            [_t('更换门面'), _t('在「布置 → 门面」换上复古拱门 (+1) 或霓虹门楼 (+3)')],
+            [_t('扩建店面'), _t('腾出更多格子，摆下更多不同种类的家具')]
           ]
         }
       };
       let cur = specs[initialKind] ? initialKind : 'dish';
-      const foot = _t`总分（菜 50 + 满意度 30 + 装潢 20 = 100）决定「应得名声」（当前 ${state.rateHold > 0 ? '—' : D.money(liveGoal)}）。每位客人走后名声朝应得名声微调，下降每天最多 5%。`;
+      const foot = _t`总分 50+30+20=100 → 应得名声 ${state.rateHold > 0 ? '—' : D.money(liveGoal)}（每客微调，日降最多 5%）`;
       const panelHtml = k => {
         const s = specs[k];
-        return `<div class="rh-now">${s.now}</div><div class="rh-sec"><b>${_t('怎么评分')}</b><p>${s.how}</p></div><div class="rh-sec"><b>${_t('怎么提升')}</b><ul class="rh-list">${s.tips.map(t => `<li>${t}</li>`).join('')}</ul></div><div class="rh-foot">${foot}</div>`;
+        const pct = Math.max(0, Math.min(100, s.pct));
+        return `<div class="rh-now"><div class="rh-now-top"><b>${s.scoreText}</b><span>${s.meta}</span></div><div class="rh-bar" aria-hidden="true"><i style="width:${pct}%"></i></div></div>`
+          + `<div class="rh-box"><b class="rh-h">${_t('怎么评分')}</b><p class="rh-lead">${s.howLead}</p>${s.howBody}</div>`
+          + `<div class="rh-box"><b class="rh-h">${_t('怎么提升')}</b><ul class="rh-tips">${s.tips.map(([act, desc]) => `<li><span class="rh-act">${act}</span><span>${desc}</span></li>`).join('')}</ul></div>`
+          + `<div class="rh-foot">${foot}</div>`;
       };
       const tabs = [['dish', _t('菜')], ['happy', _t('满意度')], ['decor', _t('装潢')]];
       const tabsHtml = `<div class="rh-tabs" role="tablist">${tabs.map(([k, label]) => `<button type="button" class="rh-tab${k === cur ? ' on' : ''}" role="tab" aria-selected="${k === cur}" data-rh-tab="${k}">${label}</button>`).join('')}</div>`;
