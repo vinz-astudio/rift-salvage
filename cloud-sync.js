@@ -186,6 +186,26 @@ RiftCloud.social = {
   }
 };
 
+// Player feedback: players create into `feedback`; only GM reads, updates status, or deletes (firestore.rules).
+RiftCloud.feedback = {
+  async send(entry) {
+    const u = me(); if (!u) throw new Error(_t('未登录游戏账户'));
+    const clean = {};
+    for (const [k, v] of Object.entries(entry || {})) if (v !== undefined && v !== null && v !== '') clean[k] = v;
+    const ref = await addDoc(collection(db, 'feedback'), { ...clean, from: u.uid, status: 'new', at: serverTimestamp() });
+    return { id: ref.id };
+  },
+  async list(n = 60) {
+    const u = me(); if (!u) return [];
+    return rows(await getDocs(query(collection(db, 'feedback'), orderBy('at', 'desc'), limit(n))))
+      .map(d => ({ ...d, at: d.at?.toMillis?.() || Number(d.at) || 0, doneAt: d.doneAt?.toMillis?.() || Number(d.doneAt) || 0 }));
+  },
+  async mark(id, status) {
+    const u = me(); if (!u) throw new Error(_t('未登录游戏账户'));
+    await setDoc(doc(db, 'feedback', id), { status, doneAt: serverTimestamp() }, { merge: true });
+  }
+};
+
 // The boards (boards.js): one public line of scores per player, and the list of players taken off the boards.
 // Each score has the server's time of its last change beside it; the rules check both.
 const RANKS = collection(db, 'ranks'), SCORES = ['codex', 'fame', 'fans', 'bossh', 'boss2h', 'boss3h', 'boss4h', 'boss5h'];

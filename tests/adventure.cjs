@@ -258,7 +258,7 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
   // Crit chance grows with the combo: 5 % + 4 % per hit. A roll of .2 misses at 17 % (3 hits) and lands at 21 % (4 hits).
   b = S(); b.rng = () => .2; const rs = [1, 2, 3, 4].map(() => { const h = b.hp, r = b.press(true, false); return [r.crit, h - b.hp]; });
   assert.deepEqual(rs, [[false, 10], [false, 11], [false, 12], [true, 21]]);
-  // Meteor Star Pan: normal handR weapon with 3 reforge slots, active only when worn.
+  // Meteor Star Pan: normal handR weapon (pure attack 5) with 2 reforge slots, active only when worn.
   {
     const old = { seed: 12, equip: { handR: 'star_pan' }, presets: [{ no: 1, equip: { handR: 'star_pan' } }] };
     const migrated = A.normalize(old), reload = A.normalize(J(migrated));
@@ -267,13 +267,21 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     assert.equal(reload.equipBag.length, 0);
     assert.equal(reload.presets[0].equip.handR, 'star_pan');
     assert(reload.locked.includes('star_pan'));
-    assert.deepEqual(J(reload.panTraits), [null, null, null]);
+    assert.equal(D.PAN_SLOTS, 2);
+    assert.deepEqual(J(reload.panTraits), [null, null]);
     for (let weapon = 0; weapon <= 5; weapon++) {
       const stats = D.calcEquipStats(reload.equip, { weapon }, reload.equipBag, reload.panTraits);
-      assert.deepEqual([stats.dmg, stats.crit, stats.comboDmg], [D.tenth(Math.max(8.4, weapon * 2.1)), .06, .02]);
+      assert.deepEqual([stats.dmg, stats.crit, stats.comboDmg], [D.tenth(Math.max(5, weapon * 2.1)), 0, 0]);
     }
     const legacySingle = A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTrait: { key: 'dmg', value: 5.6 } });
-    assert.deepEqual(J(legacySingle.panTraits), [{ key: 'dmg', value: 5.6 }, null, null]);
+    assert.deepEqual(J(legacySingle.panTraits), [{ key: 'dmg', value: 5.6 }, null]);
+    // Old 3-slot saves keep the first 2 non-null unique traits in order.
+    assert.deepEqual(J(A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTraits: [{ key: 'dmg', value: 5.6 }, { key: 'guard', value: 1 }, { key: 'crit', value: .22 }] }).panTraits), [{ key: 'dmg', value: 5.6 }, { key: 'guard', value: 1 }]);
+    assert.deepEqual(J(A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTraits: [null, { key: 'guard', value: 1 }, { key: 'crit', value: .22 }] }).panTraits), [{ key: 'guard', value: 1 }, { key: 'crit', value: .22 }]);
+    assert.deepEqual(J(A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTraits: [{ key: 'dmg', value: 5.6 }, null, { key: 'crit', value: .22 }] }).panTraits), [{ key: 'dmg', value: 5.6 }, { key: 'crit', value: .22 }]);
+    assert.deepEqual(J(A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTraits: [null, null, { key: 'crit', value: .22 }] }).panTraits), [{ key: 'crit', value: .22 }, null]);
+    assert.equal(A.normalize({ seed: 5, sweepAuto: 3 }).sweepAuto, 3);
+    assert.equal(A.normalize({ seed: 5, sweepAuto: 99 }).sweepAuto, 0);
     const y = boot(), a = y.adv, t = y.T;
     a.gearInv = { arc_cutter: 1, scrap_helm: 1, star_cleaver: 1 };
     assert(!t.reforge('arc_cutter', 'dmg', 0));
@@ -287,22 +295,21 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     assert(!t.reforge('arc_cutter', 'dmg', 0));
     a.presets = [];
     assert(!t.reforge('arc_cutter', 'lives', 0));
+    assert(!t.reforge('arc_cutter', 'dmg', 2), 'slot index 2 no longer exists');
     const before = y.g.adventure.attackInfo().total;
     assert(t.reforge('arc_cutter', 'dmg', 0)); assert(!a.gearInv.arc_cutter);
     close(y.g.adventure.attackInfo().total, before + 5.6);
     assert(!t.reforge('star_cleaver', 'dmg', 1), 'cannot put same stat in another slot');
-    assert(t.reforge('scrap_helm', 'guard', 1));
-    assert.equal(y.g.adventure.fighter(100).guard, 1);
     const roll = { uid: 'test_pan', slot: 'head', baseId: 'scrap_helm', crit: .22, v: 2, rolled: true };
     a.equipBag = [roll]; a.equip.head = roll.uid;
-    assert(!t.reforge(roll.uid, 'crit', 2)); delete a.equip.head;
-    assert(t.reforge(roll.uid, 'crit', 2)); assert.equal(a.equipBag.length, 0);
-    assert.deepEqual(J(A.normalize(J(a)).panTraits), [{ key: 'dmg', value: 5.6 }, { key: 'guard', value: 1 }, { key: 'crit', value: .22 }]);
+    assert(!t.reforge(roll.uid, 'crit', 1)); delete a.equip.head;
+    assert(t.reforge(roll.uid, 'crit', 1)); assert.equal(a.equipBag.length, 0);
+    assert.deepEqual(J(A.normalize(J(a)).panTraits), [{ key: 'dmg', value: 5.6 }, { key: 'crit', value: .22 }]);
     // Unequipping star_pan disables its reforge traits until re-equipped.
     assert(t.unequipSlot('handR'));
-    assert.equal(y.g.adventure.fighter(100).guard, 0);
+    assert.equal(y.g.adventure.fighter(100).stats.crit, 0);
     assert(t.equipItem('star_pan'));
-    assert.equal(y.g.adventure.fighter(100).guard, 1);
+    close(y.g.adventure.fighter(100).stats.crit, .22);
     // Gear page layout order, collapsible top sticky bonus strip, cap badges, and pan entry.
     t.gearPick = 'handR';
     y.g.adventure.renderEquip(y.get('tabTrip'), 'gear');
@@ -311,6 +318,17 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     assert(gearHtml.indexOf('gear-bonus-sticky') < gearHtml.indexOf('gear-doll'));
     assert(gearHtml.indexOf('gear-bonus-sticky') < gearHtml.indexOf('id="gearPick"'));
     assert(gearHtml.includes('data-pan') && gearHtml.includes('data-open-pan'));
+    // panPanel renders scrollable donor cards with filter pills and NO data-pan-item dropdown.
+    a.gearInv = { star_cleaver: 1, scrap_helm: 1 };
+    const donorListEl = { innerHTML: '', querySelectorAll: () => [] };
+    const optionsEl = { replaceChildren: noop, appendChild: noop, scrollIntoView: noop };
+    const panBox = { innerHTML: '', open: true, ontoggle: null, scrollIntoView: noop,
+      querySelector: sel => sel === '.pan-donor-list' ? donorListEl : sel === '.pan-options' ? optionsEl : null,
+      querySelectorAll: () => [] };
+    t.panPanel({ querySelector: sel => sel === '[data-pan]' ? panBox : null }, f => f);
+    assert(panBox.innerHTML.includes('pan-filter-bar') && panBox.innerHTML.includes('pan-donor-list') && !panBox.innerHTML.includes('data-pan-item'), 'uses card list, not dropdown');
+    assert(panBox.innerHTML.includes('共 2 个回锅槽') && donorListEl.innerHTML.includes('pan-donor-item') && donorListEl.innerHTML.includes('stat-chips'), 'renders full stat chips on donor cards');
+    a.gearInv = {};
     // Cap badges for crit >= 0.60 and multi >= 0.45.
     a.equipBag = [{ uid: 'cap_test', slot: 'acc1', baseId: 'battery_charm', crit: .62, multi: .48, v: 2, rolled: true }];
     a.equip.acc1 = 'cap_test';
@@ -802,7 +820,7 @@ console.log('Boss records passed: the time goes with the best rating');
   const y = boot(db), a = y.adv, s = y.g.state, A = y.A, B = A.BOSSES, D = y.g.D, lv = 3;
   const key = (i, g) => A.bossKey(B[i].key, g), at = (i, g) => B[i].grades[g], open = (st, i, g) => A.sweepOpen(st, at(i, g));
   const J = JSON.stringify;   // values from the game live in another vm context: compare them as text
-  assert.equal(J(A.SWEEP), J({ energy: 2, most: 50 })); assert.equal(A.SWEEP.need, undefined, 'no rating is asked for any more: one win by hand opens it'); assert.equal(A.SWEEP.energy, 2 * A.BOSS_ENERGY);
+  assert.equal(J(A.SWEEP), J({ energy: 2, most: 50, gearChance: 0.25, gearDownChance: 0.5 })); assert.equal(A.SWEEP.need, undefined, 'no rating is asked for any more: one win by hand opens it'); assert.equal(A.SWEEP.energy, 2 * A.BOSS_ENERGY);
   // The rating table is the one rateBattle pays by, and the rating itself is unchanged.
   assert.deepEqual(['SSS', 'SS', 'S', 'A', 'B', 'C'].map(r => A.RATING_MULT[r]), [2.2, 1.8, 1.4, 1, .75, .55]);
   const par = { elapsedSec: 1, maxCombo: 25, hits: 10, boss: true, par: 60 };
@@ -858,7 +876,7 @@ console.log('Boss records passed: the time goes with the best rating');
 
   // Paid: two energy each, the best rating's pay times the number, nothing written down. The row key opens the picker, advKey0 pays, advKey1 cancels.
   const sweepAt = (i, g, r, energy = 12, dice = null, runs = 1) => {   // dice: what Math.random says during the paying tap only; runs: stepped up with the + key
-    s.bestTimes = { [key(i, g)]: 50 }; s.bestGrades = { [key(i, g)]: r }; pick(i, g); s.energy = energy; a.equipBag = []; a.newGear = [];
+    s.bestTimes = { [key(i, g)]: 50 }; s.bestGrades = { [key(i, g)]: r }; pick(i, g); s.energy = energy; a.equipBag = []; a.newGear = []; a.sweepAuto = 0;
     const boss = at(i, g), pay = A.sweepPay(lv, boss, r, runs), had = { gold: s.gold, bxp: a.bxp || 0, xp: s.exploreXp }, same = still(), vault0 = { ...s.vault };
     wait(); press(); assert(y.T.card.settle && y.T.card.title === '批量速战' && s.energy === energy, 'the row key only asks');
     for (let k = 1; k < runs; k++) y.get('sweepMore' + i).onclick();
@@ -869,54 +887,101 @@ console.log('Boss records passed: the time goes with the best rating');
     const strayed = finds(vault0, boss, it => gap(it.tier));
     assert.equal(s.energy, energy - 2 * runs, 'two energy each'); assert(y.T.card.settle && y.T.card.title === '速战完成' && !y.g.adventure.busy());
     assert.equal(finds(vault0, boss), pay.count, 'the count'); assert(finds(vault0, boss, it => it.cat === boss.cat) >= pay.own - strayed, 'own kind'); assert.equal(s.gold - had.gold, pay.gold); assert.equal((a.bxp || 0) - had.bxp, pay.battle); assert.equal(s.exploreXp - had.xp, pay.explore);
-    assert.equal(a.equipBag.length, pay.gear, 'gear: the pieces of two fights at that rating, times the number (the bag was empty and stays under 60)');
-    for (const eq of a.equipBag) assert(boss.gear.includes(eq.tier) && a.newGear.includes(eq.uid), 'a tier of that difficulty, marked new');
-    const best = a.equipBag.filter(eq => eq.tier === boss.gear[1]).length;
-    if (r === 'SSS' || dice === 0) assert.equal(best, pay.gear, 'all of the best tier, as by hand'); else if (dice !== null) assert.equal(best, dice < (A.GEAR_BEST[r] || 0) ? pay.gear : 0, 'the odds of a fight by hand');
+    if (dice === 0) {
+      assert.equal(a.equipBag.length, pay.gear, 'dice=0: every roll slot drops');
+      for (const eq of a.equipBag) assert(eq.tier === Math.max(1, boss.gear[1] - 1) && a.newGear.includes(eq.uid), 'dice=0: downgraded 1 tier (min 1), marked new');
+    } else if (dice !== null && dice >= A.SWEEP.gearChance) {
+      assert.equal(a.equipBag.length, 0, 'dice>=gearChance: no gear drops');
+    } else {
+      assert(a.equipBag.length <= pay.gear, 'at most pay.gear pieces');
+      for (const eq of a.equipBag) assert(eq.tier >= Math.max(1, boss.gear[0] - 1) && eq.tier <= boss.gear[1] && a.newGear.includes(eq.uid), 'valid tier range');
+    }
     assert.equal(still(), same, 'no record, honor, quest or find'); assert.equal(y.get('advCard').cls.has('settle'), true);
     return { boss, card: y.T.card, pay };
   };
   for (let i = 0; i < B.length; i++) for (let g = 0; g < 4; g++) {
-    const { boss, card, pay } = sweepAt(i, g, g < 3 ? 'A' : 'S', 12);
+    const { boss, card, pay } = sweepAt(i, g, g < 3 ? 'A' : 'S', 12, 0);
     assert(card.text.includes(boss.name + ' · ' + boss.gradeName) && card.text.includes(`rating-badge grade-${g < 3 ? 'A' : 'S'}`) && card.text.includes('速战 1 次') && card.text.includes('战斗经验 +' + pay.battle) && card.text.includes('战利品已存入仓库') && !card.text.includes('NEW RECORD'));
     assert.equal(card.text.includes('金币 +' + pay.gold), true); assert.equal(card.text.includes('gear-drop-box'), g === 3, 'gear only from S up');
     y.get('advKey1').onclick();
   }
-  // Gear: six of the best tier at SSS (two fights of three), whatever the dice say, as by hand. SS four, S two.
-  for (const roll of [0, .5, .999]) for (const [i, g] of [[0, 0], [2, 2], [3, 3]]) { const { card } = sweepAt(i, g, 'SSS', 12, roll); assert.equal(card.text.split('class="gear-drop-pic"').length - 1, 6, 'six pieces (four and up come as one list)'); y.get('advKey1').onclick(); }
-  for (const [r, n] of [['SS', 4], ['S', 2]]) for (const roll of [0, .24, .26, .49, .51, .999]) { const { card } = sweepAt(0, 0, r, 12, roll); assert.equal(card.text.split('class="gear-drop-pic"').length - 1, n, r); y.get('advKey1').onclick(); }
+  // Quick-win gear: 25% drop chance per slot and 50% downgrade one tier (floor 1).
+  for (const [i, g] of [[0, 0], [2, 2], [3, 3]]) {
+    const { card } = sweepAt(i, g, 'SSS', 12, 0);
+    assert.equal(card.text.split('class="gear-drop-pic"').length - 1, 6, 'dice=0 drops all 6 slots');
+    y.get('advKey1').onclick();
+  }
+  for (const roll of [.25, .5, .999]) {
+    const { card } = sweepAt(0, 0, 'SSS', 12, roll);
+    assert.equal(card.text.split('class="gear-drop-pic"').length - 1, 0, 'roll=' + roll + ' drops 0 gear');
+    y.get('advKey1').onclick();
+  }
+  // Distribution check: sweepGear drops at ~25% and downgrades one tier at ~50%.
+  {
+    const boss = at(2, 2); // grades[2] -> gear [3, 4]
+    const drops = y.g.adventure.test.sweepGear(boss, 'SSS', 2000);
+    const rate = drops.length / 2000, down = drops.filter(d => d.tier === 3).length / drops.length;
+    assert(rate > .20 && rate < .30, 'expected ~25% drop rate, got ' + rate);
+    assert(down > .40 && down < .60, 'expected ~50% tier downgrade rate, got ' + down);
+  }
+  // Auto-salvage: sweepAuto=5 turns all quick-win drops into materials; sweepAuto=2 keeps tier > 2 and salvages tier <= 2.
+  {
+    s.bestTimes = { [key(0, 2)]: 50 }; s.bestGrades = { [key(0, 2)]: 'SSS' }; pick(0, 2); s.energy = 12; a.equipBag = []; a.newGear = [];
+    a.sweepAuto = 5;
+    wait(); press(); wait(); y.rnd(0); y.get('advKey0').onclick(); y.rnd(null);
+    assert.equal(a.equipBag.length, 0, 'sweepAuto=5 keeps 0 gear');
+    assert(y.T.card.text.includes('已自动拆解 6 件 → '), y.T.card.text);
+    y.get('advKey1').onclick();
+    // Mixed tiers via sweepAuto=2 (keep > 2, salvage <= 2): grade 1 boss gear [2,3] at SSS downgraded with dice=0 -> tier 2 (salvaged!)
+    s.bestTimes = { [key(0, 1)]: 50 }; s.bestGrades = { [key(0, 1)]: 'SSS' }; pick(0, 1); s.energy = 12; a.equipBag = []; a.sweepAuto = 2;
+    wait(); press(); wait(); y.rnd(0); y.get('advKey0').onclick(); y.rnd(null);
+    assert.equal(a.equipBag.length, 0, 'downgraded T3->T2 salvaged when sweepAuto=2');
+    assert(y.T.card.text.includes('已自动拆解 6 件 → '));
+    y.get('advKey1').onclick();
+    // Grade 2 boss gear [3,4] at SSS downgraded with dice=0 -> tier 3 (kept when sweepAuto=2!)
+    s.bestTimes = { [key(0, 2)]: 50 }; s.bestGrades = { [key(0, 2)]: 'SSS' }; pick(0, 2); s.energy = 12; a.equipBag = []; a.sweepAuto = 2;
+    wait(); press(); wait(); y.rnd(0); y.get('advKey0').onclick(); y.rnd(null);
+    assert.equal(a.equipBag.length, 6, 'downgraded T4->T3 kept when sweepAuto=2');
+    assert(!y.T.card.text.includes('已自动拆解'));
+    y.get('advKey1').onclick();
+    a.sweepAuto = 0;
+  }
   // The picker: starts at 1 on the current boss, the stepper stops at both ends, 全部 +1 and 清空 work, cancel costs nothing and shows no result.
   { s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'S' }; pick(0, 0); s.energy = 5; a.equipBag = []; wait(); const was = still(), gold = s.gold, vault = total(); press();
     const card = y.T.card, n = () => y.get('sweepCnt0').textContent;
-    assert(card.settle && card.title === '批量速战' && card.text.includes('共 1 次（1 位首领）') && card.text.includes('2 场素材和金币') && card.text.includes('1 场经验') && card.text.includes('2 件装备'), 'starts at one');
+    assert(card.settle && card.title === '批量速战' && card.text.includes('共 1 次（1 位首领）') && card.text.includes('2 场素材和金币') && card.text.includes('1 场经验') && card.text.includes('装备最多 2 件（25%/件）'), 'starts at one');
+    assert(card.text.includes('data-sweep-auto="0"') && card.text.includes('data-sweep-auto="5"'), 'auto-salvage pills rendered');
     assert.equal(J(card.keys.map(k => k[0].replace(/<[^>]*>/g, ''))), J(['开始速战2', '取消'])); assert(card.keys[0][0].includes('<em><i class="coin energy"></i>2</em>'));
     assert(!y.get('sweepLess0').disabled && !y.get('sweepMore0').disabled && !y.get('sweepAllPlus').disabled, 'can go down to 0 or up to 2');
     const kept = y.get('sweepMore0').onclick; y.get('sweepMore0').onclick(); assert.equal(n(), '2'); assert(y.T.card === card, 'a step does not redraw the card'); assert(y.get('sweepMore0').disabled && y.get('sweepAllPlus').disabled && !y.get('sweepLess0').disabled, 'five energy pay two at most');
-    y.get('sweepMore0').onclick(); assert.equal(n(), '2'); assert(y.get('sweepSum').textContent.includes('共 2 次') && y.get('sweepSum').textContent.includes('4 场素材和金币') && y.get('sweepSum').textContent.includes('2 场经验') && y.get('sweepSum').textContent.includes('4 件装备') && y.T.card.keys[0][0].includes('>4</em>'), 'text and key follow the number');
+    y.get('sweepMore0').onclick(); assert.equal(n(), '2'); assert(y.get('sweepSum').textContent.includes('共 2 次') && y.get('sweepSum').textContent.includes('4 场素材和金币') && y.get('sweepSum').textContent.includes('2 场经验') && y.get('sweepSum').textContent.includes('装备最多 4 件（25%/件）') && y.T.card.keys[0][0].includes('>4</em>'), 'text and key follow the number');
     // What a quick win gives up, before the player confirms: a table whose numbers come from the constants, the same at every count.
     { const table = t => (t.match(/<table class="sweep-vs">[\s\S]*<\/table>/) || [''])[0], vs = table(card.text), cells = r => (vs.match(new RegExp(`<th scope="row">${r}</th><td>(.*?)</td><td[^>]*>(.*?)</td>`)) || []).slice(1);
       const coin = n => `<i class="coin energy"></i>${n}`, half = Math.round(100 * A.BOSS_ENERGY / A.SWEEP.energy) + '%';
+      const gearPct = Math.round(100 * A.SWEEP.gearChance) + '%', downPct = Math.round(100 * A.SWEEP.gearDownChance) + '%';
       assert(vs && vs.includes('>亲手打<') && vs.includes('>速战<'), 'two columns: by hand, quick');
       assert.equal(J(cells('一次花的能源')), J([coin(A.BOSS_ENERGY), coin(A.SWEEP.energy)]), 'energy: 1 against 2, from the constants');
       assert.equal(J(cells('评级')), J(['这一场的', '历来最高']), 'the rating is the best ever');
-      assert.equal(J(cells('素材、金币、装备')), J(['100%', '100%']), 'materials, gold and gear per energy are the same');
+      assert.equal(J(cells('素材、金币')), J(['100%', '100%']), 'materials and gold per energy are the same');
+      assert.equal(J(cells('装备数量')), J(['100%', gearPct]), 'gear drop rate: 25%');
+      assert.equal(J(cells('装备品质')), J(['按最高评级', `${downPct} 降一档`]), 'gear downgrade rate: 50%');
       assert.equal(half, '50%'); assert.equal(J(cells('经验')), J(['100%', half]), 'experience: half per energy');
       assert.equal(J(cells('奇珍')), J(['有机会', '没有']), 'no rares'); assert.equal(J(cells('成绩、排行、勋章、每日任务')), J(['计入', '不计']));
       assert(!/\d/.test(vs.replace(/<tr><th scope="row">一次花的能源.*?<\/tr>/, '').replace(/<[^>]*>/g, '').replace(/\d+%/g, '')), 'no number typed in the words');
       y.get('sweepMore0').onclick(); assert.equal(table(card.text), vs, 'the table does not change with the count'); y.get('sweepLess0').onclick(); assert.equal(table(card.text), vs);
       const b0 = at(0, 0), one = A.sweepPay(lv, b0, 'S'), hand = A.bossPay(lv, b0, A.RATING_MULT.S);
-      assert.equal(one.gold / A.SWEEP.energy, hand.gold / A.BOSS_ENERGY); assert.equal(one.battle / A.SWEEP.energy, hand.battle / A.BOSS_ENERGY / 2); assert.equal(one.gear / A.SWEEP.energy, A.RATING_GEAR.S / A.BOSS_ENERGY); assert.equal(one.count / A.SWEEP.energy, hand.count / A.BOSS_ENERGY);
+      assert.equal(one.gold / A.SWEEP.energy, hand.gold / A.BOSS_ENERGY); assert.equal(one.battle / A.SWEEP.energy, hand.battle / A.BOSS_ENERGY / 2); assert.equal(one.gear * A.SWEEP.gearChance / A.SWEEP.energy, A.RATING_GEAR.S * A.SWEEP.gearChance / A.BOSS_ENERGY); assert.equal(one.count / A.SWEEP.energy, hand.count / A.BOSS_ENERGY);
       const css = fs.readFileSync('styles.css', 'utf8'); assert(/\.sweep-vs \{[^}]*table-layout:fixed/.test(css), 'fixed table');
-      const helpText = fs.readFileSync('help.js', 'utf8'); assert(helpText.includes('机率与亲手打相同') && helpText.includes('不出奇珍') && helpText.includes('每日任务') && helpText.includes('经验只给一场') && helpText.includes('最高纪录'), 'the boss help tells the same losses and the rating rule'); }
+      const helpText = fs.readFileSync('help.js', 'utf8'); assert(helpText.includes('25% 的几率掉落') && helpText.includes('50% 几率降一档品质') && helpText.includes('自动拆成素材') && helpText.includes('不出奇珍') && helpText.includes('每日任务') && helpText.includes('经验只给一场') && helpText.includes('最高纪录'), 'the boss help tells the same losses and the rating rule'); }
     assert.equal(n(), '1'); assert(!y.get('sweepLess0').disabled && !y.get('sweepMore0').disabled);
     y.get('sweepClear').onclick(); assert.equal(n(), '0'); assert(y.get('advKey0').disabled && y.get('sweepClear').disabled);
     y.get('sweepAllPlus').onclick(); assert.equal(n(), '1'); assert.equal(y.get('sweepMore0').onclick, kept);
     assert.equal(s.energy, 5); y.get('advKey1').onclick(); assert(!y.T.card && s.energy === 5 && s.gold === gold && total() === vault && still() === was && (a.equipBag || []).length === 0, 'cancel costs nothing');
     // 50 at most in one go, however much energy there is.
     s.energy = 400; wait(); press(); for (let k = 1; k < 55; k++) y.get('sweepMore0').onclick(); assert.equal(y.get('sweepCnt0').textContent, '50'); assert(y.T.card.keys[0][0].includes('>100</em>')); y.get('advKey1').onclick(); assert.equal(s.energy, 400); }
-  // Several at once: energy, count, own, gold, both experiences, all pieces of gear, the same as single ones together.
-  for (const roll of [null, 0]) for (const [i, g, r, n] of [[0, 0, 'SSS', 4], [1, 1, 'SS', 5], [3, 3, 'S', 7], [2, 2, 'A', 9]]) {
-    const { boss, card, pay } = sweepAt(i, g, r, 40, roll, n);
+  // Several at once: energy, count, own, gold, both experiences, all pieces of gear (with dice=0), the same as single ones together.
+  for (const [i, g, r, n] of [[0, 0, 'SSS', 4], [1, 1, 'SS', 5], [3, 3, 'S', 7], [2, 2, 'A', 9]]) {
+    const { boss, card, pay } = sweepAt(i, g, r, 40, 0, n);
     assert(card.text.includes(`速战 ${n} 次`) && card.text.includes(`rating-badge grade-${r}`) && card.text.includes('金币 +' + pay.gold) && card.text.includes('战斗经验 +' + pay.battle) && card.text.includes('战利品已存入仓库'));
     assert.equal(pay.gear, n * 2 * A.RATING_GEAR[r]); assert.equal(card.text.includes('gear-drop-box'), pay.gear > 0);
     assert.equal(card.text.includes('gear-list'), pay.gear > 3, 'more than 3 pieces: one box'); if (pay.gear > 3) assert(card.text.includes(`装备 ×${pay.gear}`) && card.text.split('<span role="img"').length - 1 === pay.gear && !card.text.includes('class="gear-drop-box"'), 'a picture per piece, no stats');
@@ -929,8 +994,8 @@ console.log('Boss records passed: the time goes with the best rating');
   // The energy does not cover the same number again: Done alone.
   { const { card } = sweepAt(0, 0, 'A', 20, null, 7); assert.equal(J(card.keys.map(k => k[0])), J(['完成']), '6 left, 14 needed'); y.get('advKey0').onclick(); assert(!y.T.card); }
   // Same as single ones, played: five at once and five times one end in the same energy, gold, experience and count.
-  { const run = n => { const e0 = s.energy = 30, g0 = s.gold, b0 = a.bxp || 0, x0 = s.exploreXp, v0 = { ...s.vault }; a.equipBag = [];
-      for (let k = 0; k < (n === 1 ? 5 : 1); k++) { s.bestTimes = { [key(0, 1)]: 50 }; s.bestGrades = { [key(0, 1)]: 'SS' }; pick(0, 1); wait(); press(); for (let j = 1; j < (n === 1 ? 1 : 5); j++) y.get('sweepMore0').onclick(); wait(); y.get('advKey0').onclick(); y.get('advKey1').onclick(); }
+  { const run = n => { const e0 = s.energy = 30, g0 = s.gold, b0 = a.bxp || 0, x0 = s.exploreXp, v0 = { ...s.vault }; a.equipBag = []; a.sweepAuto = 0;
+      for (let k = 0; k < (n === 1 ? 5 : 1); k++) { s.bestTimes = { [key(0, 1)]: 50 }; s.bestGrades = { [key(0, 1)]: 'SS' }; pick(0, 1); wait(); press(); for (let j = 1; j < (n === 1 ? 1 : 5); j++) y.get('sweepMore0').onclick(); wait(); y.rnd(0); y.get('advKey0').onclick(); y.rnd(null); y.get('advKey1').onclick(); }
       return J([e0 - s.energy, s.gold - g0, (a.bxp || 0) - b0, s.exploreXp - x0, finds(v0, at(0, 1)), a.equipBag.length]); };
     assert.equal(run(5), run(1), 'five at once = five by one'); }
   // The result card: a golden second sweep, the energy in the key, and a plain Done. A double tap pays once.
@@ -969,7 +1034,7 @@ console.log('Boss records passed: the time goes with the best rating');
     assert(y.get('sweepSum').textContent.includes('共 4 次（2 位首领）'), y.get('sweepSum').textContent);
     const p0 = A.sweepPay(lv, at(0, 0), 'A', 2), p2 = A.sweepPay(lv, at(2, 2), 'SSS', 2);
     const had = { gold: s.gold, bxp: a.bxp || 0, xp: s.exploreXp }, vault0 = { ...s.vault };
-    wait(); y.get('advKey0').onclick();
+    wait(); y.rnd(0); y.get('advKey0').onclick(); y.rnd(null);
     assert.equal(s.energy, 12, '4 runs * 2 energy = 8 energy spent');
     assert(y.T.card.settle && y.T.card.title === '速战完成');
     assert(y.T.card.text.includes('sweep-done-chip') && y.T.card.text.includes('熔炉巨像 · 简单 · A ×2') && y.T.card.text.includes('裂隙魔花 · 困难 · SSS ×2'), 'settlement lists all bosses');
@@ -979,7 +1044,7 @@ console.log('Boss records passed: the time goes with the best rating');
     assert.equal(a.equipBag.length, p0.gear + p2.gear);
     // Repeat exact batch via 再速战.
     assert(y.T.card.keys[0][0].includes('再速战') && y.T.card.keys[0][0].includes('>8</em>'));
-    wait(); y.get('advKey0').onclick();
+    wait(); y.rnd(0); y.get('advKey0').onclick(); y.rnd(null);
     assert.equal(s.energy, 4, 'repeated batch spends another 8 energy');
     assert.equal(a.equipBag.length, 2 * (p0.gear + p2.gear));
     y.get('advKey0').onclick();
@@ -997,7 +1062,9 @@ console.log('Boss records passed: the time goes with the best rating');
   { const C = v => JSON.parse(JSON.stringify(v)), bag = (n, tier = 1) => Array.from({ length: n }, () => D.rollRandomEquip(1, tier, tier)), boss = at(0, 0), T = y.g.adventure.test, plain = () => y.T.card.text.replace(/<[^>]*>/g, '');
     s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: 'SSS' }; pick(0, 0); s.energy = 40; a.gearInv = { iron_shovel: 9 }; a.equipBag = bag(80); a.gearWait = []; a.locked = []; a.newGear = []; a.presets = [];
     a.equip = { [a.equipBag[0].slot]: a.equipBag[0].uid }; assert.equal(T.gearCount(), 88);
-    wait(); press(); for (let k = 1; k < 4; k++) y.get('sweepMore0').onclick(); wait(); const parts = a.equipBag.map(e => e.uid); y.get('advKey0').onclick();
+    wait(); press(); for (let k = 1; k < 4; k++) y.get('sweepMore0').onclick(); wait(); const parts = a.equipBag.map(e => e.uid);
+    const origRoll = D.rollRandomEquip; let uidSeq = 0; D.rollRandomEquip = (...args) => ({ ...origRoll(...args), uid: 'eq_wait_' + (++uidSeq) });
+    y.rnd(0); y.get('advKey0').onclick(); y.rnd(null); D.rollRandomEquip = origRoll;
     assert.equal(T.gearCount(), 99); assert.equal(a.gearWait.length, 13, '24 fell, 11 found a place'); assert(parts.every(u => a.equipBag.some(e => e.uid === u)), 'nothing held is taken apart'); assert(a.gearWait.every(e => !a.newGear.includes(e.uid)));
     assert(plain().includes('有 13 件先放在「待整理」') && y.T.card.keys[0][0] === '去整理' && !y.T.card.keys.some(k => String(k[0]).includes('再速战')));
     assert.deepEqual(J(A.normalize(C(a)).gearWait), J(a.gearWait), 'they are in the save'); assert.equal(A.normalize({ ...C(a), gearWait: [C(a.equipBag[3]), null, 7, { uid: 'x', baseId: 'gone' }] }).gearWait.length, 0, 'no copies, nothing broken');
@@ -1021,7 +1088,9 @@ console.log('Boss records passed: the time goes with the best rating');
   { const state = () => JSON.parse(db[SAVE]), snap = sv => ({ energy: sv.energy, mat: [sv.vault || {}, sv.adv.loot || {}].flatMap(Object.entries).reduce((n, [id, v]) => n + v / (D.ITEMS[id] ? D.yieldOf(id, at(0, 0).yield) : 1), 0), gold: sv.gold + (sv.adv.gold || 0), bag: (sv.adv.equipBag || []).length + (sv.adv.gearWait || []).length, bxp: sv.adv.bxp || 0, xp: sv.exploreXp });
     for (const bag of [0, 95]) {
       const boss = at(0, 0), n = 5, r = 'SSS'; s.bestTimes = { [key(0, 0)]: 50 }; s.bestGrades = { [key(0, 0)]: r }; pick(0, 0); s.energy = 30; a.equipBag = Array.from({ length: bag }, () => D.rollRandomEquip(1, 1, 1)); a.gearWait = []; a.locked = []; wait(); press(); for (let k = 1; k < n; k++) y.get('sweepMore0').onclick(); wait(); y.g.saveState();
-      const before = snap(state()), pay = A.sweepPay(lv, boss, r, n); writes.length = 0; y.get('advKey0').onclick();
+      const before = snap(state()), pay = A.sweepPay(lv, boss, r, n); writes.length = 0;
+      const origRoll = D.rollRandomEquip; let uidSeq = 0; D.rollRandomEquip = (...args) => ({ ...origRoll(...args), uid: 'eq_atom_' + (++uidSeq) });
+      y.rnd(0); y.get('advKey0').onclick(); y.rnd(null); D.rollRandomEquip = origRoll;
       const saves = writes.filter(([k]) => k === SAVE).map(([, v]) => snap(JSON.parse(v)));
       assert(saves.length >= 1, 'it saves'); let paid = 0;
       for (const sv of saves) {
