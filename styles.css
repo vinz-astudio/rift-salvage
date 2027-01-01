@@ -4212,13 +4212,16 @@ button.quest-line{cursor:pointer}
 .quest-offer p{text-align:left}
 .ask-card.quest-offer .ask-icon{width:70px;height:70px;margin-top:-52px;line-height:0} .quest-say{display:block;margin-bottom:6px}
 
+/* Short screens: the departure card tightens so the quests fit above its sticky key. */
+@media (max-height:620px) { .cruise-card { padding: 10px 12px; gap: 6px; } .cruise-card h3 { font-size: 17px; } .cruise-quests { gap: 3px; margin: 0; } .cruise-quests .quest-line { min-height: 40px; padding: 2px 8px; } }
+
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
    Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
    that sticks out by a pixel (a turning pointer, a rounded width, a pop-up) then lets a finger drag it, and it springs back on release.
    The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
    Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
-.ar-quest-list, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
+.ar-quest-list, .cruise-card, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
 .farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list, .pan-donor-list {
   overflow-x:hidden; overscroll-behavior-x:none;
 }
@@ -4230,5 +4233,3 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 
 /* The four keys over the street side by side on the narrowest phones. */
 @media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
-/* Short screens: the departure card tightens so the quests fit above its sticky key. */
-@media (max-height:620px) { .cruise-card { padding: 10px 12px; gap: 6px; } .cruise-card h3 { font-size: 17px; } .cruise-quests { gap: 3px; margin: 0; } .cruise-quests .quest-line { min-height: 40px; padding: 2px 8px; } }
