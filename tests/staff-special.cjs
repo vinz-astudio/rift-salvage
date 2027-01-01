@@ -72,7 +72,7 @@ const ids = D.SPECIAL_STAFF.map(k => k.id);
   assert.equal(state.staffMarket.list.length, 7); assert.equal(special.length, 1); assert(['buy', 'door'].includes(special[0].perk));
   const k = D.SPECIAL_STAFF.find(x => x.id === special[0].perk), role = special[0].role;
   assert.equal(special[0].name, k.name); assert.equal(special[0].spriteId, k.look[role]); assert.equal(role, k.roles[0]); assert.equal(special[0].trait, '特');
-  assert.equal(special[0].wage, D.staffWage(role, special[0].skill, 1.3)); assert(special[0].skill <= 5, 'the same limit as the others');
+  assert.equal(special[0].wage, D.staffWage(role, special[0].skill, 1.3)); assert(special[0].skill <= D.talentCap(4), 'the same limit as the others');
   assert(String(special[0].id).startsWith('spc_'), 'the name is never changed by the old-save fix for names');
   for (const lv of [3, 5, 6, 9]) {
     level(lv);
