@@ -592,7 +592,7 @@
     logClose();
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
     draft = null; clearUndo();
-    if (on && openWindow) closeDrawer();
+    if (on && windowUp()) closeDrawer();
     editMode = on; buildPick = null; buildTab = BUILD_TABS[0][0];
     $('app').classList.toggle('building', on);
     $('buildPanel').hidden = !on; liftSheet(false);

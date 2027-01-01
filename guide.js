@@ -24,7 +24,7 @@
     if (page && G.page !== page) return [`[data-page="${win}:${page}"]`, _t`点上面的「${pageName}」`];
     return null;
   }
-  const leaveWindow = () => G.editMode ? ['#btnBuildDone', _t('先点「完成」，收起布置')] : G.window ? ['#closeDrawer', _t('先关上这个窗口')] : null;
+  const leaveWindow = () => G.editMode ? ['#btnBuildDone', _t('先点「完成」，收起布置')] : G.covered ? ['#closeDrawer', _t('先关上这个窗口')] : null;
   // A recipe that was given or found is off the menu at first, and with nothing on the menu no guest ever comes.
   const onSale = () => S().dishes.some(d => S().menu[d.id]?.active), hired = role => S().staff.some(x => x.role === role);
   const short = cost => _t`还差 ${D.money(Math.max(0, cost - Math.floor(S().gold)))} 金币，客人结账就有`;
@@ -136,7 +136,7 @@
     if (G.mainMode === 'ar' && S().ambush) return has('#fight') ? ['#fight', _t('遇到袭击了！点「迎战」，或「逃离」')] : ['', _t('遇到袭击了！')];
     if (G.editMode) return leaveWindow();
     if (!['hub', 'map', 'ar'].includes(G.mainMode)) return toScene('btnModeMap', TRIP);
-    if (G.window) return leaveWindow();
+    if (G.covered) return leaveWindow();
     if (G.mainMode !== 'ar') return ['#expedition', S().cruiseActive ? _t('点「继续巡航」') : _t('点「巡航探索」的「出发」')];
     if (!S().cruiseActive) return ['#btnDepartCruise', _t('点「出发巡航」，不花能源')];
     return null;
@@ -237,7 +237,7 @@
     return has(key) ? [key, _t('点新学的技能，放进格子')] : ['[data-slotpick="0"]', _t('点「增减技能」')];
   }
   function toDaily() {
-    if (G.window && G.window !== 'daily') return leaveWindow();   // its key lies under the open window
+    if (G.covered && G.window !== 'daily') return leaveWindow();   // its key lies under the open window
     const list = S().daily.quests.map((q, i) => ({ q, i })).filter(({ q }) => !q.claimed), ready = list.find(({ q }) => q.prog >= q.target);
     if (ready) return toPage('rest', 'btnDaily', 'daily', '', _t('每日')) || [`[data-dq="${ready.i}"]`, _t('点「领取」')];
     const near = list.sort((a, b) => b.q.prog / b.q.target - a.q.prog / a.q.target)[0];
@@ -424,7 +424,7 @@
     { id: 'serve', aim: '#btnServeDish', in: ['dish'], pages: [['', _t('出菜以后就写进菜单，客人来了就能点。')]] },
     { id: 'quick', aim: '#grow-*', in: ['sow'], pages: [['', _t('速生作物 15 秒就熟，急用时种它。')]] },
     { id: 'sow', aim: '#grow-*', in: ['fix'], pages: [['', _t('这里写着能收几份、要种多久、用什么养料。')], ['', _t('关掉游戏，它也会继续长。')]] },
-    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.window, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('客人满意，评分就高，名声跟着涨。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
+    { id: 'guest', aim: '', in: ['guest'], when: () => G.mainMode === 'rest' && !G.covered, pages: [['#goldTop', _t('客人吃完会付金币，加在这里。')], ['#repTop', _t('客人满意，评分就高，名声跟着涨。名声越高，客人越多。')], ['', _t('关掉游戏，餐厅也会继续营业，只是比较慢。')]] },
     { id: 'box', aim: '#btnAddCol', pages: [['', _t`箱子越宽，一次带回家的越多，一样只用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
     { id: 'hire', aim: '[data-hire=*', pages: [['@.candidate', _t('厨师做菜，服务员端菜和收桌子。')], ['@.candidate', _t('签约费只付一次，日薪每小时付一次。')], ['@.candidate', _t('付不出日薪，忠诚会下降，降到零就离职。')]] },
     { id: 'tools', aim: '[data-make=*', pages: [['@.card-row', _t('每件厨具都带来新的手法，能做出新的菜。')], ['@.card-row', _t('下面是要用的材料：绿色够了，红色还缺。')]] },

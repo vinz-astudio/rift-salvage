@@ -1268,7 +1268,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // Food as it was cooked and plated (plating.js), standing where the plain bowl would. The bowl is for a picture that is not ready.
     const PLATE = 82;
     function food(plate, x, y, empty) {
-      const pic = plate && global.Plating?.mini(plate.dish, plate.methods, PLATE, empty);
+      // Zoomed in, the small picture would be stretched to a blur: one as fine as the closest view is painted instead.
+      const mini = S => plate && global.Plating?.mini(plate.dish, plate.methods, S, empty);
+      const pic = (zoom > fit * 1.15 && mini(Math.round(PLATE * SCALE * MOST / Math.min(2, global.devicePixelRatio || 1)))) || mini(PLATE);
       if (pic) c.drawImage(pic, x - PLATE / 2, y - PLATE * .93, PLATE, PLATE); else item(BOWL, x, y);
     }
     function picture(id,rot) {

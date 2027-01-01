@@ -12,8 +12,8 @@
     if (farmClock != null) { clearInterval(farmClock); farmClock = null; }
     $('farmView').style.display = m === 'farm' ? 'flex' : 'none';
     if (m === 'farm') { farmOpen = -1; refreshSwaps(); drawFarm(); farmClock = setInterval(tickFarm, 1000); }
-    $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
-    restRenderer?.active?.(m === 'rest');
+    $('restaurantView').style.display = m === 'rest' || wide ? 'flex' : 'none';
+    restRenderer?.active?.(m === 'rest' || wide);
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
     const field = m === 'hub' || m === 'map';
@@ -46,6 +46,36 @@
       }
     }
     else { stopCamera(); updateLensHud(); }
+    fillRight();
+  }
+
+  // ---- Two columns: a computer with a wide window (styles.css, html.wide) ----
+  // The diner stays open on the left. Everything else is on the right, and with the diner in front that side shows its running.
+  function fillRight() {
+    if (wide) queueMicrotask(() => { if (wide && mainMode === 'rest' && !openWindow) openDrawer('rest'); });
+  }
+  const WIDE = window.matchMedia?.('(min-width: 1100px) and (min-height: 560px)');
+  // The keys at the foot lie over the right column and the furniture list under the left one: the page is told their heights.
+  if (window.ResizeObserver) {
+    const dock = $('bottomDock'), bar = $('guideBar'), build = $('buildPanel'), root = document.documentElement;
+    const sizes = new ResizeObserver(() => {
+      root.style.setProperty('--foot', dock.offsetHeight + 'px');
+      root.style.setProperty('--dock', dock.offsetHeight + bar.offsetHeight + 'px');
+      root.style.setProperty('--build', build.offsetHeight + 'px');
+      root.style.setProperty('--col', Math.min(430, $('app').offsetWidth / 2) + 'px');
+    });
+    for (const el of [dock, bar, build, $('app')]) sizes.observe(el, { box: 'border-box' });
+  }
+  function seatColumns() {
+    const on = !!(window.RIFT_DESKTOP && WIDE?.matches);
+    if (on === wide) return;
+    wide = on;
+    document.documentElement.classList.toggle('wide', wide);
+    if (!wide && openWindow === 'rest') closeDrawer(false);
+    $('restaurantView').style.display = dinerSeen() ? 'flex' : 'none';
+    restRenderer?.active?.(dinerSeen());
+    markWindow(openWindow);
+    fillRight();
   }
 
   // One key per window: it opens, switches and, pressed again, closes. pages: [tab, pane, draw]
@@ -61,7 +91,7 @@
   };
   function markWindow(win) {
     openWindow = win; if (win) logClose();
-    $('app').classList.toggle('has-window', !!win);
+    $('app').classList.toggle('has-window', windowUp());
     for (const [id, { key }] of Object.entries(WINDOWS)) { $(key).classList.toggle('open', id === win); $(key).setAttribute('aria-expanded', String(id === win)); }
   }
   // Draws the open window at its current tab.
@@ -116,6 +146,7 @@
       updateLensHud();
       if (mode === 'holes') renderRiftHolesLoop();
     }
+    fillRight();
   }
   $('scan4').onclick = () => specialScan(4);
   $('scan5').onclick = () => specialScan(5);

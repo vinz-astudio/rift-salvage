@@ -214,7 +214,7 @@
   }
   function questSaid(key) { if (QU && !state.quests.said.includes(key)) { state.quests.said.push(key); saveState(); } }
   // Nothing else is on the screen that the player has to answer.
-  const questCalm = () => $('coverScreen').classList.contains('hidden') && mainMode === 'rest' && !openWindow && !editMode && !visitScene && mode !== 'capture' && !adventure.busy()
+  const questCalm = () => $('coverScreen').classList.contains('hidden') && mainMode === 'rest' && !windowUp() && !editMode && !visitScene && mode !== 'capture' && !adventure.busy()
     && $('awayCard').hidden !== false && !document.querySelector('.merchant-modal.open,.ask-modal.open') && !window.RIFT_STORY?.busy() && !restRenderer?.telling;
   function offerQuest() {
     const id = Object.keys(state.quests.ask).find(x => QU.byId[x] && state.quests.ask[x].card);

@@ -188,7 +188,7 @@
       paintTraderCall();
       return;
     }
-    if (!featureOpen('trip') || !live || activeMerchant || openWindow || Date.now() < nextTraderAt || Math.random() >= D.DINER_TRADER.chance) return;
+    if (!featureOpen('trip') || !live || activeMerchant || windowUp() || Date.now() < nextTraderAt || Math.random() >= D.DINER_TRADER.chance) return;
     const type = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const lv = 1 + Math.floor(Math.random() * Math.max(1, Math.min(D.MERCHANT_LEVELS.length, state.exploreLv || 1)));
     dinerTrader = { uid: 'trader' + Date.now(), type, lv, left: D.DINER_TRADER.waitSec };
@@ -198,7 +198,7 @@
   function paintTraderCall() {
     const box = $('traderCall');
     if (!box) return;
-    box.hidden = !dinerTrader || mainMode !== 'rest' || editMode || !!visitScene;
+    box.hidden = !dinerTrader || !dinerSeen() || editMode || !!visitScene;
     if (!dinerTrader) return;
     const { type, lv, left } = dinerTrader;
     box.innerHTML = `<div class="trader-head"><span class="trader-ico">${D.bookPic('t_' + type.id)}</span><div><b>${_t`${type.name} · Lv.${lv}`}</b><small>${_t('🧳 次元旅商来店里了，要交易吗？')}</small></div></div>
