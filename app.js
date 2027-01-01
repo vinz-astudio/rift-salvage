@@ -994,6 +994,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   let selectedUid = null;
   let openWindow = null;                                                                    // the open window, see WINDOWS
+  let wide = false;                                              // a computer with a wide window: two columns, see seatColumns()
+  const dinerSeen = () => wide || mainMode === 'rest';           // the diner is on the screen (the left column, when wide)
+  const windowUp = () => !!openWindow && !(wide && openWindow === 'rest');   // a window the player has opened; the running of the diner is what the right column shows by itself
   const pageOf = { rest: 'upg', menu: 'price', kitchen: 'tools', trip: 'stats', skills: 'tree' };   // the tab each window shows
   const onPage = (win, page) => openWindow === win && pageOf[win] === page;
   let heatTimer = null;
@@ -3564,8 +3567,45 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     judgeCaptureTap(capAngle, right);
   }
 
+  // The two keys of a fight on a computer; the settings change them. Space, F and J work as before, unless one was given away.
+  const KEYS_STORE = 'rift_keys_v1', KEYS_BASE = { left: 'ArrowLeft', right: 'ArrowRight' };
+  let fightKeys = { ...KEYS_BASE }, keyWaiting = '';
+  try { Object.assign(fightKeys, JSON.parse(localStorage.getItem(KEYS_STORE))); } catch {}
+  const KEY_SIGNS = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', Backslash: '\\' };
+  const keyName = code => code === 'Space' ? _t('空格') : KEY_SIGNS[code] || String(code).replace(/^(Key|Digit|Numpad)/, '').replace(/[<>&"]/g, '');
+  const sideMark = right => window.RIFT_DESKTOP ? keyName(right ? fightKeys.right : fightKeys.left) : right ? 'R' : 'L';
+  // false: the left key, true: the right one, null: not a key of the fight.
+  const sideOfKey = code => code === fightKeys.left ? false : code === fightKeys.right ? true : code === 'KeyJ' ? true : code === 'KeyF' || code === 'Space' ? false : null;
+  function keySettings(card) {
+    const box = document.createElement('div');
+    box.className = 'key-set';
+    const draw = () => {
+      box.innerHTML = [['left', _t('左击按键')], ['right', _t('右击按键')]].map(([side, label]) => `<div class="gm-row"><strong>${label}</strong><button type="button" class="pill-btn" data-key-side="${side}">${keyWaiting === side ? _t('请按一个键…') : keyName(fightKeys[side])}</button></div>`).join('')
+        + `<div class="gm-row"><span class="gm-hint">${_t('空格和 F 也是左击，J 也是右击。改键时按 Esc 取消。')}</span><button type="button" class="pill-btn" data-key-side="">${_t('恢复默认')}</button></div>`;
+      box.querySelectorAll('[data-key-side]').forEach(b => { b.onclick = () => { const side = b.dataset.keySide; if (!side) keepKeys({ ...KEYS_BASE }); keyWaiting = side; draw(); }; });
+    };
+    const keepKeys = next => {
+      fightKeys = next; try { localStorage.setItem(KEYS_STORE, JSON.stringify(next)); } catch {}
+      if (mode === 'capture' && activeTarget?.arena && $('rightPad')) showHandBonus();      // the fight under the settings names the new key
+    };
+    const take = e => {
+      if (!box.isConnected || !$('accountModal').classList.contains('open')) { keyWaiting = ''; window.removeEventListener('keydown', take, true); return; }
+      if (!keyWaiting || /^(Shift|Control|Alt|Meta|Tab|Enter|NumpadEnter|CapsLock|F\d)/.test(e.code) || !e.code) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.code !== 'Escape') {
+        const other = keyWaiting === 'left' ? 'right' : 'left';
+        keepKeys({ ...fightKeys, [keyWaiting]: e.code, ...(fightKeys[other] === e.code ? { [other]: fightKeys[keyWaiting] } : {}) });
+      }
+      keyWaiting = '';
+      draw();
+    };
+    keyWaiting = '';
+    draw();
+    card.prepend(box);
+    window.addEventListener('keydown', take, true);
+  }
   function attackLabel(right) {
-    return (right ? _t('右击') : _t('左击')) + '<small>' + (right ? 'R' : 'L') + '</small>';
+    return (right ? _t('右击') : _t('左击')) + '<small>' + sideMark(right) + '</small>';
   }
   // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
@@ -3585,7 +3625,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       el.classList.toggle('favored', on);
       el.classList.toggle('purple-zone', isPurple && on);
       const tip = el.querySelector('small');
-      changeText(tip, isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L');
+      changeText(tip, isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : sideMark(side));
     }
     if (activeTarget?.arena) {
       const col = zoneColor(zone);
@@ -3975,7 +4015,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
 
   window.addEventListener('keydown', e => {
-    if ((e.code === 'Space' || (activeTarget?.arena && ['KeyF','KeyJ'].includes(e.code))) && mode === 'capture' && (activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar') && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(e.code === 'KeyJ'); }
+    const right = sideOfKey(e.code);
+    if (right === null || e.ctrlKey || e.metaKey || e.altKey || mode !== 'capture' || !(activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar')) return;
+    // Not while something is typed or a window lies over the fight.
+    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || $('drawer').classList.contains('open') || document.querySelector('.merchant-modal.open,.ask-modal.open')) return;
+    e.preventDefault();
+    if (!e.repeat) pressCapture(activeTarget.arena ? right : false);          // a key held down is one press
   });
 
   // ---- Grid Collision & Stacking ----
@@ -4168,7 +4213,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       paintTraderCall();
       return;
     }
-    if (!featureOpen('trip') || !live || activeMerchant || openWindow || Date.now() < nextTraderAt || Math.random() >= D.DINER_TRADER.chance) return;
+    if (!featureOpen('trip') || !live || activeMerchant || windowUp() || Date.now() < nextTraderAt || Math.random() >= D.DINER_TRADER.chance) return;
     const type = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const lv = 1 + Math.floor(Math.random() * Math.max(1, Math.min(D.MERCHANT_LEVELS.length, state.exploreLv || 1)));
     dinerTrader = { uid: 'trader' + Date.now(), type, lv, left: D.DINER_TRADER.waitSec };
@@ -4178,7 +4223,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function paintTraderCall() {
     const box = $('traderCall');
     if (!box) return;
-    box.hidden = !dinerTrader || mainMode !== 'rest' || editMode || !!visitScene;
+    box.hidden = !dinerTrader || !dinerSeen() || editMode || !!visitScene;
     if (!dinerTrader) return;
     const { type, lv, left } = dinerTrader;
     box.innerHTML = `<div class="trader-head"><span class="trader-ico">${D.bookPic('t_' + type.id)}</span><div><b>${_t`${type.name} · Lv.${lv}`}</b><small>${_t('🧳 次元旅商来店里了，要交易吗？')}</small></div></div>
@@ -6101,7 +6146,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const tableCount = () => getLayoutBonuses().tables;
   // Only a visible visitor can occupy a stool. The renderer does not advance during offline simulation or editing.
   const tableClear = i => !state.seats[i] && !state.dirtyTables.includes(i) &&
-    (away || editMode || visitScene || document.hidden || mainMode !== 'rest' || i !== restRenderer?.visitorSeat);
+    (away || editMode || visitScene || document.hidden || !dinerSeen() || i !== restRenderer?.visitorSeat);
   const tableVacant = i => Number.isInteger(i) && i >= 0 && i < tableCount() && tableClear(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(tableClear);
   // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.
@@ -6363,7 +6408,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
     planStaff();
     const job = bossJob();
-    const live = !away && !catchUp && mainMode === 'rest' && !editMode && !visitScene && !document.hidden &&
+    const live = !away && !catchUp && dinerSeen() && !editMode && !visitScene && !document.hidden &&
       performance.now() - lastKitchenFrame < 1500;
     const ready = live ? chefReady && chefStation === workStation(job) : !state.returnTrip;
     if (!live && state.returnTrip) state.returnTrip--;
@@ -8910,7 +8955,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     logClose();
     if (on && visitScene) window.RIFT_SOCIAL?.leave();
     draft = null; clearUndo();
-    if (on && openWindow) closeDrawer();
+    if (on && windowUp()) closeDrawer();
     editMode = on; buildPick = null; buildTab = BUILD_TABS[0][0];
     $('app').classList.toggle('building', on);
     $('buildPanel').hidden = !on; liftSheet(false);
@@ -9470,7 +9515,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function questSaid(key) { if (QU && !state.quests.said.includes(key)) { state.quests.said.push(key); saveState(); } }
   // Nothing else is on the screen that the player has to answer.
-  const questCalm = () => $('coverScreen').classList.contains('hidden') && mainMode === 'rest' && !openWindow && !editMode && !visitScene && mode !== 'capture' && !adventure.busy()
+  const questCalm = () => $('coverScreen').classList.contains('hidden') && mainMode === 'rest' && !windowUp() && !editMode && !visitScene && mode !== 'capture' && !adventure.busy()
     && $('awayCard').hidden !== false && !document.querySelector('.merchant-modal.open,.ask-modal.open') && !window.RIFT_STORY?.busy() && !restRenderer?.telling;
   function offerQuest() {
     const id = Object.keys(state.quests.ask).find(x => QU.byId[x] && state.quests.ask[x].card);
@@ -10377,8 +10422,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (farmClock != null) { clearInterval(farmClock); farmClock = null; }
     $('farmView').style.display = m === 'farm' ? 'flex' : 'none';
     if (m === 'farm') { farmOpen = -1; refreshSwaps(); drawFarm(); farmClock = setInterval(tickFarm, 1000); }
-    $('restaurantView').style.display = m === 'rest' ? 'flex' : 'none';
-    restRenderer?.active?.(m === 'rest');
+    $('restaurantView').style.display = m === 'rest' || wide ? 'flex' : 'none';
+    restRenderer?.active?.(m === 'rest' || wide);
     $('arView').style.display = m === 'ar' ? 'flex' : 'none';
     $('btnModeRest').classList.toggle('active', m === 'rest');
     const field = m === 'hub' || m === 'map';
@@ -10411,6 +10456,36 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       }
     }
     else { stopCamera(); updateLensHud(); }
+    fillRight();
+  }
+
+  // ---- Two columns: a computer with a wide window (styles.css, html.wide) ----
+  // The diner stays open on the left. Everything else is on the right, and with the diner in front that side shows its running.
+  function fillRight() {
+    if (wide) queueMicrotask(() => { if (wide && mainMode === 'rest' && !openWindow) openDrawer('rest'); });
+  }
+  const WIDE = window.matchMedia?.('(min-width: 1100px) and (min-height: 560px)');
+  // The keys at the foot lie over the right column and the furniture list under the left one: the page is told their heights.
+  if (window.ResizeObserver) {
+    const dock = $('bottomDock'), bar = $('guideBar'), build = $('buildPanel'), root = document.documentElement;
+    const sizes = new ResizeObserver(() => {
+      root.style.setProperty('--foot', dock.offsetHeight + 'px');
+      root.style.setProperty('--dock', dock.offsetHeight + bar.offsetHeight + 'px');
+      root.style.setProperty('--build', build.offsetHeight + 'px');
+      root.style.setProperty('--col', $('app').offsetWidth / 2 + 'px');
+    });
+    for (const el of [dock, bar, build, $('app')]) sizes.observe(el, { box: 'border-box' });
+  }
+  function seatColumns() {
+    const on = !!(window.RIFT_DESKTOP && WIDE?.matches);
+    if (on === wide) return;
+    wide = on;
+    document.documentElement.classList.toggle('wide', wide);
+    if (!wide && openWindow === 'rest') closeDrawer(false);
+    $('restaurantView').style.display = dinerSeen() ? 'flex' : 'none';
+    restRenderer?.active?.(dinerSeen());
+    markWindow(openWindow);
+    fillRight();
   }
 
   // One key per window: it opens, switches and, pressed again, closes. pages: [tab, pane, draw]
@@ -10426,7 +10501,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   function markWindow(win) {
     openWindow = win; if (win) logClose();
-    $('app').classList.toggle('has-window', !!win);
+    $('app').classList.toggle('has-window', windowUp());
     for (const [id, { key }] of Object.entries(WINDOWS)) { $(key).classList.toggle('open', id === win); $(key).setAttribute('aria-expanded', String(id === win)); }
   }
   // Draws the open window at its current tab.
@@ -10481,6 +10556,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       updateLensHud();
       if (mode === 'holes') renderRiftHolesLoop();
     }
+    fillRight();
   }
   $('scan4').onclick = () => specialScan(4);
   $('scan5').onclick = () => specialScan(5);
@@ -10682,7 +10758,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!body) return;
     if (activeAccountTab === 'gm' && !gmAccount()) return openAccountModal();      // signed out on that page
     pageTop(body, activeAccountTab);
-    if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') return window.BistroAudio.settings(body, activeAccountTab);
+    if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') {
+      window.BistroAudio.settings(body, activeAccountTab);
+      if (activeAccountTab === 'screen' && window.RIFT_DESKTOP) keySettings(body.firstElementChild);
+      return;
+    }
     if (activeAccountTab === 'gm') return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');
@@ -11273,7 +11353,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function logSet(on) {
     if (!logUi || on === logOpen) return;
-    if (on && (mainMode !== 'rest' || editMode || openWindow || logUi.line.offsetParent === null)) return;
+    if (on && (!dinerSeen() || editMode || windowUp() || logUi.line.offsetParent === null)) return;
     logOpen = on;
     logUi.box.hidden = !on;
     logUi.line.setAttribute('aria-expanded', String(on));
@@ -11420,6 +11500,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),
     get window() { return openWindow; },
+    get covered() { return windowUp(); },                    // a window the player has to close before the diner is in front
     get page() { return pageOf[openWindow] || ''; },
     get visiting() { return !!visitScene; },
     learnable: () => adventure.todo().learn,
@@ -11433,7 +11514,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses, openTag,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
     ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
-    song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },
+    song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(wide || (!on && mainMode === 'rest')); }, get still() { return stillness(); },
     // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
@@ -11472,5 +11553,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   updateHUD();
   updateCoverAccountUI();
   showLangChoices();
+  seatColumns();
+  WIDE?.addEventListener?.('change', seatColumns);
   runClock();
 })();

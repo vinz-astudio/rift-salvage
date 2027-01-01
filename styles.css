@@ -1095,8 +1095,8 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .corner-key[hidden] { display:none; }
 #btnReturnCruise { background:#5a252a; color:#ffd4d4; }
 /* Every key is in colour. While a window is open, the other window keys step back. Transfer only follows energy. */
-.has-window .win-btn:not(.open), .no-energy { color:#a9a3a0; border-color:#4b4547; }
-.has-window .win-btn:not(.open)::before, .no-energy::before { filter:grayscale(1) brightness(.85); }
+.has-window .win-btn:not(.open):not(html.wide .rest-view *), .no-energy { color:#a9a3a0; border-color:#4b4547; }
+.has-window .win-btn:not(.open):not(html.wide .rest-view *)::before, .no-energy::before { filter:grayscale(1) brightness(.85); }
 .win-btn.open { color:#ffe2a4; border-color:#df9450; background:#5a3728; box-shadow:inset 0 2px #805033,inset 0 -3px #341d1a; }
 #bagBadge, #teleBadge { position:absolute; top:-5px; right:-3px; padding:0 4px; background:#211924; color:#ffd492; border:1px solid #c38450; border-radius:8px; font-size:10px; }
 #bagBadge:empty { display:none; }
@@ -4232,6 +4232,33 @@ button.quest-line{cursor:pointer}
 .move-page .move-say{margin-top:8px;color:#a9e6b8}
 .cover-screen:not(.hidden)~#socialModal{z-index:61}
 #socialModal:has(#socialTabs[data-page=move]) .help-btn{display:none}
+
+/* Two columns: a computer with a wide window (html.wide, seatColumns in src/app/B5-modes-windows.js). The diner on the left, all else on the right. */
+html.wide { --vw:calc(var(--col,680px) / 100); }
+html.wide .app { max-width:1360px; }
+html.wide .main-stage > .rest-view { position:absolute; left:0; top:0; bottom:0; width:50%; box-sizing:border-box; border-right:4px solid #08060c; }
+html.wide .main-stage > :is(.ar-view,.farm-view,.adv-view,.codex-view) { margin-left:50%; margin-bottom:var(--dock,0px); }
+html.wide .drawer { left:50%; bottom:var(--dock,0px); }
+html.wide .bottom-dock { position:absolute; right:0; bottom:0; width:50%; box-sizing:border-box; }
+html.wide .guide-bar, html.wide .key-wrap:has(> .guide-bar) { position:absolute; right:0; bottom:var(--foot,0px); width:50%; }
+html.wide #app:has(#drawer #tabRest.on) #closeDrawer { visibility:hidden; }
+html.wide :is(.merchant-modal,.ask-modal,.duel-stage) { left:50%; top:var(--bar,47px); }
+html.wide #app .cover-screen:not(.hidden) ~ :is(.merchant-modal,.ask-modal) { left:0; top:0; }
+html.wide #app .toast { left:75%; max-width:calc(50% - 24px); }
+html.wide #app .cover-screen:not(.hidden) ~ .toast { left:50%; max-width:calc(100% - 24px); }
+html.wide .away-card { left:25%; }
+html.wide .live-log { right:calc(50% + 10px); }
+html.wide .adv-view .adv-card.settle:not([hidden]) { left:calc(50% + var(--col) / 2); }
+#accountModal .key-set .pill-btn { min-width:88px; min-height:44px; }
+/* The cover is a tall picture: shown whole in the middle. */
+html.wide .cover-screen { background-size:auto 100%; }
+html.wide #coverCanvas { object-fit:contain; }
+/* Furniture is placed on the left, under the picture. The right column waits, dimmed; it also waits while another diner is visited. */
+html.wide .build-panel { position:absolute; left:0; bottom:0; width:50%; }
+html.wide #app.building .main-stage > .rest-view { bottom:var(--build,0px); }
+html.wide #app.building .bottom-dock { display:flex !important; }
+html.wide #app.building :is(.drawer,.bottom-dock) { filter:brightness(.4); pointer-events:none; }
+html.wide #app.visiting .drawer { filter:brightness(.4); pointer-events:none; }
 
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).

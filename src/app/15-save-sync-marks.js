@@ -67,6 +67,9 @@
 
   let selectedUid = null;
   let openWindow = null;                                                                    // the open window, see WINDOWS
+  let wide = false;                                              // a computer with a wide window: two columns, see seatColumns()
+  const dinerSeen = () => wide || mainMode === 'rest';           // the diner is on the screen (the left column, when wide)
+  const windowUp = () => !!openWindow && !(wide && openWindow === 'rest');   // a window the player has opened; the running of the diner is what the right column shows by itself
   const pageOf = { rest: 'upg', menu: 'price', kitchen: 'tools', trip: 'stats', skills: 'tree' };   // the tab each window shows
   const onPage = (win, page) => openWindow === win && pageOf[win] === page;
   let heatTimer = null;

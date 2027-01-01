@@ -118,6 +118,7 @@
     get mainMode() { return mainMode; },
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),
     get window() { return openWindow; },
+    get covered() { return windowUp(); },                    // a window the player has to close before the diner is in front
     get page() { return pageOf[openWindow] || ''; },
     get visiting() { return !!visitScene; },
     learnable: () => adventure.todo().learn,
@@ -131,7 +132,7 @@
     icon: v => adventure.icon(v), itemIco, wallPic: id => wallIcon(D.WALL_ITEMS.find(x => x.id === id)), openExcuses, openTag,
     // For the show of a knife duel (duel-stage.js): the letters of a fight, a buzz, its sounds and music, and stage: a diner that stands still while it is on.
     ending: (box, won) => { endLetters(box, won ? 'win' : 'lose'); window.BistroAudio.foley?.(won ? 'win' : 'lose'); }, feel: impact, foley: name => window.BistroAudio.foley?.(name),
-    song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(!on && mainMode === 'rest'); }, get still() { return stillness(); },
+    song(name = '') { duelSong = name; window.BistroAudio.scene?.(songOf()); }, stage(on) { restRenderer?.active?.(wide || (!on && mainMode === 'rest')); }, get still() { return stillness(); },
     // A weekly event fight. It is held where all boss fights are, and its page opens there again afterwards.
     frenzy(spec, done) {
       if (mode === 'capture' || adventure.busy()) { toast(_t('先打完这一场')); return false; }
@@ -170,5 +171,7 @@
   updateHUD();
   updateCoverAccountUI();
   showLangChoices();
+  seatColumns();
+  WIDE?.addEventListener?.('change', seatColumns);
   runClock();
 })();

@@ -51,7 +51,7 @@
   const tableCount = () => getLayoutBonuses().tables;
   // Only a visible visitor can occupy a stool. The renderer does not advance during offline simulation or editing.
   const tableClear = i => !state.seats[i] && !state.dirtyTables.includes(i) &&
-    (away || editMode || visitScene || document.hidden || mainMode !== 'rest' || i !== restRenderer?.visitorSeat);
+    (away || editMode || visitScene || document.hidden || !dinerSeen() || i !== restRenderer?.visitorSeat);
   const tableVacant = i => Number.isInteger(i) && i >= 0 && i < tableCount() && tableClear(i);
   const vacantTables = () => Array.from({ length: tableCount() }, (_, i) => i).filter(tableClear);
   // Only guests who wait inside the diner count. The queue at the door does not, nor does anyone still out on the pavement or being led out.
@@ -313,7 +313,7 @@
 
     planStaff();
     const job = bossJob();
-    const live = !away && !catchUp && mainMode === 'rest' && !editMode && !visitScene && !document.hidden &&
+    const live = !away && !catchUp && dinerSeen() && !editMode && !visitScene && !document.hidden &&
       performance.now() - lastKitchenFrame < 1500;
     const ready = live ? chefReady && chefStation === workStation(job) : !state.returnTrip;
     if (!live && state.returnTrip) state.returnTrip--;

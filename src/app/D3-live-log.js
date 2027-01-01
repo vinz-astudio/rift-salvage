@@ -59,7 +59,7 @@
   }
   function logSet(on) {
     if (!logUi || on === logOpen) return;
-    if (on && (mainMode !== 'rest' || editMode || openWindow || logUi.line.offsetParent === null)) return;
+    if (on && (!dinerSeen() || editMode || windowUp() || logUi.line.offsetParent === null)) return;
     logOpen = on;
     logUi.box.hidden = !on;
     logUi.line.setAttribute('aria-expanded', String(on));

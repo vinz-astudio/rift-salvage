@@ -113,7 +113,11 @@
     if (!body) return;
     if (activeAccountTab === 'gm' && !gmAccount()) return openAccountModal();      // signed out on that page
     pageTop(body, activeAccountTab);
-    if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') return window.BistroAudio.settings(body, activeAccountTab);
+    if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') {
+      window.BistroAudio.settings(body, activeAccountTab);
+      if (activeAccountTab === 'screen' && window.RIFT_DESKTOP) keySettings(body.firstElementChild);
+      return;
+    }
     if (activeAccountTab === 'gm') return renderGM(body);
     if (activeAccountTab === 'guide') return window.RIFT_HELP ? window.RIFT_HELP.list(body) : undefined;
     const createdLabel = (localAccount.createdAt || '').slice(0, 10) || _t('本地设备');

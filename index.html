@@ -13,7 +13,7 @@
   <link rel="preload" as="image" href="./art/cover.jpg" />
   <link rel="stylesheet" href="./styles.css?v=14.40" />
   <script>
-    // In a browser this address shows only how to install the game (install.js). Signing in and playing need the installed app.
+    // In the browser of a phone or tablet this address shows only how to install the game (install.js). Signing in and playing need the installed app.
     // Local servers play at once, for work on the game; add ?install there to see the install page.
     (function () {
       var is = function (mode) { return !!window.matchMedia && matchMedia('(display-mode: ' + mode + ')').matches; };
@@ -22,7 +22,13 @@
       try { if (app) sessionStorage.setItem('rift_app', '1'); else app = sessionStorage.getItem('rift_app') === '1'; } catch (e) {}
       // The game moved: on the old address every player is led to the new one (install.js in a browser, social.js in the app).
       window.RIFT_NEW_HOME = /\.github\.io$/.test(location.hostname) ? 'https://badlands-diner.pages.dev/' : '';
-      window.RIFT_WEB = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname) ? /[?&]install\b/.test(location.search) : !app;
+      // A computer (mouse first, no phone or tablet) plays right in the browser, and gets two columns when the window is wide.
+      // The old address still only shows the way to the new one.
+      var ua = navigator.userAgent || '';
+      window.RIFT_DESKTOP = !!window.matchMedia && matchMedia('(hover: hover) and (pointer: fine)').matches
+        && !/Android|iPhone|iPad|iPod|Mobi|MicroMessenger/i.test(ua) && !(/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+      var asked = /[?&]install\b/.test(location.search);
+      window.RIFT_WEB = /^(localhost|127\.0\.0\.1|)$/.test(location.hostname) ? asked : !app && (asked || !window.RIFT_DESKTOP || !!window.RIFT_NEW_HOME);
     })();
   </script>
   <script>
@@ -35,7 +41,7 @@
   </script>
 </head>
 <body>
-  <!-- In a browser the whole game below stays inside a template: nothing of it is shown and none of its scripts run. -->
+  <!-- In the browser of a phone or tablet the whole game below stays inside a template: nothing of it is shown and none of its scripts run. -->
   <script>if (window.RIFT_WEB) document.write('<template>');</script>
   <div class="app" id="app">
     <!-- Cover Screen -->

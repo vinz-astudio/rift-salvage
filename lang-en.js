@@ -5825,5 +5825,11 @@ window.RIFT_EN = {
   "网址已复制，请在浏览器里打开": "Address copied. Open it in your browser",
   "✅ 已存进账户，可以搬了。": "✅ Saved to your account. You can move now.",
   "还没存好。请检查网络，再点一次。": "Not saved yet. Check your connection and tap again.",
-  "✅ 已复制。现在打开新图标，点「带入旧进度」。": "✅ Copied. Now open the new icon and tap \"Bring it here\"."
+  "✅ 已复制。现在打开新图标，点「带入旧进度」。": "✅ Copied. Now open the new icon and tap \"Bring it here\".",
+  "空格": "Space",
+  "左击按键": "Left hit key",
+  "右击按键": "Right hit key",
+  "请按一个键…": "Press a key…",
+  "空格和 F 也是左击，J 也是右击。改键时按 Esc 取消。": "Space and F also hit left, J also hits right. Press Esc to cancel a change.",
+  "恢复默认": "Restore defaults"
 };

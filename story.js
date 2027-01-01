@@ -321,7 +321,7 @@
   const clear = () => !document.hidden && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && !G.editMode
     && $('awayCard').hidden && $('advCard').hidden && $('farmSheet').hidden && $('duelStage').hidden && $('traderCall').hidden && $('guideTalk').hidden
     && !has('.merchant-modal.open') && !has('.ask-modal.open') && !lit('.loot-card');
-  const calm = () => clear() && ['rest', 'hub', 'map', 'farm'].includes(G.mainMode) && !G.window;
+  const calm = () => clear() && ['rest', 'hub', 'map', 'farm'].includes(G.mainMode) && !G.covered;
 
   // ---- The card. One scene is on it at a time: cur = { s: scene, p: picture, i: line, then: what comes after }.
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);

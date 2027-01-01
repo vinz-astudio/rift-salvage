@@ -569,8 +569,45 @@
     judgeCaptureTap(capAngle, right);
   }
 
+  // The two keys of a fight on a computer; the settings change them. Space, F and J work as before, unless one was given away.
+  const KEYS_STORE = 'rift_keys_v1', KEYS_BASE = { left: 'ArrowLeft', right: 'ArrowRight' };
+  let fightKeys = { ...KEYS_BASE }, keyWaiting = '';
+  try { Object.assign(fightKeys, JSON.parse(localStorage.getItem(KEYS_STORE))); } catch {}
+  const KEY_SIGNS = { ArrowLeft: '←', ArrowRight: '→', ArrowUp: '↑', ArrowDown: '↓', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`', Backslash: '\\' };
+  const keyName = code => code === 'Space' ? _t('空格') : KEY_SIGNS[code] || String(code).replace(/^(Key|Digit|Numpad)/, '').replace(/[<>&"]/g, '');
+  const sideMark = right => window.RIFT_DESKTOP ? keyName(right ? fightKeys.right : fightKeys.left) : right ? 'R' : 'L';
+  // false: the left key, true: the right one, null: not a key of the fight.
+  const sideOfKey = code => code === fightKeys.left ? false : code === fightKeys.right ? true : code === 'KeyJ' ? true : code === 'KeyF' || code === 'Space' ? false : null;
+  function keySettings(card) {
+    const box = document.createElement('div');
+    box.className = 'key-set';
+    const draw = () => {
+      box.innerHTML = [['left', _t('左击按键')], ['right', _t('右击按键')]].map(([side, label]) => `<div class="gm-row"><strong>${label}</strong><button type="button" class="pill-btn" data-key-side="${side}">${keyWaiting === side ? _t('请按一个键…') : keyName(fightKeys[side])}</button></div>`).join('')
+        + `<div class="gm-row"><span class="gm-hint">${_t('空格和 F 也是左击，J 也是右击。改键时按 Esc 取消。')}</span><button type="button" class="pill-btn" data-key-side="">${_t('恢复默认')}</button></div>`;
+      box.querySelectorAll('[data-key-side]').forEach(b => { b.onclick = () => { const side = b.dataset.keySide; if (!side) keepKeys({ ...KEYS_BASE }); keyWaiting = side; draw(); }; });
+    };
+    const keepKeys = next => {
+      fightKeys = next; try { localStorage.setItem(KEYS_STORE, JSON.stringify(next)); } catch {}
+      if (mode === 'capture' && activeTarget?.arena && $('rightPad')) showHandBonus();      // the fight under the settings names the new key
+    };
+    const take = e => {
+      if (!box.isConnected || !$('accountModal').classList.contains('open')) { keyWaiting = ''; window.removeEventListener('keydown', take, true); return; }
+      if (!keyWaiting || /^(Shift|Control|Alt|Meta|Tab|Enter|NumpadEnter|CapsLock|F\d)/.test(e.code) || !e.code) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.code !== 'Escape') {
+        const other = keyWaiting === 'left' ? 'right' : 'left';
+        keepKeys({ ...fightKeys, [keyWaiting]: e.code, ...(fightKeys[other] === e.code ? { [other]: fightKeys[keyWaiting] } : {}) });
+      }
+      keyWaiting = '';
+      draw();
+    };
+    keyWaiting = '';
+    draw();
+    card.prepend(box);
+    window.addEventListener('keydown', take, true);
+  }
   function attackLabel(right) {
-    return (right ? _t('右击') : _t('左击')) + '<small>' + (right ? 'R' : 'L') + '</small>';
+    return (right ? _t('右击') : _t('左击')) + '<small>' + sideMark(right) + '</small>';
   }
   // The midpoint of the highlighted arc decides the bonus, including arcs crossing zero.
   const rightBonus = () => (capTargetDeg + captureSpan() / 2) % 360 < 180;
@@ -590,7 +627,7 @@
       el.classList.toggle('favored', on);
       el.classList.toggle('purple-zone', isPurple && on);
       const tip = el.querySelector('small');
-      changeText(tip, isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : side ? 'R' : 'L');
+      changeText(tip, isPurple && on ? _t('万能 +5') : on ? hasGame(activeTarget?.boss, 'colour') ? _t('同色 +5') : _t('方位 +5') : sideMark(side));
     }
     if (activeTarget?.arena) {
       const col = zoneColor(zone);
@@ -980,6 +1017,11 @@
   }
 
   window.addEventListener('keydown', e => {
-    if ((e.code === 'Space' || (activeTarget?.arena && ['KeyF','KeyJ'].includes(e.code))) && mode === 'capture' && (activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar') && !$('drawer').classList.contains('open') && !$('accountModal').classList.contains('open')) { e.preventDefault(); if (!e.repeat) pressCapture(e.code === 'KeyJ'); }
+    const right = sideOfKey(e.code);
+    if (right === null || e.ctrlKey || e.metaKey || e.altKey || mode !== 'capture' || !(activeTarget?.finish ? ['map','hub'].includes(mainMode) : mainMode === 'ar')) return;
+    // Not while something is typed or a window lies over the fight.
+    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || $('drawer').classList.contains('open') || document.querySelector('.merchant-modal.open,.ask-modal.open')) return;
+    e.preventDefault();
+    if (!e.repeat) pressCapture(activeTarget.arena ? right : false);          // a key held down is one press
   });
 
