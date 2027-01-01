@@ -21,6 +21,7 @@ function boot() {
     if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { state, D, tick: stepRestaurantTick, staffMin: stepStaffMinutes, getDarkDecor, newGuest }; })();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  require('./saves/older.cjs')(c.game.state, c.game.D);
   return { c, g: c.game, stepNow: ms => { now += ms; } };
 }
 

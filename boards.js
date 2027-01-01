@@ -152,7 +152,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           const absent = all ? 0 : friends().filter(f => !list.rows.some(r => r.uid === f.uid)).length;
           const why = hidden(st) === 'gm' ? _t('这个存档用过 GM 功能，所以不显示在榜上。达标奖励照样能领。') : hidden(st) ? _t('你关掉了「在排行榜上显示我」。') : banned?.uids.has(uid) ? _t('你的账号已被移出排行榜。') : at < 0 ? _t('你在这张榜上还没有成绩。') : '';
           main = rows.length ? stand(rows, key) : wait(_t('这张榜还没有成绩。'));
-          lines = rows.slice(3, TOP).map((r, i) => lineOf(r, i + 3, rows, key, i + 4)).join('') + (absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：扩建到 ${D.FEATURE_LEVEL.rank} 级后才会出现。`}</div>` : '');
+          lines = rows.slice(3, TOP).map((r, i) => lineOf(r, i + 3, rows, key, i + 4)).join('') + (absent ? `<div class="social-note">${_t`还有 ${absent} 位好友没有上榜：扩建到 ${D.featureLevel(G.state, 'rank')} 级后才会出现。`}</div>` : '');
           bar = mineBar(rows, at, key, place, why);
         }
         main += nextMark() + lines + toggle() + bar;

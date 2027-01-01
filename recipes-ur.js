@@ -327,8 +327,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     'm_comet_egg p_frost_lotus s_pure_lobster p_kiwi_mutant z_tea_oil m_phoenix_wing s_abyss_pearl'
   ]);
   D.OPEN_RECIPES = at([
-    'ur_33 ur_34',
-    'ur_35 ur_36 ur_37 ur_38',
+    'ur_33 ur_34 ur_36 ur_38',
+    'ur_35 ur_37',
     'ur_39 ur_40 ur_41 ur_42',
     'ur_43 ur_44 ur_45 ur_46',
     'ur_47 ur_48 ur_49 ur_50',
@@ -389,8 +389,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     outdoor: at(['o_menu', 'o_postbox', 'o_planter', '', 'o_lantern o_sludge_barrel', 'o_clock', '', 'o_sign', 'o_toxic_sign', '', 'o_arrow', '', 'o_purple_mist_sign', '', '', 'o_holo']),
     floor: at(['checker', 'wood', '', 'steel', '', 'retro_red', '', 'sandstone', '', 'neon_dark'])
   };
-  // Recipes handed over on reaching a level: a tier (0 to 5) or one recipe. 26 in all.
-  D.LEVEL_GIFTS = [[],[0,0],[0,1],[1,1],[1,1],[2,2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
+  // Recipes handed over on reaching a level: a tier (0 to 5) or one recipe. 26 in all. The three of level 1 can be cooked on the first stove, from foods a level 2 factory grows.
+  // Diners from before the first levels were paced (state.paced, v14.32) never got those three: they follow LEVEL_GIFTS_BEFORE, also 26.
+  D.LEVEL_GIFTS = [['ur_34','ur_36','ur_38'],[0,0],[0,1],[1],[1],[2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
+  D.LEVEL_GIFTS_BEFORE = [[],[0,0],[0,1],[1,1],[1,1],[2,2],[2,2],[2,2],[3,3],[3,3],[3],[3],[4],[4],[4],[4],['ur_27'],['ur_06']];
   // One real thing handed over on reaching a level, once (state.levelThings keeps the levels): 'kind:id', kind furn (furnitureInv), item (a wall piece), outdoor (an outdoor piece)
   // or front (a front style, owned from then on).
   D.LEVEL_THINGS = { 7: 'furn:f_rust_cat', 9: 'furn:f_hood', 15: 'furn:f_fridge_display', 16: 'outdoor:o_holo', 17: 'furn:f_coffee', 18: 'furn:f_bookshelf', 19: 'item:w_clock', 20: 'furn:f_water_fountain',
@@ -408,6 +410,23 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     boss5: { foods: [foods('z_vinegar_rice z_chili_oil z_ghost_chili'), foods('z_pure_broth z_red_wine z_miso_paste')], recipe: 'ur_14' }
   };
   // The features that wait for a diner level (the others wait for boss wins, see FEATURES in app.js). honors.js reads `rank`, duel.js and social.js ask the game.
-  D.FEATURE_LEVEL = { friends: 3, rank: 4, duel: 5 };
-  D.FEATURE_IDS = ['friends', 'rank', 'duel', 'event', 'shop', 'sweep'];   // in the order the expansion page lists them
+  // A new diner opens one system per level (owner, 2027-01-01). `kitchen` is the menu with its prices, the market and the stock page; `trip` also has the codex and the daily tasks;
+  // `lab` (dishes and utensils) comes at its level once a chef is hired. A diner from before (no state.paced) has all of these, and friends, boards and duels at the levels of then.
+  D.FEATURE_LEVEL = { farm: 2, kitchen: 2, trip: 3, staff: 4, lab: 4, friends: 5, rank: 5, duel: 6 };
+  D.FEATURE_BEFORE = { friends: 3, rank: 4, duel: 5 };
+  D.PACED_FEATURES = ['farm', 'kitchen', 'trip', 'staff', 'lab'];
+  D.featureLevel = (st, id) => (!st?.paced && D.FEATURE_BEFORE[id]) || D.FEATURE_LEVEL[id];
+  D.FEATURE_IDS = [...D.PACED_FEATURES, 'friends', 'rank', 'duel', 'event', 'shop', 'sweep'];   // in the order the expansion page lists them
+  // The first levels of a new diner, where the boss works alone: guests an hour (instead of D.FOOTFALL.perHour) and how much longer they wait. From the level after the last line on, all is as usual.
+  D.PACE = [{ guests: 120, patience: 1.8 }, { guests: 160, patience: 1.5 }, { guests: 200, patience: 1.25 }];
+  // One small thing to do before the step up from a level, besides the gold: what the lessons count, and how many. So hours away never open several systems at once.
+  D.LEVEL_TASKS = { 1: { count: 'serve_customer', need: 15 }, 2: { count: 'harvest', need: 1 }, 3: { count: 'teleport', need: 1 } };
+  // What comes along with a system, once, so that it can be tried at once: pieces of food or materials, furniture, gear, energy, gold. `lab`: when the lab opens.
+  D.LEVEL_PACKS = {
+    1: { items: { crow_wing: 20, smog_onion: 20, canned_spam: 20, oil_clam: 20, salt_kelp: 40, rust_plate: 2, char_wood: 1, wet_mud: 2, j_coconut_shell: 1 } },
+    2: { furn: ['f_gas_range'] },
+    3: { gear: ['iron_shovel'], energy: 4 },
+    4: { gold: 300 },
+    lab: { items: { blue_corn: 8, deer_mushroom: 8, ash_salt: 8 } }
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

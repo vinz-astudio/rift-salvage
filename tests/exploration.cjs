@@ -569,7 +569,7 @@ console.log('Last hit and miss hold their frame before settlement');
   assert(/^[^]*?data-cat="sea"/.test(sense.innerHTML)&&sense.innerHTML.includes('换了新环境'),'the ring stays live while rifts are open');
   t.state.arResonance=5;look(20,40,160);
   assert(sense.innerHTML.includes('共鸣已满')&&lit.at(-1)===false);
-  t.state.guide.done=false;t.state.guide.off=false;t.state.guide.at=[0,0];t.state.guide.n={};look(20,40,160);
+  t.state.guide.done=false;t.state.guide.off=false;t.state.guide.at=[0,0,0,0];t.state.guide.n={};look(20,40,160);
   assert(sense.hidden,'the first catch of a new player is fixed, so the ring makes no claim');
   console.log('Live ring round the crosshair passed');
 }

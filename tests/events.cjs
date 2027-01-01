@@ -12,7 +12,7 @@ c.window.RiftCloud = { user: { uid }, social: { shop: async () => null, inbox: a
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
 let fight = null; const G = c.window.RIFT_GAME; c.window.RIFT_GAME = Object.create(G, { synced: { get: () => synced }, frenzy: { value: (spec, done) => { fight = { spec, done }; return true; } } });
 vm.runInContext(fs.readFileSync('social.js', 'utf8'), c, { filename: 'social.js' });
-const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = G.state, T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML + get('socialFoot').innerHTML;
+const { RIFT_EVENTS: E, RIFT_HONORS: H, RIFT_ADVENTURE: A, RIFT_SOCIAL } = c.window, s = require('./saves/older.cjs')(G.state, c.window.RIFT_DATA), T = RIFT_SOCIAL._test.events._test, page = () => get('socialBody').innerHTML + get('socialFoot').innerHTML;
 const mails = () => (s.social?.mail || []).map(m => m.title), rest = async () => { RIFT_SOCIAL._test.events.rest(); for (let i = 0; i < 8; i++) await null; await new Promise(setImmediate); };
 
 (async () => {

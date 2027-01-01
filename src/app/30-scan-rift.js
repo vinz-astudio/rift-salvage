@@ -98,7 +98,7 @@
   }
 
   // The first catch of a new player goes into the first dish (guide.js): every rift holds the same food, and nothing else comes out.
-  const lessonScan = () => firstDay() && state.guide.at[0] < 2 && !state.guide.n.capture;
+  const lessonScan = () => !state.guide.done && !state.guide.off && state.guide.at[2] < 1 && !state.guide.n.capture;
   // Why a scan of this view would give two resonance instead of one: 'hot', 'new' or ''.
   function senseBonus(main) {
     if (main === (state.arHotCat || 'meat')) return 'hot';

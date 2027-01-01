@@ -86,7 +86,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Boards and claims open at the diner level D.FEATURE_LEVEL.rank (a save from before the levels had everything open: `open.all`), and stay open.
   function isOpen(st) {
     const h = of(st);
-    if (!h.open && (st.open?.all === true || (st.floor || 0) + 1 >= (D.FEATURE_LEVEL?.rank || 4))) h.open = true;
+    if (!h.open && (st.open?.all === true || (st.floor || 0) + 1 >= (D.featureLevel?.(st, 'rank') || 4))) h.open = true;
     return h.open;
   }
   function bossWon(st, key, sec) {

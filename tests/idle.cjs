@@ -16,6 +16,7 @@ function boot(save) {
     c.heard = () => { sounds++; };
     vm.runInContext(s, c, { filename: f + '.js' });
   }
+  require('./saves/older.cjs')(c.game.state, c.game.D);
   return { ...c.game, get state() { return c.game.state; }, get, tick: n => { for (let i = 0; i < n; i++) { now += 1000; clock(); } }, jump: s => { now += s * 1000; clock(); }, saved: () => JSON.parse(db.rift_bistro_v7), get sounds() { return sounds; }, get writes() { return writes; } };
 }
 const stock = s => { s.upgrades.decor=6; // Keep stock profitable across a week of queueing and delivery.

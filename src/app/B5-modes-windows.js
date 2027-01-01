@@ -1,4 +1,10 @@
+  // The feature a scene, a window or one of its pages belongs to (FEATURES). A closed one cannot be entered from anywhere.
+  const MODE_FEAT = { farm: 'farm', hub: 'trip', map: 'trip', ar: 'trip', codex: 'trip' };
+  const PAGE_FEAT = { menu: 'kitchen', kitchen: 'kitchen', trip: 'trip', skills: 'trip', explore: 'trip', bag: 'trip', daily: 'trip', 'rest:hire': 'staff', 'rest:crew': 'staff', 'menu:lab': 'lab', 'kitchen:tools': 'lab' };
+  const pageFeat = (win, page) => PAGE_FEAT[win + ':' + page] && !featureOpen(PAGE_FEAT[win + ':' + page]) ? PAGE_FEAT[win + ':' + page] : PAGE_FEAT[win];
+  const pageShut = (win, page = '') => { const f = pageFeat(win, page); return !!f && !featureOpen(f); };
   function setMainMode(m) {
+    if (MODE_FEAT[m] && featureShut(MODE_FEAT[m])) return;
     logClose();
     if (m !== 'rest' && visitScene) window.RIFT_SOCIAL?.leave();
     mainMode = m; lockDock();
@@ -78,12 +84,13 @@
     if (page === 'stock') freshStock();
     if (page === 'price') { dropAsk = ''; $('menuBoard').querySelector('input').value = $('menuBoard').querySelector('.drop-key').value = ''; }
   }
-  function showPage(win, page) { goPage(win, page); if (openWindow === win) drawWindow(); }
+  function showPage(win, page) { if (pageShut(win, page)) { toast(featureNeed(pageFeat(win, page))); return; } goPage(win, page); if (openWindow === win) drawWindow(); }
   // A window always opens at its first tab and at the top, unless the caller names the tab.
   function openDrawer(win = 'bag', page = '') {
     if (adventure?.busy?.() && !activeTarget?.prep && (win === 'skills' || win === 'trip')) { toast(_t('先打完这一场')); return; }
     const { box, pages } = WINDOWS[win];
-    if (pages) goPage(win, page || pages[0][0]);
+    if (pageShut(win, page)) { toast(featureNeed(pageFeat(win, page))); return; }
+    if (pages) goPage(win, page || pages.find(([id]) => !pageShut(win, id))[0]);
     if (win === 'skills') adventure?.forgetTree?.();
     if (win === 'kitchen') Object.assign(orderView, { on: false, cat: 'menu' });
     $('drawer').classList.add('open');

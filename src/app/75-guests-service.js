@@ -64,7 +64,7 @@
     const isDark = Math.random() < getDarkDecor().chance, list = isDark ? D.DARK_CUSTOMER_TYPES : D.CUSTOMER_TYPES;
     const cust = list[Math.floor(Math.random() * list.length)], uid = state.nextUid++;
     return { uid, spriteId: pickGuestSprite(!!cust.isDarkLover, uid), custName: cust.name, custIco: cust.ico, isDark: !!cust.isDarkLover,
-      patienceMax: 100, patienceLeft: 100, patienceSec: Math.max(4, Math.round(D.getQueuePatienceSec(state.rep) * (cust.isDarkLover ? D.DARK.guestPatience : 1))), unhappy: false };
+      patienceMax: 100, patienceLeft: 100, patienceSec: Math.max(4, Math.round(D.getQueuePatienceSec(state.rep) * waitLonger() * (cust.isDarkLover ? D.DARK.guestPatience : 1))), unhappy: false };
   }
   // ---- Special guests (D.SPECIAL_GUESTS, D.SPECIAL_GUEST_RULE): about 1 in 20 guests, one at a time, from the level each opens at (every kind in a save with everything open).
   // They are ordinary guests with a few more fields (special, sign, mate, want, spOk, swap) that every copy of a guest keeps (keepSpecial). Never while the player is away,
@@ -269,7 +269,7 @@
       } else if (vacantTables().length) headForTable(g);
     }
   }
-  const guestsPerHour = () => D.FOOTFALL.perHour(state.rep) * (1 + getFrontLureBonus() + atDoor.lure + (guestBook().lure > dinerNow() ? SG.lure : 0));   // the inspector's lure: 10% more for an hour
+  const guestsPerHour = () => (paceNow()?.guests || D.FOOTFALL.perHour(state.rep)) * (1 + getFrontLureBonus() + atDoor.lure + (guestBook().lure > dinerNow() ? SG.lure : 0));   // the inspector's lure: 10% more for an hour
   // `room`: how many more guests may be let in; only limited with the switch for closing on.
   function stepArrivals(room = Infinity) {
     specialClock();
@@ -340,7 +340,7 @@
       if (s.phase === 'cooking' || s.phase === 'delivering') {
         // Patience ONLY stops draining when the customer actually receives food (eating).
         s.patienceSeconds ??= s.methods?.length
-          ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) : Math.max(1, s.cookDuration || 1);
+          ? D.patienceSeconds(s.methods.length, state.upgrades.chef, state.rep) * waitLonger() : Math.max(1, s.cookDuration || 1);
         const max = s.patienceMax || 100;
         const remaining = (s.patienceLeft ?? max) - max * calm * (s.isDark ? 1 / D.DARK.guestPatience : 1) / s.patienceSeconds;
         s.patienceLeft = remaining < 1e-8 ? 0 : remaining;

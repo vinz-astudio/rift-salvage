@@ -7,7 +7,7 @@ const c = vm.createContext({ window: { addEventListener: noop }, navigator: { us
   localStorage: { getItem: k => db[k] ?? null, setItem: (k, v) => { db[k] = v; } }, setTimeout: noop, clearTimeout: noop, setInterval: noop, clearInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop, wall: () => now });
 vm.runInContext('Date.now = () => wall()', c);
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app', 'social']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8'), c, { filename: f + '.js' });
-const { RIFT_GAME: G, RIFT_HONORS: H, RIFT_SOCIAL, RIFT_ADVENTURE: A } = c.window, s = G.state, D = G.D, social = RIFT_SOCIAL._test;
+const { RIFT_GAME: G, RIFT_HONORS: H, RIFT_SOCIAL, RIFT_ADVENTURE: A } = c.window, s = require("./saves/older.cjs")(G.state, G.D), D = G.D, social = RIFT_SOCIAL._test;
 const book = () => G.codexBook(true), mark = id => H.look(s, book()).find(m => m.id === id), json = v => JSON.stringify(v);
 const waits = () => [...c.window.__RIFT_TEST__.todoList()].filter(x => x[2] === '#btnMe').map(x => x[0]);
 
@@ -27,14 +27,14 @@ const page = () => get('socialBody').innerHTML, visit = v => { get('btnMe').oncl
 assert(get('btnMe').innerHTML.includes('class="face"'), 'the face is drawn with the numbers on top');
 // A page that is closed does not open: its key says what opens it in one toast and the player stays on the card.
 const shutView = (v, need) => { get('btnMe').onclick(); get('toast').textContent = ''; social.openView(v); assert.equal(get('socialTabs').dataset.page, 'me', v + ' stays closed'); assert(get('toast').textContent.includes(need), v + ': ' + get('toast').textContent); };
-shutView('event', '再打败 3 位首领开放'); shutView('friends', `扩建到 ${D.FEATURE_LEVEL.friends} 级开放`);
-for (const v of ['marks', 'board']) shutView(v, `扩建到 ${D.FEATURE_LEVEL.rank} 级开放`);
+shutView('event', '再打败 3 位首领开放'); shutView('friends', `扩建到 ${D.FEATURE_BEFORE.friends} 级开放`);
+for (const v of ['marks', 'board']) shutView(v, `扩建到 ${D.FEATURE_BEFORE.rank} 级开放`);
 assert(visit('me').includes('id="meLook"'), 'the card, sign-in and settings are always open');
-s.floor = D.FEATURE_LEVEL.friends - 1; assert(visit('friends').includes('join-page'), 'friends open at level ' + D.FEATURE_LEVEL.friends + ' and need an account');
+s.floor = D.FEATURE_BEFORE.friends - 1; assert(visit('friends').includes('join-page'), 'friends open at level ' + D.FEATURE_BEFORE.friends + ' and need an account');
 G.save(); assert(!H.isOpen(s)); assert.equal(waits().length, 0); social.openCard(); assert.equal(s.social?.mail?.length || 0, 0);
 assert.equal(json(['fame1', 'fame2'].map(id => H.MARKS.find(m => m.id === id).need)), '[20000,60000]', 'the reputation medals ask for what a good rating holds');
 s.rep = 30000; G.save(); s.rep = 10; H.bossWon(s, 'boss', 20); assert.equal(json(s.honors.best), '{}'); assert.equal(H.claim(s, 'fame1', book()), null);
-s.floor = D.FEATURE_LEVEL.rank - 1; G.save(); assert(H.isOpen(s), 'boards open at level ' + D.FEATURE_LEVEL.rank); assert(!waits().includes('[data-claim="story"]'), 'the finished diner is not done yet');
+s.floor = D.FEATURE_BEFORE.rank - 1; G.save(); assert(H.isOpen(s), 'boards open at level ' + D.FEATURE_BEFORE.rank); assert(!waits().includes('[data-claim="story"]'), 'the finished diner is not done yet');
 s.floor = D.FLOORS.length - 1; G.save(); assert(H.isOpen(s)); social.openCard(); social.openCard(); assert.equal(s.social.mail.length, 1, 'told once'); assert.equal(get('socialDock').hidden, false, 'guests see strolling, friends and duels too');
 
 // Fame that fell again still counts. A claim gives medal and frame once.

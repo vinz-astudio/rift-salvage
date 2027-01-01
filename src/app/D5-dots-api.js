@@ -3,7 +3,9 @@
   // Each entry: [the thing (a CSS selector), ...the keys that lead to it].
   function todoList() {
     const out = [], REST = '#btnModeRest', TRIP = '#btnModeMap', FARM = '#btnFarm';
-    const add = (thing, ...keys) => out.push([thing, ...keys]);
+    // Nothing leads into a system that is still closed: a way through one of its keys is no way.
+    const DOT_FEAT = { '#btnModeMap': 'trip', '#btnFarm': 'farm', '#btnMenu': 'kitchen', '#btnKitchen': 'kitchen', '#btnDaily': 'trip', '[data-page="menu:lab"]': 'lab', '[data-page="kitchen:tools"]': 'lab', '[data-page="rest:hire"]': 'staff', '[data-page="rest:crew"]': 'staff' };
+    const add = (thing, ...keys) => keys.every(k => !DOT_FEAT[k] || featureOpen(DOT_FEAT[k])) && out.push([thing, ...keys]);
     const inWindow = (thing, win, page, scene = REST) => add(thing, ...(page ? [`[data-page="${win}:${page}"]`] : []), '#' + WINDOWS[win].key, scene);
     if (online.state === 'old') add('#accountModal [data-version]', '#btnAccount');
     // Diner
@@ -102,7 +104,7 @@
   window.__RIFT_TEST__ = { fight: () => activeTarget, todoList, getState: () => state, stepRestaurantTick, kitchenFrame, traderNow: () => { nextTraderAt = 0; }, adventure: () => adventure, addLoot };
   // What social.js may use: our save, money and the live view.
   window.RIFT_GAME = {
-    D, COIN, toast, cue, book, pageTop,
+    D, COIN, toast, cue, book, pageTop, floorLeft,
     rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
     questHeard, questSaid, questTold,

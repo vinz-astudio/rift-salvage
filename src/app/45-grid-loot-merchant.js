@@ -188,7 +188,7 @@
       paintTraderCall();
       return;
     }
-    if (!live || activeMerchant || openWindow || Date.now() < nextTraderAt || Math.random() >= D.DINER_TRADER.chance) return;
+    if (!featureOpen('trip') || !live || activeMerchant || openWindow || Date.now() < nextTraderAt || Math.random() >= D.DINER_TRADER.chance) return;
     const type = D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const lv = 1 + Math.floor(Math.random() * Math.max(1, Math.min(D.MERCHANT_LEVELS.length, state.exploreLv || 1)));
     dinerTrader = { uid: 'trader' + Date.now(), type, lv, left: D.DINER_TRADER.waitSec };

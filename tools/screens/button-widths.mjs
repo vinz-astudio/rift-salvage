@@ -39,7 +39,7 @@ async function check(name,selector,prices){
 }
 try{
   await page.enter();await sleep(1200);
-  await js("guideSkip.click();guideSkip.click();const ss=__RIFT_TEST__.getState();ss.gold=50000000;ss.rep=400;document.getElementById('btnDemoSupply').click()");
+  await js("guideSkip.click();guideSkip.click();const ss=__RIFT_TEST__.getState();ss.gold=50000000;ss.open.all=true;ss.rep=400;document.getElementById('btnDemoSupply').click()");
   await sleep(2200);await click('btnRest');await click('[data-page="rest:upg"]');
   await check('upgrade','#btnExpand,[data-upg]',['999','1,000','12,345','999,999','1,234,567']);
   await click('btnRest',350);

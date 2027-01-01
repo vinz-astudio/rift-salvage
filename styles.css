@@ -76,6 +76,9 @@ html.fill body, html.fill .app { position: absolute; inset: 0 0 auto 0; }
   display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
 }
 .cover-screen.hidden { display: none; }
+/* A key, row or chip of a system this diner has not opened yet (data-feat; paintFeatures in src/app/20-helpers-daily.js). */
+[data-shut~="farm"] [data-feat="farm"], [data-shut~="kitchen"] [data-feat="kitchen"], [data-shut~="trip"] [data-feat="trip"], [data-shut~="staff"] [data-feat="staff"], [data-shut~="lab"] [data-feat="lab"], [data-shut~="friends"] [data-feat="friends"], [data-shut~="rank"] [data-feat="rank"], [data-shut~="duel"] [data-feat="duel"], [data-shut~="event"] [data-feat="event"] { display: none !important; }
+[data-shut~="farm"] .key-wrap:has(> [data-feat="farm"]), [data-shut~="kitchen"] .key-wrap:has(> [data-feat="kitchen"]), [data-shut~="trip"] .key-wrap:has(> [data-feat="trip"]), [data-shut~="staff"] .key-wrap:has(> [data-feat="staff"]), [data-shut~="lab"] .key-wrap:has(> [data-feat="lab"]), [data-shut~="friends"] .key-wrap:has(> [data-feat="friends"]), [data-shut~="rank"] .key-wrap:has(> [data-feat="rank"]), [data-shut~="duel"] .key-wrap:has(> [data-feat="duel"]), [data-shut~="event"] .key-wrap:has(> [data-feat="event"]) { display: none !important; }
 #coverCanvas {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover;
@@ -3701,7 +3704,7 @@ html[lang="en"] .vault-name { min-height:2.4em; display:grid; align-content:cent
 html[lang="en"] .batch-choice :is(.crop-name,.farm-uses) { font-stretch:75%; letter-spacing:-.2px; }
 html[lang="en"] .tray-card { font-stretch:78%; } html[lang="en"] .build-tray { --tray-h: 103px; }
 html[lang="en"] .candidate { min-height:168px; }
-html[lang="en"] #guideBody li { min-height:95px; }
+html[lang="en"] #guideBody li:not(.quest-chapter li) { min-height:95px; }
 html[lang="en"] .order-key, html[lang="en"] #restMarketPane .card-row .rec-info .rec-desc { white-space:nowrap; }
 html[lang="en"] .vault-card { min-height:95px; }
 html[lang="en"] .dish-line { min-height:52px; }
@@ -3912,22 +3915,15 @@ html[lang="en"] :is(.lesson-card, .quest-row, #utensilList .rec-cost, .candidate
 @keyframes ds-rise{8%{opacity:.95} 60%{opacity:.8} to{opacity:0;transform:translate(18px,-78cqh) scale(.3)}}
 .plain :is(.ds-fire,.ds-embers){display:none} .duel-stage.calm *{animation:none!important}
 
-/* Features that are not open yet: the key keeps its place, quiet, with a lock; it still takes a tap, which says what opens it. */
-:is(#btnStroll, #btnFriends, #btnDuel, #btnRankDiner, #btnRankBoss, #btnRankCodex, .me-tabs .subtab-btn, #raidEvent, .event-card).shut { opacity:.6; filter:grayscale(.85); cursor:default; }
-.shut > .lock { position:absolute; top:-1px; right:1px; font-size:11px; line-height:1.3; }
 .opens-card .ask-keys { grid-template-columns:1fr; }
 .opens-card p { -webkit-mask-image:linear-gradient(#000 calc(100% - 22px), #0000); mask-image:linear-gradient(#000 calc(100% - 22px), #0000); padding-bottom:20px; }
-.me-tabs .subtab-btn.shut { font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.lesson-lock { display:block; padding:4px 8px; border-radius:99px; background:#0004; color:#cdb79f; font-size:12px; font-weight:700; text-align:center; }
-.lesson-card.shut { opacity:.6; filter:grayscale(.85); border-style:dashed; }
-.lesson-card.shut small { color:#cdb79f; }
 .coming-fold ul { margin:0; padding:0 12px 8px; list-style:none; }
 .coming-fold li { display:grid; grid-template-columns:auto 1fr; column-gap:8px; align-items:baseline; padding:7px 0; border-top:1px dashed #624f49; font-size:14px; line-height:1.4; color:#efe0ce; }
 .coming-fold li small { grid-column:2; font-size:12px; color:#cdb79f; }
 .opens-pics > i.gift b small { display:block; margin-top:1px; font-size:12px; font-weight:600; color:#8a5a3a; }
 .opens-pics > i.gift > span { flex:none; font-size:22px; }
 .opens-pics > i.gift b { min-width:0; overflow-wrap:anywhere; }
-@media (max-width:359px) { .coming-fold li { font-size:13px; } .coming-fold li small { font-size:11.5px; } .lesson-lock { font-size:11px; } }
+@media (max-width:359px) { .coming-fold li { font-size:13px; } .coming-fold li small { font-size:11.5px; } }
 /* What the first win of a boss gives: on the result page, and as a line on the page of each difficulty. */
 .first-gifts { margin:4px 0 10px; padding:8px 10px; border:2px solid #e0a83c; border-radius:12px; background:#ffe7b0; text-align:left; }
 .first-gifts > b { display:block; margin-bottom:4px; font-size:14px; color:#9a4a12; }
@@ -4121,7 +4117,7 @@ button.quest-line{cursor:pointer}
    that sticks out by a pixel (a turning pointer, a rounded width, a pop-up) then lets a finger drag it, and it springs back on release.
    The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
    Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
-.ar-quest-list, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
+.ar-quest-list, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
 .farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list {
   overflow-x:hidden; overscroll-behavior-x:none;
 }
