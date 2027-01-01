@@ -3111,7 +3111,7 @@ html[lang="en"] .story-line { font-size:18px; }
 .rh-tag.mid { background:#fce7b2; color:#804b0e; border:1px solid #d7a148; }
 .rh-tag.bad { background:#f9d7d4; color:#8d2622; border:1px solid #d6857f; }
 .rh-cmp { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
-.rh-cmp-col { padding:6px 7px; border-radius:8px; font-size:12px; line-height:1.4; }
+.rh-cmp-col { min-width:0; overflow-wrap:anywhere; padding:6px 7px; border-radius:8px; font-size:12px; line-height:1.4; }
 .rh-cmp-col b { display:block; margin-bottom:2px; font-size:12px; }
 .rh-cmp-col.yes { background:#e8f4e2; border:1px solid #96be87; color:#2d4a26; }
 .rh-cmp-col.no { background:#fbe8e3; border:1px solid #d79c8e; color:#6b2c25; }
