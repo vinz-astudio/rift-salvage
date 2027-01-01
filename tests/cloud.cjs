@@ -7,7 +7,7 @@ const server = {};                                     // path -> document
 const flush = async () => { for (let i = 0; i < 40; i++) await new Promise(r => setImmediate(r)); };
 const firebase = () => ({
   initializeApp: noop, getFirestore: () => 'db', GoogleAuthProvider: class { setCustomParameters() {} }, getRedirectResult: async () => null, signInWithRedirect: noop, onAuthStateChanged: noop,
-  doc: (_db, ...path) => path.join('/'), collection: noop, query: noop, where: noop, orderBy: noop, limit: noop, getDocs: noop, addDoc: noop, deleteDoc: noop, getDoc: noop,
+  doc: (base, ...path) => (base === 'db' ? path : [base, ...path]).join('/'), collection: (_db, ...path) => path.join('/'), query: noop, where: noop, orderBy: noop, limit: noop, getDocs: noop, addDoc: noop, deleteDoc: async path => { delete server[path]; }, getDoc: noop, serverTimestamp: () => now,
   setDoc: async (path, data) => { server[path] = { ...server[path], ...data }; },
   runTransaction: async (_db, fn) => {
     if (offline) throw new Error('offline');
@@ -183,6 +183,30 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
     try { d.get('btnReset').onclick(); } catch {}         // drawing the workshop needs a real page
     assert.equal(d.g.backups()[0].gold, 9);
     const app = fs.readFileSync('app.js', 'utf8'), page = fs.readFileSync('index.html', 'utf8'); for (const word of ['存档备份', '导出存档', '导入存档', 'backupCard', 'importSaveInput']) assert(!app.includes(word) && !page.includes(word), word);
+  }
+  // ranks.put respects the 20s server cooldown (+5s margin) and ranks.eventPut skips equal/lower scores to avoid rule denies.
+  {
+    const d = device(); d.play(100); await d.login('rk');
+    const row = fame => ({ code: 'ABCD2345', name: 'A', look: 1, frame: '', medals: [], fame });
+    await d.cloud.ranks.put(row(100)); assert.equal(server['ranks/rk'].fame, 100);
+    now += 10000; await d.cloud.ranks.put(row(200)); assert.equal(server['ranks/rk'].fame, 100, 'skip within 25s cooldown');
+    now += 16000; await d.cloud.ranks.put(row(200)); assert.equal(server['ranks/rk'].fame, 200, 'write once cooldown passed');
+    // Firestore Timestamp object form with badly slow client clock (age < -5000) still writes.
+    const t0 = now; server['ranks/rk'].at = { toMillis: () => t0 + 10000 };
+    await d.cloud.ranks.put(row(300)); assert.equal(server['ranks/rk'].fame, 300, 'slow clock beyond margin does not block');
+    // null still deletes immediately regardless of cooldown.
+    await d.cloud.ranks.put(null); assert.equal(server['ranks/rk'], undefined);
+    // eventPut skips equal or lower score and writes strictly higher score.
+    await d.cloud.ranks.eventPut(2973, { code: 'ABCD2345', name: 'A', look: 1, frame: '', medals: [], score: 500 });
+    assert.equal(server['weeks/2973/damage/rk'].score, 500);
+    const prevAt = server['weeks/2973/damage/rk'].scoreAt; now += 1000;
+    await d.cloud.ranks.eventPut(2973, { code: 'ABCD2345', name: 'A', look: 1, frame: '', medals: [], score: 500 });
+    assert.equal(server['weeks/2973/damage/rk'].scoreAt, prevAt, 'skip equal score');
+    await d.cloud.ranks.eventPut(2973, { code: 'ABCD2345', name: 'A', look: 1, frame: '', medals: [], score: 400 });
+    assert.equal(server['weeks/2973/damage/rk'].score, 500, 'skip lower score');
+    await d.cloud.ranks.eventPut(2973, { code: 'ABCD2345', name: 'A', look: 1, frame: '', medals: [], score: 600 });
+    assert.equal(server['weeks/2973/damage/rk'].score, 600, 'write higher score');
+    await d.cloud.ranks.eventPut(2973, null); assert.equal(server['weeks/2973/damage/rk'], undefined);
   }
   const rules = fs.readFileSync('firestore.rules', 'utf8'); assert(rules.includes('request.resource.data.baseAt == resource.data.updatedAt'));
   console.log('Cloud passed: new device, turns, offline, lost answer, old clients, two accounts, two windows, backups');
