@@ -4246,6 +4246,7 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 .move-page .install-step{list-style:none}.move-page .install-step>div{flex:1;min-width:0}
 .move-keys{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:8px}
 .move-keys .pill-btn{text-align:center;display:flex;align-items:center;justify-content:center;min-height:44px;text-decoration:none;white-space:normal}
+.move-hint{display:block;margin-top:6px;font-size:12px;opacity:.8}
 .move-page .move-say{margin-top:8px;color:#a9e6b8}
 .cover-screen:not(.hidden)~#socialModal{z-index:61}
 #socialModal:has(#socialTabs[data-page=move]) .help-btn{display:none}

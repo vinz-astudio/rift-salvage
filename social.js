@@ -668,10 +668,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Moving to the new address: nothing a device stores goes along, so the progress travels in the account or over the clipboard.
   // A guest copies only after installing there, because copying the address would take its place on the clipboard.
   let moveSaid = '', moving = false;
+  // An installed game on an iPhone opens links in a sheet of its own, where adding to the home screen may be missing. From iOS 17 on
+  // this address form goes to Safari itself; Apple does not document it, so the line under the keys always offers the copied address.
+  const UA = navigator.userAgent || '', IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+  const inBrowser = url => IOS && Number(UA.match(/ OS (\d+)_/)?.[1]) >= 17 && navigator.standalone ? { href: 'x-safari-' + url, more: '' } : { href: url, more: ' target="_blank" rel="noopener"' };
   function renderMove() {
     const home = window.RIFT_NEW_HOME, inn = signedIn(), say = moveSaid ? `<p class="move-say" role="status">${moveSaid}</p>` : '';
     const step = (n, text, more = '') => `<li class="install-step"><span class="step-num">${n}</span><div>${text}${more}</div></li>`;
-    const install = `<div class="move-keys"><a class="pill-btn ok" href="${esc(home)}" target="_blank" rel="noopener">${_t('打开新地址')}</a><button class="pill-btn" id="moveUrl">${_t('复制网址')}</button></div>`;
+    const link = inBrowser(home), hint = IOS ? _t('要在 Safari 里安装。没有跳到 Safari？点「复制网址」，到 Safari 粘贴打开。') : /Android/.test(UA) ? _t('要在 Chrome 里安装。没有跳到 Chrome？点「复制网址」，到 Chrome 粘贴打开。') : '';
+    const install = `<div class="move-keys"><a class="pill-btn ok" href="${esc(link.href)}"${link.more}>${_t('打开新地址')}</a><button class="pill-btn" id="moveUrl">${_t('复制网址')}</button></div>${hint ? `<small class="move-hint">${hint}</small>` : ''}`;
     const end = _t('看到进度都在，就可以删掉旧图标，以后只从新图标玩。');
     $('socialTitle').textContent = _t('🏠 搬到新地址'); $('socialTabs').innerHTML = '';
     $('socialBody').innerHTML = `<div class="move-page"><b>${esc(home.replace(/^https:\/\/|\/$/g, ''))}</b>

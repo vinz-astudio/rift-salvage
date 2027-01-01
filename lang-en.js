@@ -5820,6 +5820,8 @@ window.RIFT_EN = {
   "登录后进度存进账户，到新地址登录就有，不用复制。": "Your progress is saved to your account. Sign in at the new address and it is there, nothing to copy.",
   "请全选并复制": "Select all and copy",
   "好了": "Done",
+  "要在 Safari 里安装。没有跳到 Safari？点「复制网址」，到 Safari 粘贴打开。": "Install it in Safari. Safari did not open? Tap \"Copy address\" and paste it there.",
+  "要在 Chrome 里安装。没有跳到 Chrome？点「复制网址」，到 Chrome 粘贴打开。": "Install it in Chrome. Chrome did not open? Tap \"Copy address\" and paste it there.",
   "网址已复制，请在浏览器里打开": "Address copied. Open it in your browser",
   "✅ 已存进账户，可以搬了。": "✅ Saved to your account. You can move now.",
   "还没存好。请检查网络，再点一次。": "Not saved yet. Check your connection and tap again.",
