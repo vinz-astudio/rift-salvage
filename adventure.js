@@ -2160,7 +2160,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (i < 0) return false;
       presets().splice(i, 1); api.save(); return true;
     }
-    // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear that is not worn.
+    // What waits for the player here, for the red dots: skills that can be learned, slots a learned skill could fill, better gear not looked at yet.
     function todo() {
       // A slot holds one skill ({ id }) or, from PR 34 on, any number ({ ids }). An open slot with none waits; a skill left out of a filled one is a choice.
       const a = adv(), open = a.skills.slice(0, slots()).map(k => (k?.ids || [k?.id]).filter(id => id && owns(id)));
@@ -2173,7 +2173,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         learn: Object.keys(TREE).filter(id => !blocked(id)),
         wait: waiting().length,
         slots: idle ? open.flatMap((ids, i) => ids.length ? [] : [i]) : [],
-        wear: spare.filter(better).map(it => ({ id: it.uid || it.id, place: it.slot }))
+        wear: spare.filter(it => isNew(it.uid || it.id) && better(it)).map(   // keeping what is worn is a choice: one tap on the piece puts its dot out
+          it => ({ id: it.uid || it.id, place: it.slot }))
       };
     }
     // The player's figure on a disc of light. bossSprite counts through art/people.png, front views in rows 1 and 3.
