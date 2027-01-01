@@ -312,6 +312,7 @@ if (require.main === module) (async () => {
     q.seatPopups.push({ seatIdx:0, born:Date.now(), text:'+999' });
     q.frames(1); const original = q.labelSizes.at(-1);
     for (const span of [90,240,15]) {
+      q.seatPopups[0].born = Date.now();      // it fades by the real clock, which ran out on a busy machine
       q.labelSizes.length = 0; pinch(60,span);
       assert(Math.abs(q.labelSizes.at(-1)-original)<1e-6,'cash text stays the same size at every zoom');
     }
