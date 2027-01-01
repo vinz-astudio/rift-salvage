@@ -11,6 +11,25 @@ service cloud.firestore {
     // No dish sells above what the diner's reputation allows (getMaxAcceptablePrice in data.js). The game checks the dish's own price.
     function topPrice(uid) { return 28 + math.round(get(/databases/$(database)/documents/shops/$(uid)).data.rep * 1.9); }
 
+    function dayAt(ms) { return int(math.floor((ms + 28800000) / 86400000.0)); }      // starts at midnight UTC+8, as the daily limits of orders do
+    function today() { return dayAt(request.time.toMillis()); }
+
+    // Daily tally of what a player sends to others: one more with each message or feedback, in the same write (cloud-sync.js).
+    // Not required yet, as pages of older versions send without it: mustTally() turns true once those are gone.
+    function mustTally() { return false; }
+    function tallied(kind, what) {
+      let t = getAfter(/databases/$(database)/documents/sent/$(request.auth.uid)/kinds/$(kind)).data;
+      return t.at == request.time && t.last == what;
+    }
+    match /sent/{uid}/kinds/{kind} {
+      allow read: if isOwner(uid);
+      allow create, update: if isOwner(uid) && kind in ['mail', 'feedback']
+        && request.resource.data.keys().hasOnly(['day', 'n', 'last', 'at'])
+        && request.resource.data.day == today() && request.resource.data.at == request.time && request.resource.data.last is string
+        && request.resource.data.n == (resource != null && resource.data.day == today() ? resource.data.n + 1 : 1)
+        && request.resource.data.n <= (kind == 'mail' ? 100 : 10);
+    }
+
     match /saves/{uid} {
       allow read, create, delete: if isOwner(uid);
       // From v13.31 on every write names the copy it was made on (baseAt) and is stamped (revAt), see cloud-sync.js.
@@ -25,6 +44,7 @@ service cloud.firestore {
     match /shops/{uid} {
       allow read: if signedIn();
       allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'name', 'rep', 'cardJson', 'at'])
         && request.resource.data.uid == uid
         && request.resource.data.code is string && request.resource.data.code.size() == 8
         && request.resource.data.name is string && request.resource.data.name.size() <= 40
@@ -38,6 +58,9 @@ service cloud.firestore {
         && request.resource.data.from == request.auth.uid
         && request.resource.data.keys().hasOnly(['type', 'from', 'fromName', 'fromCode', 'dish', 'amount', 'text', 'at'])
         && request.resource.data.type in ['order', 'review', 'friend_req', 'friend_ok', 'friend_bye']
+        && (!('fromName' in request.resource.data) || (request.resource.data.fromName is string && request.resource.data.fromName.size() <= 40))
+        && (!('fromCode' in request.resource.data) || (request.resource.data.fromCode is string && request.resource.data.fromCode.size() <= 8))
+        && (!mustTally() || tallied('mail', uid + '/' + id))
         && request.resource.data.at is int
         && request.resource.data.at > request.time.toMillis() - 86400000 && request.resource.data.at < request.time.toMillis() + 86400000
         && (request.resource.data.type != 'order' || (request.resource.data.keys().hasAll(['dish', 'amount']) && request.resource.data.amount > 0
@@ -119,8 +142,6 @@ service cloud.firestore {
     // A challenger commits a whole challenge first, in one write: the match with the own 3 cuts and 3 places, the own pass, and the gate of the keeper.
     // Only then the six pieces drawn for it open to that challenger. The draw comes from the server's time of the match, so neither side can choose it.
     // A match can never be changed or taken back. Each game works out the result by itself from the same data.
-    function dayAt(ms) { return int(math.floor((ms + 28800000) / 86400000.0)); }      // starts at midnight UTC+8, as the daily limits of orders do
-    function today() { return dayAt(request.time.toMillis()); }
     function draw(ms, step, k) { return string(step * 3 + int(math.floor(ms / k)) % 3); }
     function drawn(ms) { return ['c' + draw(ms, 0, 1.0), 'c' + draw(ms, 1, 3.0), 'c' + draw(ms, 2, 9.0), 't' + draw(ms, 0, 27.0), 't' + draw(ms, 1, 81.0), 't' + draw(ms, 2, 243.0)]; }
     function opened(to, part) {
@@ -243,6 +264,7 @@ service cloud.firestore {
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt'])
         && request.resource.data.status in ['new', 'read', 'done'];
       allow create: if signedIn() && !blocked(request.auth.uid)
+        && (!mustTally() || tallied('feedback', id))
         && request.resource.data.keys().hasOnly(['kind', 'text', 'image', 'from', 'fromCode', 'fromName', 'diner', 'version', 'lang', 'floor', 'rep', 'ua', 'status', 'at'])
         && request.resource.data.keys().hasAll(['kind', 'text', 'from', 'fromCode', 'fromName', 'version', 'lang', 'floor', 'rep', 'status', 'at'])
         && request.resource.data.from == request.auth.uid

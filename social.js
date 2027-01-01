@@ -121,7 +121,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const bossSprite = Number.isInteger(body.bossSprite) ? Math.max(0, Math.min(15, body.bossSprite)) : 8;
     // The excuse on the lips: an id of a boss of ours whose week may have come, never the words of the card. Older cards have none.
     const F = window.RIFT_FUN, excuse = F && F.lineOf(body.excuse) && F.came(body.excuse) ? body.excuse : '';
-    return { uid, code: clip(doc.code, 8) || codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), excuse, layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
+    return { uid, code: codeOf(uid), name: clip(doc.name, 20) || _t('无名店长'), diner, rep: int(doc.rep, 0, 1e9), floor: floorIdx, floorStyle, bossSprite, badge: H.readBadge(body.badge), excuse, layout: D.fitLargePieces(layout, fl, posts, front).layout, walls, front, posts, staff, menu };
   }
   function readRecipe(r) {
     if (!r || typeof r !== 'object') return null;
@@ -226,7 +226,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const m of list) {
       if (!m || !m.id || s.seen.includes(m.id) || typeof m.from !== 'string') continue;
       s.seen.push(m.id);
-      const who = { uid: m.from, code: clip(m.fromCode, 8) || codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24), names = [who.name, dish].filter(Boolean);
+      const who = { uid: m.from, code: codeOf(m.from), name: clip(m.fromName, 20) || _t('路过的店长') }, dish = clip(m.dish, 24), names = [who.name, dish].filter(Boolean);
       names.forEach(n => _t.own?.(n));
       // Mail sent before our last look was collected then, so an older date is false and must not open another day.
       const at = Math.max(Number(m.at) || Date.now(), s.polled || 0);
@@ -550,7 +550,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (code.length !== 8) { G.toast(_t('ID 是 8 位英文和数字')); return; }
     if (code === myCode()) { G.toast(_t('这是你自己的 ID')); return; }
     try {
-      const doc = await api().shopByCode(code);
+      const doc = await api().shopByCode(code, d => codeOf(d.uid || d.id) === code);
       if (!doc) { G.toast(_t('找不到这个 ID 的店长')); return; }
       await requestFriend({ uid: String(doc.uid || doc.id), code, name: clip(doc.name, 20) });
     } catch (err) { G.toast(_t('查找失败：') + (err?.message || _t('请稍后重试'))); }
