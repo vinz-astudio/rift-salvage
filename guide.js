@@ -652,7 +652,8 @@
       if (!sx && /auto|scroll/.test(css.overflowX) && p.scrollWidth > p.clientWidth + 4) sx = p;
     }
     const b = el.getBoundingClientRect(), tall = v.bottom - v.top;
-    for (const y of [Math.max(b.top, v.top) + 3, Math.min(b.bottom, v.bottom) - 3]) for (const f of [.2, .5, .8]) {
+    // Nothing of it in there yet: whatever is found at those places does not lie over it.
+    if (b.top + 3 < v.bottom && b.bottom - 3 > v.top) for (const y of [Math.max(b.top, v.top) + 3, Math.min(b.bottom, v.bottom) - 3]) for (const f of [.2, .5, .8]) {
       let over = document.elementsFromPoint(b.left + b.width * f, y).find(x => !x.closest(OWN));
       if (!over || over.contains(el) || onKey(el, over)) continue;
       while (over.parentElement && !over.parentElement.contains(el) && over.parentElement.getBoundingClientRect().height < tall * .6) over = over.parentElement;
@@ -665,7 +666,8 @@
   // Puts all of el into that part, in its middle. Too big for it: its top. True when nothing had to move.
   function bring(el, app) {
     // A bar that lies over the list is only noticed while the thing is under it: what was found is kept, or it swings between two places.
-    const { v, sy, sx } = windowOf(el, app); if (tries) { v.top = Math.max(v.top, edge.top); v.bottom = Math.min(v.bottom, edge.bottom); } edge = v;
+    // A panel still sliding in takes its edges with it: wait for it.
+    const { v, sy, sx } = windowOf(el, app), at = sy ? sy.getBoundingClientRect().top : 0; if (Math.abs(at - slid) > 1) { slid = at; tries = 0; return false; } if (tries) { v.top = Math.max(v.top, edge.top); v.bottom = Math.min(v.bottom, edge.bottom); } edge = v;
     const b = el.getBoundingClientRect(), tall = v.bottom - v.top;
     let still = true;
     if (sy && (b.top < v.top + 5 || b.bottom > v.bottom - 5)) { const was = sy.scrollTop; sy.scrollTop += b.height + 12 > tall ? b.top - v.top - 6 : (b.top + b.bottom - v.top - v.bottom) / 2; if (Math.abs(sy.scrollTop - was) > 1) still = false; }
@@ -680,7 +682,7 @@
   // Round the thing to press, and dark over the rest. No dark where the player has to watch the scene: a pan on the fire, a rift, a piece of furniture on its way.
   const WATCH = ['#buildTray .ready', '#buildPlace', '#btnExploreHole', '#stageBox .cand', '#fight'], watching = sel => WATCH.includes(sel) || sel.startsWith('.rift-hole') || !!has('#btnLabRun.running');
   // A press beside the light takes the dark away: in the opening until the next thing to press, later until the next step. The ring stays.
-  let lifted = null, tries = 0, edge = null, light = null;
+  let lifted = null, tries = 0, edge = null, slid = 0, light = null;
   const liftKey = () => !active() || here() ? 'step' : aim;
   const hide = () => { $('guideRing').hidden = $('guideVeil').hidden = true; light = null; };
   function point(sel) {
