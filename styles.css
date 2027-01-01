@@ -1440,8 +1440,46 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .top-bar{z-index:45}
 .rank-key::before{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cg stroke='%233a2218' stroke-width='3.500' stroke-linejoin='round'%3E%3Cpath d='M17 14H6c0 13 5 20 15 21M47 14h11c0 13-5 20-15 21' fill='none' stroke-width='9'/%3E%3Cpath d='M17 14H6c0 13 5 20 15 21M47 14h11c0 13-5 20-15 21' fill='none' stroke='%23d9922e' stroke-width='4'/%3E%3Cpath d='M27 38h10v11H27z' fill='%23c97a24'/%3E%3Cpath d='M15 6h34v14c0 13-7 22-17 22S15 33 15 20z' fill='%23f6bd42'/%3E%3Cpath d='M18 49h28l3 10H15z' fill='%23a4482f'/%3E%3C/g%3E%3Cpath d='M20 10h5v12c0 6 2 10 5 13-7-2-10-8-10-15z' fill='%23ffe49a'/%3E%3Cpath d='M34 13l2.600 5.300 5.900.8-4.300 4.100 1 5.800-5.200-2.800-5.200 2.800 1-5.800-4.300-4.100 5.900-.8z' fill='%23fff3d0'/%3E%3C/svg%3E") center/contain no-repeat}
 .decor-key{position:absolute;right:8px;bottom:8px;z-index:3}
+.feedback-key{position:absolute;right:8px;bottom:56px;z-index:3}
+#btnFeedback::before{content:"💬";font-size:16px;line-height:1;flex:none}
 #btnEditLayout::before{content:"";flex:none;width:var(--icon,24px);height:var(--icon,24px);background:url('./art/icons.png') 33.3333% 100%/400% 400% no-repeat}
-.building .decor-key,.visiting .decor-key{display:none}
+.building .decor-key,.visiting .decor-key,.building .feedback-key,.visiting .feedback-key{display:none}
+.fb-form{display:flex;flex-direction:column;gap:10px}
+.fb-kinds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.fb-kind-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;min-height:58px;padding:6px 4px;border:2px solid #7c5642;border-radius:12px;background:#291d1b;color:#ffeaca;font:inherit;cursor:pointer;touch-action:manipulation}
+.fb-kind-btn span{font-size:20px;line-height:1}
+.fb-kind-btn b{font-size:12px;line-height:1.2;text-align:center;overflow-wrap:anywhere}
+.fb-kind-btn.active{border-color:#ffcf6e;background:#ffc95e;color:#3d2218;box-shadow:inset 0 -3px #dc9a3a}
+.fb-box{position:relative;display:flex;flex-direction:column;gap:4px}
+.fb-text{width:100%;min-height:120px;padding:10px 11px;font-size:15px;line-height:1.45;border-radius:12px}
+.fb-count{align-self:flex-end;font-size:11.5px;color:#d9c4ab;font-variant-numeric:tabular-nums}
+.fb-img-box{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fb-img-box .pill-btn{min-height:40px}
+.fb-thumb-wrap{display:flex;align-items:center;gap:10px;width:100%;padding:6px;border:1.5px solid #7c5642;border-radius:12px;background:#291d1b}
+.fb-thumb{width:84px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #c38450;flex:none}
+.fb-auto-hint{color:#d9c4ab;font-size:11.5px;line-height:1.4;text-align:center}
+#socialFoot:has(.fb-send-btn){display:block;width:100%}
+#socialFoot .fb-send-btn{display:block;width:100%;min-height:46px;font-size:16px;font-weight:900}
+#socialTabs .subtabs{gap:4px}
+#socialTabs .subtab-btn{min-width:0;padding-inline:3px;white-space:nowrap;font-size:12px}
+#socialTabs .mail-tools.fb-mail-tools{flex-wrap:nowrap;justify-content:space-between;align-items:flex-start;gap:6px;margin:2px 0 0;padding:6px 0}
+#socialTabs .mail-tools.fb-mail-tools::before{content:none;display:none}
+.fb-mail-filter{display:flex;flex:1 1 auto;flex-wrap:wrap;gap:4px;min-width:0}
+.fb-mail-filter .pill-btn,.fb-mail-tools > .pill-btn{min-height:30px;padding:2px 8px;font-size:11.5px;white-space:nowrap}
+.fb-mail-tools > .pill-btn{flex:none}
+.fb-mail-item .mail-head{padding-right:10px;flex-wrap:wrap;row-gap:3px}
+.fb-kind-tag{flex:none;font-size:11.5px;font-weight:800;color:#ffda92;white-space:nowrap}
+.fb-status{flex:none;padding:1px 6px;border-radius:99px;font-size:10.5px;font-style:normal;font-weight:800;background:#594036;color:#ffeaca}
+.fb-status.new{background:#c84b31;color:#fff}
+.fb-status.done{background:#4b7f48;color:#fff}
+#socialBody .fb-mail-text{white-space:normal;padding:10px 12px}
+.fb-mail-body{margin-bottom:8px;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+.fb-mail-img-btn{display:block;padding:0;margin:6px 0 8px;border:2px solid #c38450;border-radius:10px;background:#1a1216;overflow:hidden;cursor:pointer;max-width:100%}
+.fb-mail-img{display:block;max-width:100%;max-height:220px;object-fit:contain}
+#socialBody .fb-mail-meta{font-size:11.5px;color:#7a543c;margin:4px 0 8px;overflow-wrap:anywhere}
+.fb-mail-actions{display:flex;justify-content:flex-end}
+.fb-zoom{position:fixed;inset:0;z-index:120;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:18px;background:rgba(12,10,16,.92)}
+.fb-zoom img{max-width:100%;max-height:calc(100% - 64px);border:2px solid #c38450;border-radius:10px;object-fit:contain}
 .me-tabs .subtab-btn{flex:1 1 auto;min-width:0;padding-inline:3px}
 .me-tabs .todo.todo::after{top:-5px;right:-4px}
 .merchant-sheet:has(.me-tabs,#socialTabs[data-page="board"]){height:min(720px,88%);max-height:none}      /* one height for all of the player's pages, so the tabs stay where they are */
@@ -4151,4 +4189,4 @@ button.quest-line{cursor:pointer}
 html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 
 /* The four keys over the street side by side on the narrowest phones. */
-@media (max-width:359px) { .social-dock { left:6px; gap:4px; } #socialDock .social-btn, #btnEditLayout { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
+@media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }

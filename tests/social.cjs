@@ -10,15 +10,16 @@ const html = fs.readFileSync('index.html', 'utf8'), sw = fs.readFileSync('sw.js'
 const topBar = html.slice(html.indexOf('id="topBar"'), html.indexOf('</header>'));
 assert(topBar.includes('id="btnMail"') && topBar.includes('id="btnAccount"') && topBar.indexOf('id="btnMail"') < topBar.indexOf('id="btnAccount"'), 'btnMail sits in topBar next to btnAccount');
 const wrap = html.slice(html.indexOf('rest-canvas-wrap'), html.indexOf('live-ticker'));
-for (const id of ['socialDock', 'btnStroll', 'btnFriends', 'visitBar']) assert(wrap.includes(`id="${id}"`), id + ' sits on the live view');
+for (const id of ['socialDock', 'btnStroll', 'btnFriends', 'visitBar', 'btnFeedback']) assert(wrap.includes(`id="${id}"`), id + ' sits on the live view');
 assert(!wrap.includes('id="btnMail"'), 'btnMail is not inside rest-canvas-wrap');
 assert(html.indexOf('app.js?v=') < html.indexOf('social.js?v='), 'social.js runs after app.js');
 assert(/'\.\/social\.js\?v=[\d.]+'/.test(sw) && sw.includes("'./art/social-icons.png'"), 'social.js and social-icons.png are cached offline');
 assert(css.includes('./art/social-icons.png') && /\.social-dock\{[^}]*left:[^}]*bottom:/.test(css), 'social icons sprite and bottom-left dock');
 const rules = fs.readFileSync('firestore.rules', 'utf8');
-for (const path of ['match /saves/{uid}', 'match /shops/{uid}', 'match /inbox/{uid}/msgs/{id}', 'match /notices/{id}']) assert(rules.includes(path), 'rules cover ' + path);
+for (const path of ['match /saves/{uid}', 'match /shops/{uid}', 'match /inbox/{uid}/msgs/{id}', 'match /notices/{id}', 'match /feedback/{id}']) assert(rules.includes(path), 'rules cover ' + path);
+assert(rules.includes("zU01NKs48odfReB31ONZ9d8Xytn2") && rules.includes("image.size() <= 260000"), 'feedback rule restricts read to GM UID and caps image size');
 
-const server = { shops: {}, inbox: {}, notices: [] };
+const server = { shops: {}, inbox: {}, notices: [], feedback: [] };
 let msgNo = 0, clock = 1.8e12;
 function player(uid, name) {
   const els = {}, on = {};
@@ -58,6 +59,10 @@ function player(uid, name) {
     inbox: async () => [...(server.inbox[uid] || [])],
     dropInbox: async ids => { server.inbox[uid] = (server.inbox[uid] || []).filter(m => !ids.includes(m.id)); },
     notices: async () => server.notices
+  }, feedback: {
+    send: async entry => { const id = 'fb' + (++msgNo); server.feedback.unshift({ id, ...entry, from: uid, status: 'new', at: clock }); return { id }; },
+    list: async () => [...server.feedback],
+    mark: async (id, status) => { const f = server.feedback.find(x => x.id === id); if (f) f.status = status; }
   } };
   Object.assign(ctx.window.RIFT_GAME, { touch: () => { log.touched = true; }, synced: false });
   vm.runInContext(fs.readFileSync('visit.js', 'utf8'), ctx, { filename: 'visit.js' });
@@ -331,5 +336,41 @@ const flush = () => new Promise(r => setTimeout(r, 0));
 
   // Leaving puts our own diner back.
   a.api.leave(); assert.equal(a.log.scene, null); assert.equal(a.el('visitBar').hidden, true); assert.equal(a.el('visitSign').hidden, true); assert.equal(a.el('socialDock').hidden, false);
-  console.log('Social passed: card, stroll, order, learn, review, friends, mailbox');
+
+  // Player feedback: 3 categories, optional image, empty blocked, 30s cooldown, GM mailbox 4th tab.
+  {
+    const sampleImg = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    a.T.openView('feedback');
+    assert.equal(a.el('socialTitle').textContent, '💬 反馈给店长');
+    assert(a.el('socialBody').innerHTML.includes('发现 Bug') && a.el('socialBody').innerHTML.includes('提供建议') && a.el('socialBody').innerHTML.includes('愿望清单'));
+    assert(a.el('socialBody').innerHTML.includes('fbPickImg') && a.el('socialFoot').innerHTML.includes('fbSend'));
+    a.T.fbDraft.text = '   ';
+    await a.T.submitFeedback();
+    assert.equal(server.feedback.length, 0, 'empty feedback rejected');
+    a.T.fbDraft.kind = 'bug'; a.T.fbDraft.text = '测试 Bug 反馈'; a.T.fbImage = sampleImg;
+    a.T.fbSentAt = 0;
+    await a.T.submitFeedback();
+    assert.equal(server.feedback.length, 1);
+    assert.equal(server.feedback[0].kind, 'bug');
+    assert.equal(server.feedback[0].image, sampleImg);
+    assert.equal(server.feedback[0].status, 'new');
+    // 30s cooldown blocks rapid duplicate.
+    a.T.fbDraft.text = '第二条';
+    await a.T.submitFeedback();
+    assert.equal(server.feedback.length, 1, 'cooldown blocks second send');
+    // Non-GM sees only 3 mailbox tabs.
+    a.T.mailTab = 'official'; a.T.openView('mail');
+    assert(!a.el('socialTabs').innerHTML.includes('data-mtab2="feedback"'), 'ordinary player sees no feedback tab');
+    // GM sees 4th tab, unread badge includes new feedback.
+    const gm = player('uid-gm-test', 'GM');
+    gm.D.GMS.push(gm.T.codeOf(gm.uid));
+    assert.equal(gm.T.isGM(), true);
+    await gm.T.pollFeedback();
+    assert.equal(gm.T.unread('feedback'), 1);
+    assert(gm.T.unread() >= 1);
+    gm.T.openView('mail');
+    assert(gm.el('socialTabs').innerHTML.includes('data-mtab2="feedback"'), 'GM sees 4th feedback tab');
+    assert.equal(gm.T.unread('feedback'), 1);
+  }
+  console.log('Social passed: card, stroll, order, learn, review, friends, mailbox, feedback');
 })().catch(e => { console.error(e); process.exit(1); });
