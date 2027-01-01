@@ -24,7 +24,7 @@ function device(db = {}, agent = 'Windows') {
   const canvas = new Proxy({}, { get: (o, k) => k in o ? o[k] : noop, set: (o, k, v) => (o[k] = v, true) });
   const get = id => { if (els[id]) return els[id]; const cls = new Set(); return els[id] = { id, classList: { contains: k => cls.has(k), toggle: (k, v = !cls.has(k)) => { v ? cls.add(k) : cls.delete(k); }, add: k => cls.add(k), remove: k => cls.delete(k) }, style: { setProperty: noop }, dataset: {}, innerHTML: '', querySelector: () => null, querySelectorAll: () => [], setAttribute: noop, addEventListener: noop, appendChild: noop, getContext: () => canvas, getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 600, width: 360, height: 600 }) }; };
   const listen = (k, f) => { (on[k] ??= []).push(f); }, fire = (k, e = {}) => (on[k] || []).forEach(f => f({ type: k, ...e }));
-  const d = { db, on, get, fire, reloads: 0, answer: true };
+  const d = { db, on, get, fire, timers, reloads: 0, answer: true };
   const c = vm.createContext({ window: { addEventListener: listen, dispatchEvent: e => fire(e.type, e) }, navigator: { userAgent: agent }, performance: { now: () => 0 }, console, Image: class {}, CustomEvent: class { constructor(t, o) { this.type = t; this.detail = o?.detail; } },
     location: { reload: () => { d.reloads++; }, href: '' }, confirm: () => d.answer, FileReader: class { readAsText(t) { this.result = t; this.onload(); } },
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null, hidden: false, title: '' },
@@ -35,7 +35,7 @@ function device(db = {}, agent = 'Windows') {
     let s = fs.readFileSync(f + '.js', 'utf8');
     // The game's question card needs a real page: here it answers what d.answer says, like confirm() does.
     if (f === 'app') s = s.replace('const ASK = (() => {', 'const ASK = globalThis.askStub || (() => {');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, importSave, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; } };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, saveState, sync, backups, importSave, syncNow, get asking() { return pendingCloudConflict; }, get stopped() { return otherTab; }, due() { lastPush = 0; } };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   const auth = { currentUser: null };
@@ -46,7 +46,7 @@ function device(db = {}, agent = 'Windows') {
     async login(who) { d.who = who; get('btnCoverGoogle').onclick(); await d.settle(); },
     enter() { get('coverScreen').classList.add('hidden'); },
     play(gold) { d.enter(); fire('pointerdown', { target: null }); d.g.state.gold = gold; d.g.saveState(); },
-    async wait(ms = 60000) { now += ms; for (const t of timers.splice(0)) t[1] <= now ? t[0]() : timers.push(t); await d.settle(); },
+    async wait(ms = 90000, due = true) { if (due) d.g.due();      /* the next write of what was played is due */ now += ms; for (const t of timers.splice(0)) t[1] <= now ? t[0]() : timers.push(t); await d.settle(); },
     async away() { c.document.hidden = true; fire('visibilitychange'); await flush(); },
     async back() { c.document.hidden = false; fire('visibilitychange'); await d.settle(); },
     async pick(id) { get(id).onclick(); await d.settle(); },
@@ -106,10 +106,23 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
   {
     const { pc, phone } = await pair('e'); 
     // By itself the diner writes every 5 minutes only: each write counts against the free amount of all players.
-    for (let n = 0; n < 3; n++) { pc.g.state.gold += 5; pc.g.saveState(); await pc.wait(); } assert.equal(cloudGold('e'), 1000, 'the idle diner waits');
-    for (let n = 0; n < 3; n++) { pc.g.saveState(); await pc.wait(); } assert.equal(cloudGold('e'), 1015);
+    for (let n = 0; n < 3; n++) { pc.g.state.gold += 5; pc.g.saveState(); await pc.wait(90000, false); } assert.equal(cloudGold('e'), 1000, 'the idle diner waits');
+    for (let n = 0; n < 3; n++) { pc.g.saveState(); await pc.wait(90000, false); } assert.equal(cloudGold('e'), 1015);
     phone.play(2000); await phone.wait(); assert.equal(phone.g.asking, null); assert.equal(cloudGold('e'), 2000);
     pc.g.saveState(); await pc.wait(); assert.equal(pc.gold(), 2000);
+  }
+  // While the game stays open, what is played goes up every third minute; leaving and coming back send it at once.
+  {
+    const { pc, phone } = await pair('m'), play = async gold => { pc.play(gold); await pc.wait(90000, false); };
+    pc.play(1999); await pc.wait(); now += 400000; await play(2000); assert.equal(cloudGold('m'), 2000, 'the first change after a quiet time goes up at once');
+    await play(2001); assert.equal(cloudGold('m'), 2000, 'the next one waits'); await play(2002); assert.equal(cloudGold('m'), 2002);
+    pc.play(2003); await pc.away(); assert.equal(cloudGold('m'), 2003, 'leaving does not wait'); await pc.back();
+    pc.play(2004); await pc.back(); assert.equal(cloudGold('m'), 2004, 'coming back does not wait');
+    // Leaving while the look of the timer is still on its way: that one would keep it for later, so it is sent after it.
+    pc.play(2005); now += 90000; for (const t of pc.timers.splice(0)) t[1] <= now ? t[0]() : pc.timers.push(t); await pc.away(); assert.equal(cloudGold('m'), 2005);
+    // The last change of a phone that never got out is not lost, and nothing is replaced without asking.
+    await phone.back(); assert.equal(phone.gold(), 2005); const p = phone.again(); await p.login('m'); p.play(3000); offline = true; await p.away(); offline = false; assert.equal(cloudGold('m'), 2005);
+    pc.play(4000); await pc.away(); assert.equal(cloudGold('m'), 4000); await p.back(); assert(p.g.asking); assert.equal(p.gold(), 3000);
   }
   // A clock that is ten minutes slow does not hide a write.
   {
@@ -123,11 +136,12 @@ async function pair(who, gold = 1000) {                 // a PC with progress an
   }
   // 3. A client before v13.31 wrote over newer progress: the device that still has it asks, also after another device updated.
   {
+    const near = gold => gold >= 50000 && gold < 51000;      // its own progress, plus what the diner may have sold meanwhile
     const { pc, phone } = await pair('h'); pc.play(50000); await pc.wait(); now += 5000; oldPush('h', 1000);
-    await pc.back(); assert(pc.g.asking, 'not replaced silently'); assert.equal(pc.gold(), 50000);
+    await pc.back(); assert(pc.g.asking, 'not replaced silently'); assert(near(pc.gold()));
     const third = device(); await third.login('h'); const t2 = third.again(); await t2.login('h'); t2.play(1200); await t2.wait(); assert.equal(cloudGold('h'), 1200);
-    const pc2 = pc.again(); await pc2.login('h'); assert(pc2.g.asking); assert.equal(pc2.gold(), 50000);
-    await pc2.pick('btnKeepLocalSave'); assert.equal(cloudGold('h'), 50000); assert.equal(pc2.g.backups()[0].gold, 1200); void phone;
+    const pc2 = pc.again(); await pc2.login('h'); assert(pc2.g.asking); assert(near(pc2.gold()));
+    await pc2.pick('btnKeepLocalSave'); assert(near(cloudGold('h'))); assert.equal(pc2.g.backups()[0].gold, 1200); void phone;
   }
   // First start of this version on a device with an old save and an old mark.
   {

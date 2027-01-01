@@ -53,7 +53,7 @@ function player(uid, name) {
   };
   ctx.window.RiftCloud = { user: { uid }, social: {
     randomShops: async () => Object.values(server.shops),
-    shopByCode: async code => Object.values(server.shops).find(s => s.code === code) || null,
+    shopByCode: async (code, fits) => Object.entries(server.shops).map(([id, s]) => ({ id, ...s })).find(s => s.code === code && fits(s)) || null,
     shop: async id => server.shops[id] || null,
     send: async (to, msg) => { (server.inbox[to] ??= []).push({ id: 'msg' + (++msgNo), ...msg, from: uid, at: clock }); },
     inbox: async () => [...(server.inbox[uid] || [])],
@@ -90,6 +90,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   assert.equal(shop.front.styleId, 'arch'); assert.equal(shop.front.items.length, 1);
   assert.equal(shop.menu.length, 1); assert.equal(shop.menu[0].price, 120); same(shop.menu[0].recipe.methods, ['flame']); same(shop.menu[0].recipe.utensils, ['原始火把']);
   { const look = JSON.parse(card.cardJson), style = b.D.FLOOR_STYLES.at(-1).id, seen = a.T.readShop({ ...card, uid: b.uid, cardJson: JSON.stringify({ ...look, floorStyle: style, bossSprite: 3 }) }); assert.equal(seen.floorStyle, style, 'visitors see the chosen floor'); assert.equal(seen.bossSprite, 3, 'and the chosen owner'); }
+  assert.equal(a.T.readShop({ ...card, uid: b.uid, code: 'ABCD2345' }).code, a.T.codeOf(b.uid), 'an ID follows from the account, not from what the card says');
   assert.equal(a.T.readShop({ ...card, cardJson: JSON.stringify({ layout: [] }) }), null, 'a diner needs its counter');
   assert.equal(a.T.readShop({ ...card, cardJson: '{oops' }), null);
   assert.equal(a.T.readRecipe({ materials: { not_an_item: 1 } }), null);
