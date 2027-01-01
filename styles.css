@@ -1709,11 +1709,24 @@ html:not(.gm-account) .gm-tab,html:not(.gm-account) .key-wrap:has(> .gm-tab),htm
 /* One height for every page: the keys below stay in place, and the picture has its room before it is loaded. */
 .help-sheet{max-width:430px;height:calc(84 * var(--dvh))} .help-sheet .merchant-scroll{flex:1;min-height:0;max-height:none}
 .help-title{font-size:16px;font-weight:900;color:var(--amber)}
-.help-shot{display:block;width:100%;height:calc(36 * var(--dvh));object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16}
+.help-shot{display:block;width:100%;height:calc(28 * var(--dvh));object-fit:contain;object-position:top;border-radius:10px;border:1px solid var(--line);background:#090d16;margin-bottom:10px}
 .help-lines{margin:10px 0 0;padding-left:20px;font-size:14px;line-height:1.55;color:var(--text)}
 .help-lines li{margin-bottom:6px}
 .help-first{margin:0 0 10px;padding:9px 12px;border-radius:10px;background:#ffd98a22;border:1px solid #ffd98a66;font-size:15px;line-height:1.5;color:var(--text)}
 .help-first b{display:block;font-size:12.5px;color:#ffd98a}
+.help-sec{margin-top:9px;padding:9px 10px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.045)}
+.help-sec-h{margin:0 0 7px;font-size:13px;font-weight:900;color:#ffd98a;letter-spacing:.02em}
+.help-more{margin-top:9px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03);overflow:hidden}
+.help-more summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;font-size:13px;font-weight:900;color:#ffd98a;cursor:pointer;list-style:none}
+.help-more summary::-webkit-details-marker{display:none}
+.help-more summary small{margin-left:auto;padding:1px 7px;border-radius:999px;background:rgba(255,217,138,.14);color:#ffe6ab;font-size:11.5px;font-weight:800;font-variant-numeric:tabular-nums}
+.help-more summary::after{content:'›';font-size:16px;line-height:1;color:#ffd98a;transition:transform .16s}
+.help-more[open] summary{border-bottom:1px solid rgba(255,255,255,.08)}
+.help-more[open] summary::after{transform:rotate(90deg)}
+.help-more .help-items{padding:8px 10px 9px}
+.help-items{list-style:none;margin:0;padding:0;display:grid;gap:7px}
+.help-items li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;gap:8px;font-size:13.5px;line-height:1.48;color:var(--text)}
+.help-tag{display:inline-block;padding:1px 6px;border-radius:6px;background:#ffd98a1f;border:1px solid #ffd98a55;color:#ffe6ab;font-size:11.5px;font-weight:800;white-space:nowrap}
 .help-nav{display:flex;justify-content:space-between;gap:8px}
 .help-intro{font-size:13px;color:var(--muted);margin-bottom:8px}
 .help-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
@@ -2041,12 +2054,14 @@ html[lang="en"] .route-card.raid .slide-note { min-height:59px; font-size:13px; 
 .adv-card .sweep-step:disabled { opacity:.38; }
 .sweep-cnt { min-width:24px; text-align:center; font-size:16px; font-weight:900; font-variant-numeric:tabular-nums; }
 .sweep-sum { padding:6px 8px; border-radius:10px; background:#f3e3c3; font-size:12.5px; line-height:1.35; text-align:center; font-weight:700; }
-.sweep-auto { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border:1.5px solid #d9be90; border-radius:10px; background:#faf0d8; }
+.sweep-auto { margin-bottom:6px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; border:1.5px solid #d9be90; border-radius:10px; background:#faf0d8; }
 .sweep-auto-lbl { flex:none; font-size:12px; font-weight:800; color:#5c3a2b; }
 .sweep-auto-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; min-width:0; }
-.adv-card .sweep-auto-btn { display:inline-flex; align-items:center; gap:1px; min-height:28px; padding:2px 7px; border:1.5px solid #8c6a4a; border-radius:99px; background:#fff7e5; color:#4a2c22; font:inherit; font-size:11px; font-weight:800; line-height:1.15; cursor:pointer; touch-action:manipulation; }
-.adv-card .sweep-auto-btn .rarity { font-size:10px; padding:0 3px; line-height:1.25; }
-.adv-card .sweep-auto-btn.pick { border-color:#4a2c22; background:#ffc95e; color:#3d2218; box-shadow:inset 0 -2px #dc9a3a; }
+.sweep-auto .sweep-auto-btn { display:inline-flex; align-items:center; gap:1px; min-height:28px; padding:2px 7px; border:1.5px solid #8c6a4a; border-radius:99px; background:#fff7e5; color:#4a2c22; font:inherit; font-size:11px; font-weight:800; line-height:1.15; cursor:pointer; touch-action:manipulation; }
+.sweep-auto .sweep-auto-btn .rarity { font-size:10px; padding:0 3px; line-height:1.25; }
+.sweep-auto .sweep-auto-btn.pick { border-color:#4a2c22; background:#ffc95e; color:#3d2218; box-shadow:inset 0 -2px #dc9a3a; }
+.sweep-auto-hint { flex-basis:100%; font-size:11px; line-height:1.35; color:#6a4a3a; }
+.sweep-auto > [data-auto-all] { margin-left:auto; }
 .sweep-auto-note { margin:6px 0; padding:6px 9px; border:1.5px solid #c99658; border-radius:10px; background:#f6e6c8; color:#4a2c22; font-size:12px; font-weight:700; line-height:1.4; overflow-wrap:anywhere; }
 .sweep-part { display:inline-block; white-space:nowrap; }
 .sweep-vs-fold { border:1.5px solid #d9c4a0; border-radius:10px; padding:4px 8px; background:#faf0d8; font-size:12px; }
@@ -2583,10 +2598,13 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 @keyframes air { from { opacity:0; } 20% {opacity:1;} to { transform:translateY(-18px); opacity:0; } }
 
 /* Unified AR Cruise Dock, Compact Bar & Typed Contact Portals */
-.cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(16, 14, 22, 0.86); }
+.cruise-dock { position: absolute; inset: 0; z-index: 25; display: flex; align-items: center; justify-content: center; padding: 64px 16px 10px; background: rgba(16, 14, 22, 0.86); }
 .cruise-dock[hidden] { display: none; }
 .cruise-card { width: min(360px, 100%); display: grid; gap: 10px; padding: 18px 16px; border: 3px solid #af7142; border-radius: 18px; background: #241d26; color: #ffe8c8; text-align: center; box-shadow: 0 10px 28px #000a; }
 .cruise-card h3 { margin: 0; font-size: 19px; color: #ffd27d; }
+/* With quests to show the card can be taller than the screen: it scrolls under the corner keys, the quests come first and the launch key stays in view. */
+.cruise-card { max-height: 100%; overflow-y: auto; grid-auto-rows: max-content; }
+.cruise-card #btnDepartCruise { position: sticky; bottom: 0; z-index: 1; }
 .cruise-card p { margin: 0; font-size: 13px; line-height: 1.5; color: #d6c5b3; }
 .cruise-card p.cruise-cam-note { font-size: 12px; color: #b7e3ec; background: rgba(104, 236, 255, 0.08); border: 1px solid rgba(104, 236, 255, 0.25); border-radius: 10px; padding: 8px 10px; }
 .cruise-cost { font-size: 15px; font-weight: 900; color: #68ecff; }
@@ -3072,14 +3090,35 @@ html[lang="en"] .story-line { font-size:18px; }
 .rh-tabs > .key-wrap { display:block; width:100%; }
 .rh-tab { width:100%; padding:6px 4px; border:0; border-radius:8px; background:transparent; color:#6b422d; font:800 13px/1.2 inherit; cursor:pointer; white-space:nowrap; }
 .rh-tab.on { background:#5e3929; color:#ffebc1; box-shadow:0 2px 0 #3b221a; }
-.rh-body { text-align:left; max-height:calc(62 * var(--dvh)); overflow-y:auto; font-size:13.5px; line-height:1.5; color:#5e3d30; }
-.rh-now { margin-bottom:8px; padding:6px 9px; border-radius:9px; background:#f6d48a; border:1.5px solid #b88142; font-weight:800; color:#4a2620; text-align:center; }
-.rh-sec { margin-bottom:8px; }
-.rh-sec b { display:block; margin-bottom:3px; color:#4a2620; font-size:13.5px; }
-.rh-sec p { margin:0; max-height:none; }
-.rh-list { margin:4px 0 8px; padding-left:18px; }
-.rh-list li { margin-bottom:4px; }
-.rh-foot { padding-top:7px; border-top:1.5px dashed #c69152; font-size:12.5px; color:#73422c; }
+.rh-body { text-align:left; max-height:calc(62 * var(--dvh)); overflow-y:auto; font-size:13px; line-height:1.45; color:#5e3d30; }
+.rh-now { margin-bottom:8px; padding:7px 9px; border-radius:9px; background:#f6d48a; border:1.5px solid #b88142; color:#4a2620; }
+.rh-now-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.rh-now-top b { font-size:14px; font-weight:900; }
+.rh-now-top span { font-size:12px; font-weight:700; color:#6b422d; }
+.rh-bar { height:6px; border-radius:99px; background:#e2be79; overflow:hidden; margin-top:5px; }
+.rh-bar i { display:block; height:100%; border-radius:99px; background:#6f8f3b; }
+.rh-box { margin-bottom:8px; padding:8px 9px; border-radius:10px; background:#fff5db; border:1.5px solid #d7aa66; }
+.rh-h { display:block; margin-bottom:5px; color:#4a2620; font-size:13px; font-weight:900; letter-spacing:.02em; }
+.rh-lead { margin:0 0 6px; font-size:12.5px; line-height:1.4; color:#6b422d; max-height:none; }
+.rh-scale { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:3px; }
+.rh-scale > div { padding:4px 1px; border-radius:7px; background:#f6d99a; border:1px solid #d5a153; text-align:center; }
+.rh-scale small { display:block; font-size:10.5px; line-height:1.2; color:#6b422d; }
+.rh-scale b { display:block; font-size:12.5px; line-height:1.2; color:#4a2620; font-variant-numeric:tabular-nums; }
+.rh-tiers { display:grid; gap:5px; }
+.rh-tier { display:grid; grid-template-columns:46px minmax(0,1fr); align-items:start; gap:7px; font-size:12.5px; line-height:1.38; }
+.rh-tag { text-align:center; padding:1px 0; border-radius:6px; font-size:11.5px; font-weight:900; font-variant-numeric:tabular-nums; }
+.rh-tag.ok { background:#d7eed9; color:#235c35; border:1px solid #8bc296; }
+.rh-tag.mid { background:#fce7b2; color:#804b0e; border:1px solid #d7a148; }
+.rh-tag.bad { background:#f9d7d4; color:#8d2622; border:1px solid #d6857f; }
+.rh-cmp { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+.rh-cmp-col { min-width:0; overflow-wrap:anywhere; padding:6px 7px; border-radius:8px; font-size:12px; line-height:1.4; }
+.rh-cmp-col b { display:block; margin-bottom:2px; font-size:12px; }
+.rh-cmp-col.yes { background:#e8f4e2; border:1px solid #96be87; color:#2d4a26; }
+.rh-cmp-col.no { background:#fbe8e3; border:1px solid #d79c8e; color:#6b2c25; }
+.rh-tips { list-style:none; margin:0; padding:0; display:grid; gap:5px; }
+.rh-tips li { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:baseline; gap:6px; font-size:12.5px; line-height:1.42; }
+.rh-act { display:inline-block; padding:1px 6px; border-radius:6px; background:#f2cf88; border:1px solid #c99449; color:#4a2620; font-size:11.5px; font-weight:800; white-space:nowrap; }
+.rh-foot { padding-top:6px; border-top:1.5px dashed #c69152; font-size:12px; line-height:1.38; color:#73422c; }
 .rating-way { height:1.3em; white-space:nowrap; margin-top:2px; overflow:hidden; font-size:12.5px; line-height:1.3; color:#7d4d35; }
 .books-day { position:relative; display:flex; flex-wrap:wrap; justify-content:space-between; gap:2px 8px; padding:7px 12px; border-top:1px solid #c69152; border-bottom:1px solid #c69152; background:#f3d7a3; box-shadow:inset 3px 0 #ffd88e, inset -3px 0 #ffd88e; font-size:13px; white-space:nowrap; }
 .diner-facts { display:grid; grid-template-columns:repeat(5,auto); justify-content:space-between; gap:4px; padding:7px 12px; background:#39282a; color:#fff2d9; text-align:center; }
@@ -4167,10 +4206,14 @@ button.quest-line{cursor:pointer}
 .cruise-quests{display:grid;gap:4px;margin:8px 0;text-align:left} .cruise-quests[hidden]{display:none} .cruise-quests > b{font-size:14px;color:#ffcf8a}
 .rift-portal-tag .face{vertical-align:middle;margin-right:4px}
 .hole-readout .quest-kind{font-size:12px;color:var(--muted)} .hole-readout .quest-see{font-size:14px;font-weight:800;line-height:1.4}
-.quest-banner{margin:6px 0;padding:8px 10px;border:1px solid #efad56;border-radius:10px;background:rgba(239,173,86,.14);color:#fff0d2;text-align:left}
+/* Its own dark ground: the line lands on cream result cards as well as dark ones. */
+.quest-banner{margin:6px 0;padding:8px 10px;border:2px solid #efad56;border-radius:10px;background:#3a2a22;color:#fff0d2;text-align:left}
 .quest-banner p{margin:0 0 2px;font-size:14px;line-height:1.5} .quest-banner small{font-size:12px;font-weight:800;color:#ffcf8a}
 .quest-offer p{text-align:left}
 .ask-card.quest-offer .ask-icon{width:70px;height:70px;margin-top:-52px;line-height:0} .quest-say{display:block;margin-bottom:6px}
+
+/* Short screens: the departure card tightens so the quests fit above its sticky key. */
+@media (max-height:620px) { .cruise-card { padding: 10px 12px; gap: 6px; } .cruise-card h3 { font-size: 17px; } .cruise-quests { gap: 3px; margin: 0; } .cruise-quests .quest-line { min-height: 40px; padding: 2px 8px; } }
 
 /* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
    the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
@@ -4178,7 +4221,7 @@ button.quest-line{cursor:pointer}
    that sticks out by a pixel (a turning pointer, a rounded width, a pop-up) then lets a finger drag it, and it springs back on release.
    The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
    Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
-.ar-quest-list, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
+.ar-quest-list, .cruise-card, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
 .farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list, .pan-donor-list {
   overflow-x:hidden; overscroll-behavior-x:none;
 }

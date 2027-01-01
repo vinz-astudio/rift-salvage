@@ -282,6 +282,8 @@ const J = o => JSON.parse(JSON.stringify(o));   // objects made inside the game'
     assert.deepEqual(J(A.normalize({ seed: 5, gearInv: { star_pan: 1 }, panTraits: [null, null, { key: 'crit', value: .22 }] }).panTraits), [{ key: 'crit', value: .22 }, null]);
     assert.equal(A.normalize({ seed: 5, sweepAuto: 3 }).sweepAuto, 3);
     assert.equal(A.normalize({ seed: 5, sweepAuto: 99 }).sweepAuto, 0);
+    // A save that chose auto-salvage for quick wins only keeps that meaning; a new choice covers fights too.
+    assert.equal(A.normalize({ seed: 5, sweepAuto: 3 }).autoAll, false); assert.equal(A.normalize({ seed: 5 }).autoAll, true); assert.equal(A.normalize({ seed: 5, sweepAuto: 3, autoAll: true }).autoAll, true);
     const y = boot(), a = y.adv, t = y.T;
     a.gearInv = { arc_cutter: 1, scrap_helm: 1, star_cleaver: 1 };
     assert(!t.reforge('arc_cutter', 'dmg', 0));
@@ -798,8 +800,9 @@ console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, 
 // The boss record: the best rating and the fastest time at that rating, whatever faster wins with a worse rating did. bestTimes stays the fastest win of all.
 {
   const db = {}, y = boot(db), a = y.adv, s = y.g.state, rec = 'boss_d1', far = y.A.BOSSES[0].grades[0]; s.guide.ease = 0; y.g.mode('hub');
+  let seen = '';
   const win = (sec, misses, grade) => { a.raid = 0; a.raidGrade = 0; y.g.mode('hub'); s.energy = 12; y.get('raidGo').onclick(); y.run(1); const t = y.g.target; Object.assign(t.battle, { spent: sec * 1000, maxCombo: misses ? 0 : 25, misses, broken: !!misses, hits: 30 });
-    t.finish(true, 'slow'); assert(!y.g.adventure.busy()); assert.equal(y.T.card.text.includes('grade-' + grade + '"'), true, y.T.card.text.slice(0, 300)); const fresh = y.T.card.text.includes('NEW RECORD'); y.get('advKey0').onclick(); return fresh; };
+    t.finish(true, 'slow'); assert(!y.g.adventure.busy()); assert.equal(y.T.card.text.includes('grade-' + grade + '"'), true, y.T.card.text.slice(0, 300)); const fresh = y.T.card.text.includes('NEW RECORD'); seen = y.T.card.text; y.get('advKey0').onclick(); return fresh; };
   const pill = () => { y.g.adventure.renderEquip(y.get('tabTrip'), 'stats'); return y.get('tabTrip').innerHTML.split('grade-pill ')[1].match(/<b>.*?<\/b>/g).join('').replace(/<[^>]*>/g, ' ').trim().replace(/\s+/g, ' '); };
   const at = (grade, time, fastest) => { assert.equal(s.bestGrades[rec], grade); assert.equal(s.gradeTimes[rec], time); assert.equal(s.bestTimes[rec], fastest); assert.equal(pill(), grade + ' ' + time.toFixed(1) + ' 秒'); };
   assert(far.par === 70); assert.equal(pill(), '— —');
@@ -808,6 +811,11 @@ console.log('Bosses passed: five kinds, four grades, hell, their games, unlock, 
   assert(!win(20, 20, 'C'), 'faster with a worse rating is none'); at('SSS', 48, 20);
   assert(!win(49, 0, 'SSS')); at('SSS', 48, 20);
   assert(win(45, 0, 'SSS')); at('SSS', 45, 20);
+  // Auto-salvage also takes what a boss drops in a fight by hand, unless the choice was made for quick wins only.
+  { const hand = (auto, all) => { a.sweepAuto = auto; a.autoAll = all; a.equipBag = []; const vault = JSON.stringify(s.vault); win(45, 0, 'SSS'); return { held: a.equipBag.length, changed: JSON.stringify(s.vault) !== vault, text: seen }; };
+    const gone = hand(5, true); assert(gone.held === 0 && gone.changed && gone.text.includes('已自动拆解'), gone.text);
+    const kept = hand(5, false); assert(kept.held > 0 && !kept.text.includes('已自动拆解'), 'an old choice leaves fights alone');
+    a.sweepAuto = 0; a.autoAll = true; a.equipBag = []; }
   // An old save knows the rating and not its time: only the rating shows, until a win at that rating or a better one.
   delete s.gradeTimes[rec]; assert.equal(pill(), 'SSS —'); win(25, 20, 'C'); assert.equal(pill(), 'SSS —'); win(47, 0, 'SSS'); at('SSS', 47, 20);
   y.g.saveState(); assert.equal(boot(db).g.state.gradeTimes[rec], 47, 'kept in the save');

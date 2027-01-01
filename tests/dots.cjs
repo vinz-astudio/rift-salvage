@@ -58,11 +58,11 @@ waits(row(0), ['[data-page="skills:slots"]', '#btnCamp', '#btnModeMap']); done(r
 if (T0.putSkill) T0.putSkill(0, 'hands'); else T0.setSkill(0, 'hands', 'combo3');
 assert(!T.todoList().some(x => /slotpick/.test(x[0])), 'every learned skill is carried');
 s.adv.bxp = 1e5; s.adv.tree.torch = 1; assert(T0.slots() > 1); done(row(0), 'the slot is filled'); waits(row(1), ['[data-page="skills:slots"]', '#btnCamp', '#btnModeMap']); s.adv.bxp = 0; s.adv.tree.torch = 0;
-// Better gear: no worse in any stat, and better in one.
+// Better gear (no worse in any stat, better in one) waits until it has been looked at.
 const place = D.EQUIP_SLOTS[0].id, piece = (uid, x) => ({ uid, slot: place, name: uid, ico: '', tier: 1, dmg: 1, arc: 1, rolled: true, ...x });
 s.adv.equip = { [place]: 'worn' }; s.adv.equipBag = [piece('worn'), piece('same'), piece('strong', { dmg: 2 }), piece('trade', { dmg: 9, arc: 0 }), piece('weak', { dmg: 0 })];
-assert.deepEqual([...T.adventure().todo().wear].map(x => x.id), ['strong']); s.adv.equip = {}; s.adv.equipBag = [];
-const gear = Object.values(D.EQUIP_ITEMS)[0]; s.adv.gearInv = { [gear.id]: 2 }; waits(`[data-own="${gear.id}"], #gearPick [data-equip="${gear.id}"]`, [`[data-place="${gear.slot}"]`, '[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); T.adventure().test.equipItem(gear.id); done(`[data-own="${gear.id}"], #gearPick [data-equip="${gear.id}"]`, 'the spare one is no better');
+s.adv.newGear = ['same', 'strong', 'trade', 'weak']; assert.deepEqual([...T.adventure().todo().wear].map(x => x.id), ['strong']); s.adv.newGear = []; assert.equal(T.adventure().todo().wear.length, 0, 'seen and left unworn'); s.adv.equip = {}; s.adv.equipBag = [];
+const gear = Object.values(D.EQUIP_ITEMS)[0]; s.adv.gearInv = { [gear.id]: 2 }; s.adv.newGear = [gear.id]; waits(`[data-own="${gear.id}"], #gearPick [data-equip="${gear.id}"]`, [`[data-place="${gear.slot}"]`, '[data-page="trip:store"]', '#btnTrip', '#btnModeMap']); T.adventure().test.equipItem(gear.id); done(`[data-own="${gear.id}"], #gearPick [data-equip="${gear.id}"]`, 'the spare one is no better');
 
 // Factory.
 s.gold = 0; s.vault = {}; s.farm = [{ id: F.free, end: now - 1, n: 1, ms: 1 }, { id: F.free, end: 0 }, { id: F.free, end: now + 1e6 }, { id: F.free, end: 0, auto: true }];

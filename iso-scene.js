@@ -607,7 +607,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     let clock = 0;
     // A story waits for the player: each piece stays until it is tapped, also the last one. Any other line goes by itself.
     // Whoever tells it goes on with what they are due to do, and the bubble goes with them. Only out on the street do they stop.
-    const folk = [], tags = [], WAY = .9, STAND = 20;               // seconds a talker holds up the street; then the others step around
+    const folk = [], tags = [], pins = [], WAY = .9, STAND = 20;               // seconds a talker holds up the street; then the others step around
     const talking = a => !!a.talk && clock < a.talk.until;
     const telling = a => talking(a) && a.talk.until === Infinity;
     // The player turned to something else (another page, building, another diner): nobody is in the middle of anything.
@@ -641,7 +641,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         global.BistroAudio?.cue?.('tap');
         return 'bubble';
       }
-      const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ p }) => Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
+      // The big mark of somebody who waits for the player stands above their head: a tap on it is a tap on them.
+      const onMark = a => pins.some(q => q[4] === a && x > q[0] && x < q[2] && y > q[1] && y < q[3]);
+      const hit = folk.map(f => ({ f, p: px(f.a.x, f.a.y) })).filter(({ f, p }) => onMark(f.a) || Math.abs(x - p.x) < wide && y > p.y - 128 && y < p.y + 14)
         .sort((m, n) => telling(n.f.a) - telling(m.f.a) || (n.f.role === 'visitor') - (m.f.role === 'visitor') || n.f.a.x + n.f.a.y - m.f.a.x - m.f.a.y)[0]?.f;   // a passer does not cut in on a story
       if (!hit) return;
       const again = talking(hit.a);
@@ -1726,21 +1728,38 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       c.restore();
     }
 
-    // Clear warm-gold pin shown ONLY over a visitor explicitly summoned from「今日来访」, so players spot them at once.
-    function directMark(x, y) {
-      const bob = reduced ? 0 : Math.sin(t * 4) * 4;
-      atLabel(x, y + bob, () => {
+    // The pin over a visitor the player called over (「今日来访」), and over nobody else. On the way it is small. `a` is given once they stand
+    // still and wait for the tap: then it is big and red, hops and sends out rings. With reduced motion it is big and stands still.
+    function directMark(x, y, a) {
+      const beat = a && !reduced ? (t * 1.15) % 1 : 0, hop = a ? Math.sin(Math.min(1, beat / .6) * Math.PI) : 0;
+      const bob = reduced ? 0 : a ? -14 * hop : Math.sin(t * 4) * 4;
+      const grow = a ? 1.9 : 1, land = a && !reduced && beat >= .6 ? Math.sin((beat - .6) / .4 * Math.PI) : 0;      // squash as it comes down
+      atLabel(x, y, () => {
         const py = y + bob;
         c.save();
-        halo(x, py - 14, 24, '#ff9d2e', reduced ? .35 : .35 + .2 * Math.sin(t * 5));
-        c.fillStyle = '#ffb946'; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
+        if (a) {
+          halo(x, py - 24, 58, '#ffcf3d', reduced ? .6 : .45 + .35 * hop);
+          if (!reduced) for (const late of [0, .5]) {
+            const k = (t * 1.15 + late) % 1;
+            c.globalAlpha = 1 - k; c.lineWidth = 7 - 4 * k; c.strokeStyle = '#4a2c22';
+            c.beginPath(); c.arc(x, y - 24, 30 + 24 * k, 0, Math.PI * 2); c.stroke();
+            c.lineWidth *= .6; c.strokeStyle = '#ffe58a'; c.stroke();
+          }
+          c.globalAlpha = 1;
+          // It grows from the tip, which stays over the head.
+          c.translate(x, py + 7); c.scale(grow * (1 + .14 * land), grow * (1 - .14 * land)); c.translate(-x, -py - 7);
+        } else halo(x, py - 14, 24, '#ff9d2e', reduced ? .35 : .35 + .2 * Math.sin(t * 5));
+        const fill = a ? '#ff4d2e' : '#ffb946';
+        c.fillStyle = fill; c.strokeStyle = '#4a2c22'; c.lineWidth = 3; c.lineJoin = 'round';
         c.beginPath(); c.roundRect(x - 14, py - 30, 28, 28, 12); c.fill(); c.stroke();
         c.beginPath(); c.moveTo(x - 6, py - 3); c.lineTo(x, py + 7); c.lineTo(x + 6, py - 3); c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = '#ffb946'; c.fillRect(x - 5, py - 5, 10, 4);
-        c.font = 'bold 20px sans-serif'; c.textAlign = 'center';
-        c.fillStyle = '#4a2c22'; c.fillText('!', x, py - 9);
+        c.fillStyle = fill; c.fillRect(x - 5, py - 5, 10, 4);
+        if (a) { c.strokeStyle = '#fff6d8'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 11, py - 27, 22, 22, 9); c.stroke(); }
+        c.font = a ? '900 22px sans-serif' : 'bold 20px sans-serif'; c.textAlign = 'center';
+        c.fillStyle = a ? '#fff9ea' : '#4a2c22'; c.fillText('!', x, py - 9);
         c.restore();
       });
+      if (a) { const k = labelScale(); pins.push([x - 30 * k, y - 66 * k, x + 30 * k, y + 8 * k, a]); }
     }
 
     function frame(time) {
@@ -1749,7 +1768,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (document.hidden || !canvas.clientWidth) { previous = -1; return; }
       if (previous >= 0 && time - previous < 30) return;
       const dt = previous < 0 ? 0 : Math.min(.08, (time - previous) / 1000);
-      previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0; tags.length = 0;
+      previous = time; t += reduced ? 0 : dt; clock += dt; folk.length = 0; tags.length = 0; pins.length = 0;
       slideAlong(dt);
       const st = getState(), objects = [], labels = [], orders = [];
       // Building starts and ends at the whole diner, and so does another diner (a visit, or back from one).
@@ -2263,7 +2282,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (sitting && a.back) objects.push({ z: a.x + a.y - .03, draw: () => farFoot(a) });   // under the stool, as for a guest
           const vp = px(a.x, a.y);
           labels.push(() => glint(vp.x + 9, vp.y - (sitting ? 44 : 48)));
-          if (a.direct && !still) labels.push(() => directMark(vp.x, vp.y - (sitting ? 116 : 128)));
+          if (a.direct && !still) labels.push(() => directMark(vp.x, vp.y - (sitting ? 116 : 128), there && a));
         }
         on.kitchenFrame(home || st.hasFullStaff, stove, bossReadyAtCounter, cleanIdx);
 
@@ -2422,7 +2441,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (seated && seatedHost === i) {
             const gp = px(a.x, a.y);
             labels.push(() => glint(gp.x + 8, gp.y - 42, false));
-            if (!talking(a)) labels.push(() => directMark(gp.x, gp.y - 118));
+            if (!talking(a)) labels.push(() => directMark(gp.x, gp.y - 118, a));
           } else if (seated && !st.editMode && !seat.me && !talking(a) && global.RIFT_TALK?.hasStory?.({ id: a.id, role: seatRole(seat) }, st)) {
             const gp = px(a.x, a.y);
             labels.push(() => glint(gp.x + 8, gp.y - 42, true, a.id * 1.13));
