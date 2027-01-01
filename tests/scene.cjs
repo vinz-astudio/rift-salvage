@@ -52,7 +52,7 @@ function boot(save, pixelCanvas, more = {}) {
     setTimeout: f => timers.push(f), clearTimeout: n => { delete timers[n - 1]; }, setInterval: noop, requestAnimationFrame: f => { raf = f; return 1; }, cancelAnimationFrame: noop,
     Image: class { get src() { return this.file; } set src(v) { assert(fs.existsSync(v), v); this.file = v.split('/').pop(); this.complete = true; this.naturalWidth = this.naturalHeight = 1; this.onload(); } }
   });
-  let skipped = 0; c.wall = () => Date.now() + skipped; vm.runInContext('Date.now = () => wall()', c);
+  let skipped = 0, still = 0; c.wall = () => (still || Date.now()) + skipped; vm.runInContext('Date.now = () => wall()', c);
   vm.runInContext('let seed=107; Math.random=()=> (seed=seed*16807%2147483647)/2147483647',c);
   for (const file of more.files || ['data', 'items-extra', 'recipes-ur', 'iso-scene', 'feedback','adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     more.before?.[file]?.(c);
@@ -62,7 +62,7 @@ function boot(save, pixelCanvas, more = {}) {
   }
   const S = c.window.RIFT_SCENE;
   require('./saves/older.cjs')(c.game.state, c.window.RIFT_DATA);
-  return { ...c.game, S, get, calls, said, labelSizes, away(sec) { skipped += sec * 1000; }, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
+  return { ...c.game, S, get, calls, said, labelSizes, away(sec) { skipped += sec * 1000; }, freeze(on) { still = on ? Date.now() : 0; }, wait() { timers.splice(0).forEach(f => f?.()); }, async open() { c.game.start(); await S.ready; await null; await null; },
     frames(n) { for (let i = 0; i < n; i++) { ms += 40; calls.length = 0; raf(ms); } },
     run(sec, each) { for (let s = 0; s < sec; s++) { c.game.tick(); for (let i = 0; i < 25; i++) { ms += 40; calls.length = 0; raf(ms); each?.(calls); } } } };
 }
@@ -309,13 +309,14 @@ if (require.main === module) (async () => {
     const one = (x, y) => ({ clientX: x, clientY: y, pointerId: 1, isPrimary: true }), two = (x, y) => ({ clientX: x, clientY: y, pointerId: 2, isPrimary: false });
     const pinch = (from, to, leave = true) => { g.pointerdown(one(M[0] - from, M[1])); g.pointerdown(two(M[0] + from, M[1])); g.pointermove(one(M[0] - to, M[1])); g.pointermove(two(M[0] + to, M[1])); q.frames(1); if (leave) { g.pointerup(one(M[0] - to, M[1])); g.pointerup(two(M[0] + to, M[1])); } };
     const lifts = f => { g.pointerdown(pt(2, 2, f)); q.wait(); const got = q.hand()?.from; g.pointermove(below(pt(2, 2, f))); g.pointerup(below(pt(2, 2, f))); q.frames(1); q.deselect(); return got === piece; };   // letting go keeps the piece selected: put it down for the next try
+    q.freeze(true);      // on a busy machine the real clock let the text fade, or had the ground painted again, between two frames
     q.seatPopups.push({ seatIdx:0, born:Date.now(), text:'+999' });
     q.frames(1); const original = q.labelSizes.at(-1);
     for (const span of [90,240,15]) {
       q.labelSizes.length = 0; pinch(60,span);
       assert(Math.abs(q.labelSizes.at(-1)-original)<1e-6,'cash text stays the same size at every zoom');
     }
-    q.seatPopups.length = 0;
+    q.seatPopups.length = 0; q.freeze(false);
     pinch(60, 90); q.get('btnEditLayout').onclick(); q.frames(1); assert(lifts(1), 'building starts at the whole diner, also after zooming at work'); assert.equal(at(), '2,2');
     pinch(60, 90); assert.equal(q.hand(), null, 'two fingers lift nothing'); assert(lifts(1.5), 'zoomed in, the piece is where it is seen'); assert.equal(at(), '2,2');
     g.pointerdown(pt(2, 2, 1.5)); q.wait(); g.pointermove(below(pt(3, 0, 1.5))); q.frames(1); assert.equal([q.hand().x, q.hand().y].join(), '3,0', 'and goes where the finger goes');
