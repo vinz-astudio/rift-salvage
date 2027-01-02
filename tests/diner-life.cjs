@@ -75,6 +75,7 @@ for(const done of [false,true]){
     assert.deepEqual(snapshot(r),preview.referred);
     assert.equal(r.life.preference({spriteId:14},[alternate])?.id,undefined);
   } else preview.locked=snapshot(r);
+  now+=HOUR; // the recommendation and its follow-up need separate mail slots
   r.meetAgain(shareMeal(14),'good',true);
   if(done) preview.shared=snapshot(r);
   assert.equal(letters(r).some(n=>n.text.includes('放大镜')),done);
@@ -338,3 +339,45 @@ function sampleLetters(lang){
 }
 const samples={en:sampleLetters('en'),zh:sampleLetters('zh')};
 if(process.argv.includes('--samples'))console.log(JSON.stringify(samples));
+// Same two seconds, opposite sides of a game-day boundary.
+{
+  const initial=now;
+  now+=HOUR-1000;
+  const c=make();c.state.quests.done.push('sea');
+  c.state.dishes.push({...food,materials:{rad_fish:1}},{...food,id:9002,name:'清汤'});
+  c.life.missed(seat);c.life.missed(seat);
+  c.meetAgain(meal(2),'good',true);
+  now+=2000;
+  c.meetAgain({...meal(2),dishId:9002,dishName:'清汤'},'good',true);
+  assert.equal(letters(c).length,1,'no burst at the top of the hour');
+  const sent=letters(c)[0].at;
+  const old=JSON.parse(JSON.stringify(c.state));
+  delete old.streetLife.lastMailAt;
+  delete old.streetLife.recent[0].at;
+  old.seenAt=now;
+  const legacy=make(old);
+  legacy.meetAgain(meal(2),'good',true);
+  assert.equal(letters(legacy).length,1,'respect pre-update mail');
+  c.state.social.mail=c.state.social.mail.filter(m=>m.kind!=='diner');
+  c.state.seenAt=now;
+  const restored=make(JSON.parse(JSON.stringify(c.state)));
+  const invoice=()=>restored.life.invoice({type,reserved:{id:item,n:6,times:2}});
+  now=sent+HOUR-1;
+  invoice();
+  assert.equal(letters(restored).length,0,'deleting mail and reloading must not reset the gap');
+  now++;
+  invoice();
+  assert.equal(letters(restored).length,1,'merchant can send after 60 minutes');
+  const regular=()=>restored.meetAgain(meal(1,15),'good',true);
+  now+=HOUR;
+  restored.meetAgain(meal(1,20),'good',true);
+  regular();
+  assert.equal(letters(restored).length,1,'routine feedback shares a four-hour budget with stock');
+  restored.meetAgain(meal(2),'good',true);
+  assert.equal(letters(restored).length,2,'story can still follow after one hour');
+  now+=3*HOUR;
+  restored.meetAgain(meal(1,20),'good',true);
+  assert.equal(letters(restored).length,3,'routine feedback resumes after four hours');
+  assert.equal(restored.state.streetLife.recent.at(-1).topic,'rise');
+  now=initial;
+}
