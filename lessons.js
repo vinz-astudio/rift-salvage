@@ -40,7 +40,7 @@
     return at('[data-order-id]:not(:disabled)', _t('选一样买得起的食材'));
   };
   const bag = (sel, text) => () => G.window === 'bag' ? at(sel, text) : Q.toCruise() || ['#btnBag', _t('点「收纳」')];
-  const portal = (kind, text) => () => Q.toCruise() || (has('.portal-' + kind) ? at(has(`#btnExploreHole[data-kind="${kind}"]:not(:disabled)`) ? '#btnExploreHole' : '.portal-' + kind, text) : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')]);
+  const portal = (kind, text) => () => Q.toCruise() || (G.radar ? has('.echo-' + kind) ? has(`#btnExploreHole[data-kind="${kind}"]:not(:disabled)`) ? ['#btnExploreHole', _t('点「开过去」')] : ['.echo-' + kind, _t('就是这道回音')] : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')] : has('.portal-' + kind) ? at(has(`#btnExploreHole[data-kind="${kind}"]:not(:disabled)`) ? '#btnExploreHole' : '.portal-' + kind, text) : ['#mainScanPad', _t('点「扫描」。没有出现就再扫一次')]);
   const toChest = portal('chest', _t('把金色裂隙转到中间，再点进去'));
   const codex = (sel, text) => () => G.editMode ? leaveWindow() : G.mainMode !== 'codex' ? toScene('btnCodex', _t('图鉴')) : at(sel, text);
   const hub = (sel, text) => () => { const go = Q.toBoss(); return go[0] === '.raid-keys' ? at(sel, text) : go; };

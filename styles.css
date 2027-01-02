@@ -4279,3 +4279,52 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 
 /* The four keys over the street side by side on the narrowest phones. */
 @media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
+
+/* ---- Exploring by radar (src/app/32-radar.js): the land through the window of the wagon, and the hand-held set in front of it ---- */
+.radar-scene, .radar-kit { position:absolute; inset:0; overflow:hidden; pointer-events:none; container-type:size; }
+.ar-view:not(.radar) :is(.radar-scene,.radar-kit,.radar-tune) { display:none; }
+.radar-scene { z-index:0; }
+.radar-land { position:absolute; inset:0; background:url('./art/radar-scene.webp') 50% 50% / cover; transform-origin:50% 36%; transition:transform .5s ease-out; }
+.ar-view.turned .radar-land { background-position:30% 50%; transform:scaleX(-1); }
+/* The roof and the dash keep their shape, only the posts between them stretch. */
+.radar-cab { position:absolute; inset:0; border-style:solid; border-width:0; border-image:url('./art/radar-cockpit.webp') 589 0 376 0 fill / 73.6cqw 0 47cqw 0 stretch; }
+.radar-kit { z-index:8; } .radar-hold { position:absolute; inset:0; clip-path:inset(0 0 17cqw 0); }   /* the grip goes down behind the dash */
+/* As large as the room between the corner keys and the keys at the foot allows; 1.19: down to the end of its list. */
+.radar-set { --top:clamp(94px, 16cqh, 150px); --w:min(88cqw, 520px, (100cqh - var(--top) - var(--bar,64px)) / 1.19); position:absolute; left:50%; top:var(--top); width:var(--w); aspect-ratio:2/3; margin-left:calc(var(--w) / -2); container-type:inline-size;
+  background:url('./art/radar-device.webp') 0 0 / 100% 100%; filter:drop-shadow(0 10px 10px #0008); transform:translateY(110cqh); transition:transform .26s ease-in; }
+.echoes .radar-set { transform:none; transition:transform .34s cubic-bezier(.2,.9,.3,1.08); animation:radarUp .34s cubic-bezier(.2,.9,.3,1.08); }
+.echoes .radar-list, .echoes .radar-plate { pointer-events:auto; }
+@keyframes radarUp { from { transform:translateY(90cqh); } }
+.radar-dial { position:absolute; left:27.5%; top:18.35%; width:36%; aspect-ratio:1; border-radius:50%; overflow:hidden;
+  background:repeating-radial-gradient(closest-side, #0000 0 31%, #7fd6bd80 32% 33%); }
+.radar-sweep { position:absolute; inset:0; background:conic-gradient(#0000 0 290deg, #8ff0c866 359deg, #0000); animation:radarSweep 3.2s linear infinite; }
+@keyframes radarSweep { to { transform:rotate(360deg); } }
+.echo-dot { position:absolute; width:12%; aspect-ratio:1; transform:translate(-50%,-50%); border:2px solid #10201e; border-radius:50%; background:var(--ec); }
+.echo-dot.on { box-shadow:0 0 0 3px #fff1b8; }
+.radar-plate { position:absolute; left:68%; top:25.2%; width:27%; height:8.8%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; }
+.radar-plate small { color:#4a2c22; font-size:max(10px,2.9cqw); font-weight:800; line-height:1.1; }
+.radar-plate .drop-key { min-height:0; padding:1px 15px 2px 6px; font-size:max(11px,3.3cqw); } .radar-plate .drop-key::after { right:4px; }
+.radar-list { position:absolute; left:21.8%; top:48.1%; width:56.2%; height:30.3%; display:flex; flex-direction:column; justify-content:center; gap:1.1cqw; }
+.echo { flex:1 1 0; min-height:0; max-height:12cqw; display:flex; align-items:center; gap:1.7cqw; padding:0 2cqw; border:2px solid transparent; border-radius:2.4cqw; background:#1f5147; color:#effff8; cursor:pointer; text-align:left; }
+.echo svg { flex:none; width:7.4cqw; height:5cqw; overflow:visible; } .echo path { fill:none; stroke:var(--ec); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.echo span:last-child { min-width:0; font-size:max(11px,3.75cqw); font-weight:700; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.echo.on { background:#2f7566; border-color:#fff1b8; }
+@media (hover:hover) { .echo:hover:not(.on) { background:#286357; } }
+.radar-tune { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px; padding:5px 10px; border-radius:12px; background:#271d2ee6; color:#ffe2ad; font-size:12px; font-weight:800; }
+.radar-tune > div { display:flex; gap:8px; } .radar-tune i { font-style:normal; } .radar-tune > span { flex-basis:100%; text-align:center; }
+.ar-view.radar .signal-preview, .ar-view.radar .scan-hint { display:none; } .ar-view.radar .ar-res-pill:not(.ready) { background:#201a23e6; } .ar-view.radar:has(#specialScans:not([hidden])) { --bar:112px; } .ar-view.radar .ar-res-pill.ready { background:#5a3512ee; }
+.ar-view.radar .ar-chest-pill { background:#3a2015e6; color:#ffe2ad; }
+.radar-tune[hidden] { display:none; } .radar-tune label { display:flex; align-items:center; gap:6px; }
+.ar-view.radar :is(.ar-hole-layer,.ar-lens-hud,.scan-pulse,.vignette,#btnRetryCam,#camVideo,#cameraSurface) { display:none !important; }
+.ar-view.radar:not(.echoes):not(.driving) #btnExploreHole, .ar-view.driving :is(#mainScanPad,#specialScans) { display:none; }
+.ar-view.radar:not(.echoes) .ar-action-row { grid-template-columns:minmax(0,190px); justify-content:center; }
+/* On the way: the land comes closer and the wagon shakes a little. */
+.ar-view.driving .radar-land { animation:radarDrive 1.7s .26s cubic-bezier(.45,0,.9,.6) forwards; }
+.ar-view.driving .radar-cab { animation:radarShake .34s .26s linear infinite; }
+@keyframes radarDrive { to { transform:scale(1.6); } }
+.ar-view.turned.driving .radar-land { animation-name:radarDriveTurned; }
+@keyframes radarDriveTurned { to { transform:scale(-1.6,1.6); } }
+@keyframes radarShake { 25% { transform:translate(1px,2px); } 50% { transform:translate(-1px,0); } 75% { transform:translate(1px,1px); } }
+.echo-way { color:var(--muted); font-size:13px; } .echo-say { font-size:16px; font-weight:900; }
+.cruise-way { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; font-weight:800; } .cruise-way[hidden], .cruise-card p[hidden] { display:none; }
+@media (prefers-reduced-motion:reduce) { .radar-sweep, .ar-view.driving .radar-cab { animation:none; } }

@@ -145,6 +145,7 @@
     const way = toCruise();
     if (way) return way;
     if (has('#stageBox .cand')) return ['#stageBox .cand', _t('选一个想抓的')];
+    if (G.radar) return has('.echo') ? has('#btnExploreHole:not(:disabled)') ? ['#btnExploreHole', _t('点「开过去」')] : ['.echo', _t('挑一道回音')] : has('.driving') ? ['#btnExploreHole', _t('车正开过去')] : ['#mainScanPad', _t('点「扫描附近」，看看周围有什么')];
     const rift = '.rift-hole:not(.portal-merchant):not(.portal-ruin)';
     if (has('#btnExploreHole:not(:disabled)') && has('#stageBox .hole-readout')) {
       return has('#stageBox .hole-readout.odd') ? [rift, _t('点一个 🌀 裂隙，把它转到中间')] : ['#btnExploreHole', _t('准星锁定了，点「进入裂隙」')];
@@ -411,9 +412,10 @@
     { id: 'trip', aim: '#btnModeMap', in: ['catch'], pages: [['', _t('想要更多种类的食材，就要出门去抓。')]] },
     { id: 'cruise', aim: '#expedition', in: ['catch'], pages: [['', _t('巡航会在你身边寻找次元洞，抓食材回家。')], ['', _t('洞里有食材，路上还会遇到旅商和遗迹。')],
       ['#energyTop', _t`这是传送能源。把抓到的东西送回家，每次用 ${D.BOX_TELEPORT_COST} 点。`], ['#energyTop', _t`挑战首领也用它。每 6 小时补 ${D.ENERGY.add} 点，最多补到 ${D.ENERGY.most} 点。`], ['', _t('出发不花能源。点它，出门吧！')]] },
-    { id: 'camera', aim: '#btnDepartCruise', pages: [['', _t('等会儿点出发，系统会问能不能用你的镜头。')], ['', _t('镜头会扫你身边的颜色和花纹，用来感应不同的次元洞和食材。')], ['', _t('画面只在手机里实时感应，不会拍照，也不会保存或上传。')], ['', _t('同意后就能开着实景巡航；就算不开启，也能正常游玩。')]] },
-    { id: 'scan', aim: '#mainScanPad', pages: [['', _t('「扫描」会找出附近的次元洞。')], ['', _t('画面的颜色，会影响扫到哪一类食材。')]] },
-    { id: 'rift', aim: '#btnExploreHole', pages: [['.hole-readout', _t('对准画面中间的次元洞，这里会写出它是哪一类。')], ['', _t('进去以后，指针转到亮色区，就按「抓住！」。')]] },
+    { id: 'camera', aim: '#btnDepartCruise', when: () => !G.radar, pages: [['', _t('等会儿点出发，系统会问能不能用你的镜头。')], ['', _t('镜头会扫你身边的颜色和花纹，用来感应不同的次元洞和食材。')], ['', _t('画面只在手机里实时感应，不会拍照，也不会保存或上传。')], ['', _t('同意后就能开着实景巡航；就算不开启，也能正常游玩。')]] },
+    { id: 'scan', aim: '#mainScanPad', when: () => !G.radar, pages: [['', _t('「扫描」会找出附近的次元洞。')], ['', _t('画面的颜色，会影响扫到哪一类食材。')]] },
+    { id: 'echo', aim: '.echo*', when: () => G.radar, pages: [['', _t('每一道回音都是一条线索，猜猜那边是什么。')], ['', _t('颜色和波纹一样的，就是同一类东西。')]] },
+    { id: 'rift', aim: '#btnExploreHole', when: () => !G.radar, pages: [['.hole-readout', _t('对准画面中间的次元洞，这里会写出它是哪一类。')], ['', _t('进去以后，指针转到亮色区，就按「抓住！」。')]] },
     { id: 'haul', aim: '#btnTeleBox', pages: [['#btnBag', _t('抓到的东西先放在收纳箱里，还没有到家。')], ['#btnReturnCruise', _t('没传送就「返航」，箱子里的东西会丢掉。')], ['', _t`点「传送」，全部送回仓库，用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
     { id: 'menu', aim: '#btnMenu', in: ['dish'], pages: [['', _t('「菜单设计」：研究新菜，也在这里定价。')]] },
     { id: 'sell', aim: '#btnMenu', in: ['sell'], pages: [['', _t('「菜单设计」：决定卖哪几道菜、卖多少钱。')]] },

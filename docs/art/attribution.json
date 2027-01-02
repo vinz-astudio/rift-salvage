@@ -80,6 +80,9 @@
     { "file": "trip-back.webp", "size": [1254, 706], "source": "OpenAI image generation (Codex), 2026-12-28" },
     { "file": "trip-front.webp", "size": [1254, 706], "source": "OpenAI image generation (Codex), 2026-12-28" },
     { "file": "trip-loot.webp", "cols": 4, "rows": 2, "cell": 200, "key": "green", "source": "OpenAI image generation (Codex), 2026-12-28" },
-    { "file": "rating-icons.webp", "cols": 3, "rows": 1, "cell": 128, "key": "alpha", "source": "OpenAI image generation (Codex), 2027-01-01" }
+    { "file": "rating-icons.webp", "cols": 3, "rows": 1, "cell": 128, "key": "alpha", "source": "OpenAI image generation (Codex), 2027-01-01" },
+    { "file": "radar-scene.webp", "size": [800, 1067], "source": "OpenAI image generation (Codex), 2027-01-01" },
+    { "file": "radar-cockpit.webp", "size": [800, 1061], "source": "OpenAI image generation (Codex), 2027-01-01" },
+    { "file": "radar-device.webp", "size": [768, 1152], "source": "OpenAI image generation (Codex), 2027-01-01" }
   ]
 }

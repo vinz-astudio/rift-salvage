@@ -1,0 +1,147 @@
+
+  // ---- Exploring by radar: the wagon drives, no camera (the other way to play the cruise) ----
+  // One radar scan is one scan of the cruise: the same batch of rifts (runScan), shown as echoes on a hand-held set. The player
+  // picks an echo by its clue, the set is put away, the wagon drives there and enterRiftHole() goes on as ever.
+  // Computers always play this way, on a phone the card before departing asks. Kept on the device, not in the save.
+  const RADAR_STORE = 'rift_radar', RADAR_BONUS = 40;                       // the bonus an ordinary view gives a phone's camera
+  const RADAR_DRIVE = 1700, RADAR_AWAY = 260;
+  const radarSet = (() => { try { return JSON.parse(localStorage.getItem(RADAR_STORE) || 'null') || {}; } catch { return {}; } })();
+  const radarOn = () => !!window.RIFT_DESKTOP || radarSet.way === 'radar';
+  function keepRadar(change) {
+    Object.assign(radarSet, change);
+    try { localStorage.setItem(RADAR_STORE, JSON.stringify(radarSet)); } catch {}
+  }
+  // A clue never lies: its colour and its wave belong to one kind, only the words change. Ten characters at most, or the line does not fit.
+  const ECHOES = {
+    meat: { color: '#ff8f7a', wave: 'M0 8h5l3-7 4 14 3-7h6l3-7 4 14 3-7h5', says: [_t('沉重的脚步，走走停停'), _t('有什么在大口喘气'), _t('地面一下一下地震'), _t('蹄子在刨土'), _t('低低的吼声'), _t('骨头被咬碎的声音'), _t('一大团热气在移动'), _t('毛皮蹭过铁栏杆')] },
+    sea: { color: '#58c8f0', wave: 'M0 8q4.5-10 9 0t9 0 9 0 9 0', says: [_t('水下有东西在游'), _t('潮气很重，有水花声'), _t('一串气泡冒上来'), _t('湿滑的东西拍着地'), _t('积水里有影子掠过'), _t('硬壳敲着石头'), _t('尾巴甩了一下水'), _t('闻得到海的味道')] },
+    plant: { color: '#8fd66b', wave: 'M0 12q5-9 9-4t9-2 9-2 9 2', says: [_t('孢子在飘，泥土是湿的'), _t('叶子沙沙响，没有风'), _t('根在土里慢慢伸长'), _t('一片绿油油的微光'), _t('有东西刚刚发芽'), _t('闻到雨后的草味'), _t('藤蔓缠住了信号'), _t('安安静静，在长大')] },
+    season: { color: '#f2d06b', wave: 'M0 8l3-5 3 10 3-9 3 8 3-9 3 10 3-9 3 8 3-9 3 10 3-5', says: [_t('风里有股呛鼻的咸味'), _t('细细的颗粒在滚动'), _t('鼻子一痒，想打喷嚏'), _t('又香又辣，越来越浓'), _t('瓶子里有东西在晃'), _t('结晶在阳光下发亮'), _t('一股发酵的酸香'), _t('粉末被风卷了起来')] },
+    junk: { color: '#c0b4ae', wave: 'M0 12h6V4h7v8h6V4h7v8h6V4h4', says: [_t('一堆不会动的金属'), _t('铁皮被风吹得哐哐响'), _t('齿轮卡住的声音'), _t('一闪一闪，快没电了'), _t('碎玻璃反着光'), _t('锈味很重，没有活物'), _t('螺丝滚了一地'), _t('旧电线滋滋作响')] },
+    ruin: { color: '#c99bff', wave: 'M0 13h8V3h6v10h8V3h6v10h8', says: [_t('一扇还通着电的旧门'), _t('空荡荡的走廊有回声'), _t('墙后面还有很大空间'), _t('广播还在自己播放')] },
+    merchant: { color: '#ff9a5c', wave: 'M0 8h4q3-9 6 0h6q3-9 6 0h6q3-9 6 0h2', says: [_t('有人在哼歌，还有铃铛声'), _t('算盘打得噼啪响'), _t('有人在吆喝：便宜卖'), _t('小推车吱呀吱呀')] },
+    chest: { color: '#ffd23f', wave: 'M0 8h14l4-7 4 14 4-7h10', says: [_t('很小，很密实，锁着'), _t('四四方方，闪着金光'), _t('锁扣轻轻响了一下'), _t('木箱里塞得满满的')] },
+    fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('委托里的敌人就在这里')] }
+  };
+  let radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarLast = {};
+  const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
+  const radarKey = id => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want` });
+  const echoKind = h => h.quest && QU.stepOf(state, h.quest)?.do === 'fight' ? 'fight' : h.portalType === 'rift' ? h.cat : h.portalType;
+
+  // What 想找 says takes the place of pointing a camera at a colour. Without a wish half of the scans stay with the last main kind.
+  function radarSignal() {
+    const kinds = Object.keys(sceneIcons), any = list => list[Math.floor(Math.random() * list.length)];
+    const main = kinds.includes(radarSet.want) ? radarSet.want : kinds.includes(state.arLastCat) && Math.random() < .5 ? state.arLastCat : any(kinds);
+    return { feat: null, live: true, cats: [main, any(kinds.filter(k => k !== main))], bonus: RADAR_BONUS };
+  }
+  const radarScanText = () => radarScans ? _t('换个扫描范围') : _t('📡 扫描附近');
+  const holeKeyText = () => radarOn() ? _t('开过去') : _t('🎯 瞄准裂隙');
+
+  // A fresh batch gets its clues and its places on the dial. No sentence comes twice in one batch, nor twice running for a kind.
+  function tuneEchoes() {
+    const used = new Set(), turn0 = Math.random() * 360;
+    riftHoles.sort(() => Math.random() - .5);
+    riftHoles.forEach((h, i) => {
+      const kind = echoKind(h), { says } = ECHOES[kind], fresh = says.filter(s => !used.has(s) && s !== radarLast[kind]), list = fresh.length ? fresh : says;
+      const clue = list[Math.floor(Math.random() * list.length)], a = (turn0 + i * 360 / riftHoles.length + Math.random() * 30) * Math.PI / 180, r = 18 + Math.random() * 20;
+      used.add(clue); radarLast[kind] = clue;
+      h.echo = { kind, clue, x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r };
+    });
+    radarScans++;
+  }
+  // The batch without a pick, or with the one that is picked: the big key says where it goes.
+  function radarReadout(hole) {
+    const key = $('btnExploreHole'), box = $('stageBox');
+    box.classList.remove('ar-bottom-dock'); box.innerHTML = '';
+    lockedHoleId = hole?.id || null;
+    key.disabled = !hole; key.dataset.kind = hole?.portalType || '';
+    key.textContent = holeKeyText();
+    key.onclick = hole ? () => driveTo(hole.id) : null;
+    paintRadar();
+  }
+  function pickEcho(id) {
+    const hole = riftHoles.find(h => h.id === id);
+    if (!hole || radarDrive || mode !== 'holes') return;
+    if (id === lockedHoleId) return driveTo(id);                            // a second tap on the same echo goes there
+    cue('tap');
+    radarReadout(hole);
+  }
+  function driveTo(id) {
+    const hole = riftHoles.find(h => h.id === id);
+    if (!hole || radarDrive || mode !== 'holes') return;
+    cue('scan'); impact([20, 20, 35]);
+    const arrive = () => {
+      if (radarDrive?.id !== id) return;
+      stopDrive();
+      radarSpot++;
+      if (mode === 'holes' && mainMode === 'ar' && !windowUp()) enterRiftHole(id);
+      else if (mode === 'holes') radarReadout(hole);                        // the player went elsewhere meanwhile: the set waits with the pick
+      paintRadar();
+    };
+    radarDrive = { id, timer: setTimeout(arrive, RADAR_AWAY + RADAR_DRIVE) };
+    const key = $('btnExploreHole'), step = hole.quest && QU.stepOf(state, hole.quest);
+    key.textContent = _t('跳过'); key.onclick = arrive;
+    $('stageBox').classList.add('ar-bottom-dock');
+    $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${_t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
+    paintRadar();
+  }
+  function stopDrive() { clearTimeout(radarDrive?.timer); radarDrive = null; }
+
+  // Everything that shows which way is played. Called with every change of the cruise screen (updateLensHud).
+  function paintRadar() {
+    const view = $('arView'), on = radarOn(), out = on && mainMode === 'ar' && !!state.cruiseActive, echoes = out && mode === 'holes' && riftHoles.length > 0;
+    view.classList.toggle('radar', on);
+    if ($('cruiseWay')) {
+      $('cruiseWay').hidden = !!window.RIFT_DESKTOP;
+      $('cruiseText').hidden = $('cruiseCamNote').hidden = on;
+      $('cruiseRadarText').hidden = !on;
+      PICK.fill($('cruiseWayKey'), [['ar', _t('实景扫描（用镜头）')], ['radar', _t('雷达探索（开餐车）')]], on ? 'radar' : 'ar', _t('探索方式'));
+    }
+    if (!on) return;
+    view.classList.toggle('echoes', echoes && !radarDrive);
+    view.classList.toggle('driving', echoes && !!radarDrive);
+    view.classList.toggle('turned', radarSpot % 2 === 1);
+    const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
+    tune.hidden = !(out && mode === 'idle') || lessonScan();
+    const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
+    const odds = (state.exploreLv === 3 ? [3, 4, 5] : [state.exploreLv]).map(lv => { const { probs, top } = scanOdds(lv, { bonus: RADAR_BONUS }); return `<b>Lv.${lv} <i style="color:${D.TIERS[top].color}">${D.rarity(top)} ${Number(probs[top].toFixed(3))}%</i></b>`; }).join('');
+    const line = `<label>${_t('想找')}${radarKey('radarWant')}</label><div>${odds}</div><span>${words}</span>`;
+    if (!tune.hidden && tune.madeOf !== line) tune.innerHTML = tune.madeOf = line;
+    const batch = echoes ? riftHoles.map(h => h.id).join() : '';
+    if (batch !== radarBatch) {
+      radarBatch = batch;
+      if (batch) $('radarKit').innerHTML = `<div class="radar-hold"><div class="radar-set"><div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%"></i>`).join('')}</div>
+        <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 20) : ''}<span>${h.echo.clue}</span></button>`).join('')}</div></div></div>`;
+    }
+    $('radarKit').querySelectorAll('[data-echo]').forEach(el => {
+      const mine = el.dataset.echo === lockedHoleId;
+      el.classList.toggle('on', mine);
+      if (el.matches('button')) el.setAttribute('aria-selected', String(mine));
+    });
+  }
+  $('radarKit')?.addEventListener?.('click', e => { const el = e.target.closest?.('[data-echo]'); if (el) pickEcho(el.dataset.echo); });
+  $('arView')?.addEventListener?.('change', e => {
+    if (e.target.id === 'cruiseWayKey') { keepRadar({ way: e.target.value }); preview = null; updateHUD(); setMainMode('ar'); return; }
+    if (!e.target.closest?.('[data-radar-want]')) return;
+    keepRadar({ want: e.target.value }); preview = null;
+    const plate = $('radarPlateWant');
+    if (plate) PICK.fill(plate, radarKinds(), radarSet.want);
+    paintRadar();
+  });
+  // Up and down pick an echo, Enter goes (and ends the drive), Space scans.
+  window.addEventListener('keydown', e => {
+    if (!radarOn() || mainMode !== 'ar' || !state.cruiseActive || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !['idle', 'holes'].includes(mode) || windowUp()) return;
+    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || !$('cruiseReturnDock').hidden || document.querySelector('.merchant-modal.open,.ask-modal.open,.drop-veil,.talk-veil')) return;
+    if ($('guideModal')?.classList.contains('open') || $('accountModal').classList.contains('open')) return;
+    const other = e.target?.closest?.('button'), ours = !other || other.closest('#radarKit,.ar-action-row') && !other.matches('.drop-key');
+    if (!ours && other.matches(':focus-visible') && ['Enter', 'Space'].includes(e.code)) return;   // another key reached with Tab keeps its press
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.code];
+    if (step && mode === 'holes' && !radarDrive) {
+      const at = riftHoles.findIndex(h => h.id === lockedHoleId), n = riftHoles.length;
+      cue('tap'); radarReadout(riftHoles[at < 0 ? (step > 0 ? 0 : n - 1) : (at + step + n) % n]);
+    } else if (/^(Numpad)?Enter$/.test(e.code) && mode === 'holes') $('btnExploreHole').onclick?.();
+    else if (e.code === 'Space' && !radarDrive) runScan();
+    else return;
+    e.preventDefault();
+  });

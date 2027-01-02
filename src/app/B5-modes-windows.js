@@ -156,12 +156,12 @@
   // A paused attack of a cruise waits in the cruise, every other fight on the map.
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
-    state.cruiseActive = true;
+    state.cruiseActive = true; radarScans = 0;
     questTrip();
     saveState(); updateHUD();
     setMainMode('ar');
     cue('upgrade');
-    toast(_t('已出发巡航！扫描裂隙，找到金色的宝箱'));
+    toast(radarOn() ? _t('餐车出发了！扫描附近，挑一道回音开过去') : _t('已出发巡航！扫描裂隙，找到金色的宝箱'));
   };
   const isSupply = it => boxDef(it.id)?.kind === 'sup';
   function finishReturnCruise() {
