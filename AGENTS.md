@@ -13,7 +13,7 @@ Start with [INDEX.md](INDEX.md) for scope, dependencies and preflight checks.
   - `tools/screens/guide-play.mjs`: plays the whole main quest by touch. It fails when the thing the guide points at is cut off, when a press would hit something else, or when the quest stops. After changing the guide, a page it leads to, or a sticky bar, run it, also at `320x568` and in `en`, and look at the pictures.
   - `tools/screens/guest-check.mjs`: a guest taps every feature that needs an account, signs in, and must end up in that feature with the right progress. A new feature behind an account gets a page in `JOIN` (social.js) and a line there.
   - `tools/screens/stay-open.mjs`: opens every page, sheet, fold and list by touch in a busy diner. It fails when one shuts by itself or never opens.
-- **Changing what is saved** (`05-defaults-migration.js`, `loadState`): add a save written by the version before the change to `tests/saves/v<version>.json`. Never delete one.
+- **Changing what is saved** (`05-defaults-migration.js`, `loadState`): add a save written by the version before the change to `tests/saves/v<version>.json`. Never delete one already on main. When what is saved does not change, add none: each one costs checks, and `tools/check.mjs` stops.
 - **Changing `firestore.rules`**: run `tests/rules/duel.mjs` and `tests/rules/duel-game.mjs` on the Firestore emulator (how: first lines of `duel.mjs`). New rules go live before the game version that needs them.
 - **A fixed bug gets a check** that fails without the fix. If a release is bad: `git revert <commit>`, raise the version number, release again.
 

@@ -196,12 +196,16 @@ function dataTests(file,text){
 // textOnly: files in which nothing but the words shown to the player changed. texts(file): [before, after] of a file of numbers.
 export const WORDS = ['tests/i18n.cjs','tests/daily.cjs','tests/codex.cjs','tests/version.cjs'];
 export const wordless = s => s.replace(/_t(?:\(\s*'(?:[^'\\\n]|\\.)*'\s*\)|`[^`$\\]*`)/g,'_t()');
-export function select(diff,{textOnly=new Set(),texts}={}){
+// added: files this change creates.
+export function select(diff,{textOnly=new Set(),texts,added=new Set()}={}){
  const why=new Map(),full=[],stop=[],add=(t,f)=>{if(!why.has(t))why.set(t,new Set());why.get(t).add(f);};
  const input=diff.filter(f=>f!=='app.js'&&!Object.hasOwn(pagesCache,f));
  if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')||DATA.includes(f)))stop.push('app.js changed but no part in src/app: edit the parts and run node tools/parts.mjs');
  if(diff.length){add('tests/code.cjs','every change');add('tests/impact.cjs','every change');}
+ // A test save is only for a change to what is saved; one added without that costs an extra load of every old save.
+ const saved=[SAVES,'src/app/15-save-sync-marks.js'].some(f=>diff.includes(f)&&!textOnly.has(f));
  for(const f of input){
+  if(!saved&&added.has(f)&&/^tests\/saves\/[\w.-]+\.json$/.test(f))stop.push(f+': what is saved did not change, so remove this new test save (if it is needed, write "Save-needed: why" in a commit message)');
   if(fullOnlySet.has(f)){full.push(f);continue;}
   let mapped;
   if(textOnly.has(f))mapped=WORDS;
