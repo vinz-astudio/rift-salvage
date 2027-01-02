@@ -34,8 +34,8 @@
   <script>
     window.addEventListener('error', function (e) {
       var b = document.createElement('div');
-      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#7f1d1d;color:#fff;padding:8px 12px;font-size:12px;';
-      b.textContent = 'JS Error: ' + (e.message || 'unknown');
+      b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:9999;background:#7f1d1d;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;font-size:12px;';      // below the clock of an iPhone, or nobody can read it
+      b.textContent = 'JS Error: ' + (e.message || 'unknown') + (e.filename ? ' · ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno : '');
       document.documentElement.appendChild(b);
     });
   </script>
