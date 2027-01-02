@@ -1174,11 +1174,11 @@
 14.rise|下回出门，得多带些零钱。|More coins in the purse next time.|今天得把荷包底也翻一翻了。|Digging deeper in my purse today.|这道菜的钱，我得重新记一笔。|I’ll update the price in my book.
 3.tip|她信上的字有点歪，菜名却很清楚。|The letters tilted, but the dish name was clear.|按她的指示找到了。好吃。|Found it by following her instructions. Delicious.|下封回信，终于有味道可写了。|At last I have a flavor to write back about.
 14.tip|那一行小字，比菜单还管用。|That tiny line was better than a menu.|我照着信点的，没认错字吧？|I ordered from the letter. Did I read it right?|原来他惦记的是这一口。|So this is the taste he missed.
-5.sea|她写的菜名旁边有条小鱼。我戴着找回来的眼镜，连鳞片都看得清。|She drew a fish by the name. With those glasses back, I could see every scale.|粉头发的姑娘又提到海了。这回还捎来一道菜名。|That pink-haired girl mentioned the sea again. This time she included a dish.|我把她的纸条夹在帽带里了。下回丢了，还是到有饭香的地方问。|Her note is in my hatband. If I lose it I’ll follow the smell of dinner again.
-5.word|她画的鱼，尾巴朝你店里摆。|Her little fish points this way with its tail.|眼镜有了，连菜单小字都能读。|With my glasses back I can read the small print.|我这顶草帽倒认得回这里的路。|My straw hat knows the way back here.
-17.route|你这里又有人给我指路了。地图上那个饭碗，我准备画大一点。|I got directions to you again. I’ll draw the bowl on my map a little bigger.|你的店名又被人提起。我给那条小路补了一个箭头。|Your diner came up again. I added an arrow on the little road.|最近那条路有了个好记的名字。有人叫它吃饭的路。|The path has a name now. Someone calls it the dinner road.
+5.sea|老板，一直在找海的那个粉发姑娘，在你店里吃了「{0}」。她给我捎来一张纸，写着菜名，旁边还画了条小鱼。|The pink-haired girl who’s been looking for the sea tried your “{0}”. She sent me a note from your diner with the name of the dish and a little fish drawn beside it.
+5.word|粉发姑娘把你家的菜画给我看了。那条小鱼，我一看就喜欢。|The pink-haired girl drew me a picture of your cooking. I love that little fish.
+17.route|我在给过路人画地图。{0}和{1}都向我推荐了你的餐厅，我就在店门口的位置画了只饭碗。|I'm drawing a map for travelers. {0} and {1} both recommended your diner, so I drew a little bowl to mark your door.
 17.word|手画的饭碗比坐标好认。|A sketched bowl beats coordinates.|给你标的是饭碗，不是补给箱。|I marked you with a bowl, not a supply crate.|这个路口，往有饭香的方向走。|At this fork follow the smell of dinner.
-8.route|我拿到了改过的图。从天上认不清招牌，倒能认出饭碗旁边那条弯路。|Got the updated map. From the air I can’t read signs but I know that bend by the bowl.|地图上新添的记号好用。我把那一页夹在护目镜下面了。|That new marking helps. I tucked the page under my goggles.|那个画地图的家伙又给我看了图。我拿铅笔把回程画到你店门口。|The mapmaker showed me the chart again. I penciled in a return route to your door.
+8.route|地图机器人给了我一张新地图，用一只饭碗标出了你的餐厅。以前我从天上总看不清招牌，这回顺着碗边那条弯路，一眼就认出了你家。|The map robot marked your diner with a little bowl on my new map. I could never read your sign from the air, but today I followed the bend beside that bowl and spotted your place right away.
 8.word|在空中找路靠地标，落地了靠鼻子。|Landmarks in the air. My nose on the ground.|这家店是我认得最牢的坐标。|This is the one fix I never forget.|我在航线边上画了双筷子。|I drew chopsticks by my flight path.
 butcher.stock|车上最顺手那一筐，给你留着了。|The easiest basket to reach is yours.|这回刀还没收，我就先给你分了份。|Set yours aside before I put my knife away.|挑货先看第一筐，省得翻到车底。|Check the first basket. No digging needed.
 fisher.stock|你要的那样放在船头，靠岸先卸。|Yours goes up front. First off the boat.|我在你那筐上打了个水手结。|Tied a sailor’s knot on your basket.|潮水催得紧，先把你常买的装了。|Tide was turning. Packed your usual first.
@@ -1198,8 +1198,9 @@ blackmarket.stock|货单最上面那行，你懂的。|First line. You know the 
 *.saving|今天少花了钱|A little change left|找回来的零钱|Coins back|同一道菜|The same dish
 *.tip|有人推荐了这道菜|A recommendation|照着信点的菜|Ordered by letter|信纸的边角|In the margin
 *.stock|专门给你留了货|Set aside for you|先看看第一格|Check the first slot|这趟带了老货|A familiar delivery
-*.sea|帽带里的纸条|A note in my hatband
-*.route|地图上的饭碗|The bowl on the map|改过的航线|Updated route
+*.sea|粉发姑娘画给我的海|The sea on a scrap of paper
+17.routeTitle|我把你的餐厅画进地图了|I put your diner on the map
+8.routeTitle|从天上找到你的餐厅了|I spotted your diner from the air
 *.receipt|今天点了「{0}」，花了 {1} 金。|I ordered “{0}” today for {1} gold.|「{0}」那一份，我付了 {1} 金。|My “{0}” came to {1} gold.|账上记的是「{0}」，{1} 金。|The bill reads “{0}”, {1} gold.|这一顿的 {1} 金，花在了「{0}」上。|I spent my {1} gold on “{0}”.
 *.previous|上回这道菜要 {0} 金。|Last time it cost {0} gold.|同样一份，上次付的是 {0} 金。|The same order was {0} gold last time.|我还记得上次的价钱，{0} 金。|I remember paying {0} gold before.
 *.order|最近有 {0} 趟，你从我这里买走了 {1} 份{2}。|Over {0} recent visits you bought {1} portions of {2} from me.|{2}我记得，你分 {0} 趟收了 {1} 份。|I remember the {2}. You took {1} over {0} trips.|翻过货单了。{0} 趟合起来，{2}卖给你 {1} 份。|Checked my receipts. I sold you {1} portions of {2} in {0} trips.
@@ -1219,7 +1220,7 @@ blackmarket.stock|货单最上面那行，你懂的。|First line. You know the 
 *.breadth|菜单翻了好几页|Through the menu|挑花了眼|Spoiled for choice|这一桌的花样|A table of flavors
 *.streak|又是这一份|This one again|连续点单|In a row|熟得不能再熟|An old friend
 *.switch|我换了个老样子|A new usual|第一名换了|New favorite|菜单上的新记号|A fresh mark
-*.several|最近喜欢的几样，写在一起是「{0}」「{1}」「{2}」。|Lately I’ve enjoyed “{0}”, “{1}” and “{2}”.|「{0}」和「{1}」之外，还得算上「{2}」。|Alongside “{0}” and “{1}”, count “{2}” too.|这几顿我会再点的有「{0}」「{1}」，还有「{2}」。|I’d order “{0}”, “{1}” and “{2}” again.
+*.several|最近喜欢的几样，写在一起是「{0}」「{1}」「{2}」。|Lately I’ve enjoyed “{0}”, “{1}” and “{2}”.|我最爱吃的三道是「{0}」「{1}」和「{2}」。|My three favorites are “{0}”, “{1}” and “{2}”.|这几顿我会再点的有「{0}」「{1}」，还有「{2}」。|I’d order “{0}”, “{1}” and “{2}” again.
 *.run|我一连 {0} 顿都要了「{1}」。|I ordered “{1}” {0} meals running.|算上这顿，已经连续 {0} 回吃「{1}」了。|That makes {0} straight orders of “{1}”.|「{1}」连着点了 {0} 回，也没腻。|“{1}” {0} times in a row, and I’m not tired of it.
 *.instead|从前常点「{0}」，最近却老惦记「{1}」。|I used to order “{0}”. Lately I crave “{1}”.|「{1}」现在排在「{0}」前头了。|“{1}” now outranks “{0}”.|以前的老样子是「{0}」，往后要换成「{1}」了。|My usual used to be “{0}”. Now it’s “{1}”.
 *.like|最近几顿，「{0}」有 {1} 回让我吃得很开心。|I’ve enjoyed “{0}” {1} times lately.|我数了一遍，这阵子光「{0}」就有 {1} 顿吃得满意。|I counted {1} good meals of “{0}” lately.|「{0}」又点对了。最近有 {1} 回是这样。|“{0}” hit the spot again. That’s {1} times lately.
@@ -1231,16 +1232,16 @@ blackmarket.stock|货单最上面那行，你懂的。|First line. You know the 
 *.routeSource|{0}和{1}都提起过这里。|Both {0} and {1} mentioned this place.|我把{0}和{1}推荐的地方一对照，是同一家店。|I compared the places {0} and {1} recommended. Same diner.
 *.usual|「{0}」是我这阵子的老样子。|“{0}” is my usual these days.|留个字条，说的是「{0}」。|A note about “{0}”.|这回想说说「{0}」。|A few words about “{0}”.
 *.restock|上回特地留给你的是{0}，这回我把头一个货位换成了{1}。|Last time I held {0}. This time the first slot goes to {1}.|还记得上回那批{0}吗？这趟我先装的是{1}。|Remember that {0} shipment? I packed {1} first this time.
-1.again_knocksFact|上回听见饭盒响的那几个，这回先问我「{0}」还赶不赶得上。我替他们再跑一趟。|The crew who heard my tin last time asked if there is still time for “{0}”. I'll check again.
-1.again_shiftBellFact|「{1}」端上来得够快。今天是巷口先敲了三声，我隔着桌板回的。|“{1}” came quickly. This time the alley tapped first. I answered on the table.
-2.again_sketchFact|爷爷问，上张画里的海岸线往哪儿走？我从「{0}」起笔，打算往「{1}」那边画。|Grandpa asked where the last coastline leads. I'll draw from “{0}” towards “{1}”.
-2.again_coastFact|两张纸拼上了！今天尝到的「{1}」在最右边，挨着上回画的「{0}」。|The cards fit together. Today's “{1}” sits beside the “{0}” I drew last time.
-3.again_draftFact|油壶那页信我一直留着。今天翻到背面，先用铅笔记下「{0}」。我想换一天再尝。|I kept the page with the oil can. I pencilled “{0}” on the back to try again another day.
-3.again_inkFact|复查了「{1}」。这回我把菜名写在纸的左半边，右边给她留着。|I checked “{1}” again. I wrote it on the left and left the right side for her.
-14.again_tableFact|「{1}」我也吃过啦。他留了半页白纸，我把自己的饭碗描上去，碗沿正好碰着他的字。|I had “{1}” too. I traced my bowl on the blank half. The rim just touches his writing.
-3.again_oilFact|又吃了一次「{1}」。把碗放到她画的圈上，小了半寸。下次给她写信，要问问她用的是哪只碗。|I tried “{1}” again. My bowl is half an inch smaller than her circle. I'll ask her which bowl she used.
-14.again_supperFact|五只碗的账单还在呢。今天吃「{0}」，看见「{1}」标着 {2} 金。下回我换那一道，另算一行。|I kept the five-bowl bill. Over “{0}” I noticed “{1}” for {2} coins. I'll try that next and add a row.
-14.again_portionsFact|今天点了「{1}」，一份 {2} 金。五份得 {3} 金，这回是最小的孩子先算出来的。|I ordered “{1}” for {2} coins. The youngest worked out the total of {3} coins for five.
+1.again_knocksFact|上次我敲饭盒叫工友来吃饭，这回换他们来催我了。今天吃「{0}」没耽误工夫，我还想趁换班再试一回。|Last time I called the crew over by tapping my tin. Now they're asking me to check again. Your “{0}” came out fast today. I'll try it once more at shift change.
+1.again_shiftBellFact|工友托我再试一次「{1}」，看换班那点时间够不够。今天也赶上了。|The crew asked me to check whether we still had time for “{1}” between shifts. We do!
+2.again_sketchFact|草帽爷爷问，上次我用你家的两道菜画出的海岸线，往哪儿走？今天我又吃了「{0}」，从这只碗起笔，给他续画一张。|Grandpa asked where the coastline I drew with two of your dishes goes next. I had “{0}” today and started a second postcard with that bowl.
+2.again_coastFact|给草帽爷爷的第二张明信片画好啦！今天吃过「{1}」，我把它画在上次那碗「{0}」旁边。|Grandpa's second postcard is ready! Today I tried “{1}” and drew it next to the bowl of “{0}” from my last visit.
+3.again_draftFact|披肩奶奶上次在回信里画了只油壶，提醒我保养关节。今天吃了你家的「{0}」，我在那张纸背面记下菜名，想推荐给她。|Granny drew an oil can in her last letter to remind me to oil my joints. I enjoyed your “{0}” today and wrote its name on the back. I think she'd like it.
+3.again_inkFact|今天又尝了「{1}」，两回都好吃。我给披肩奶奶写了封推荐信，这次菜名只写在纸的左边。|I tried “{1}” again today. Two good meals, so I wrote to Granny about it. This time I kept the name on the left side of the page.
+14.again_tableFact|白机器人这回只在信纸左边写了你家的「{1}」，空了半页给我。今天我照着点了一份，吃完把碗搁在纸上。|The white robot wrote “{1}” on the left of his letter and left me half a page. I ordered it today and set my empty bowl on the paper.
+3.again_oilFact|我推荐披肩奶奶来吃「{1}」，她吃完把碗沿描在信纸上寄给我。今天我又点了一份，把碗放进她画的圈里。|I recommended “{1}” to Granny. She tried it and sent me an outline of her bowl. I ordered it again today and set my bowl inside her circle.
+14.again_supperFact|我还留着上回给家里五个人算的饭账。今天吃「{0}」时看见「{1}」一份 {2} 金，想再替孩子们试一道。|I kept the sums from the last time I priced supper for five. Over “{0}” today I spotted “{1}” for {2} gold. Another one to try for the children.
+14.again_portionsFact|今天替孩子们尝了「{1}」，一份 {2} 金，家里五个人吃得花 {3} 金。|I tried “{1}” for the children today. At {2} gold a serving it would be {3} gold for all five of us.
 1.again_knocks|这回是他们催我了。|Now they're hurrying me along.
 1.again_shiftBell|敲得比我还齐。|Better rhythm than mine.
 2.again_sketch|得找张一样宽的纸。|I'll need a card just as wide.
@@ -1251,37 +1252,50 @@ blackmarket.stock|货单最上面那行，你懂的。|First line. You know the 
 3.again_oil|已把回信折成半圆。|Reply folded into a semicircle.
 14.again_supper|翻一面还能记好几笔。|Plenty of room on the back.
 14.again_portions|我还没摸到算盘呢。|I hadn't even reached for the abacus.
-*.knocks|敲三下，留个准信|Three knocks
+*.knocks|工友们赶得上午饭吗？|Is there time for lunch between shifts?
 *.shiftBell|赶上换班了|In time for shift change
 *.sketch|明信片还空着半边|Half a postcard
 *.coast|两道菜，一片海|Two dishes, one sea
-*.draft|暂时没写进信里|Not in the letter yet
-*.ink|可以落墨了|Time to ink it in
-*.table|信纸折成了桌布|A paper tablecloth
-*.oil|信末那一滴油|A drop of oil
-*.supper|五个人的饭账|Supper for five
+*.draft|给奶奶的信，先用铅笔写|A note for Granny, in pencil
+*.ink|我把你的菜写进了家书|Your dish made it into my letter
+*.table|我照着白机器人的信点了菜|I took the white robot's advice
+*.oil|奶奶的回信|Granny wrote back
+*.supper|替家里五口人挑晚饭|Choosing supper for five
 *.portions|算到第五碗|The fifth bowl
-1.knocksFact|「{0}」上得快。我打算再赶一回换班的空当。要还来得及，就敲三下，叫工友往这儿走。|“{0}” came quickly. If I can fit it in at shift change again, three knocks will bring the crew this way.
+1.knocksFact|矿上换班只够匆匆吃一顿。今天你家的「{0}」上得快，我打算下回换班时再试一次。|We barely get time to eat between shifts at the mine. Your “{0}” came out fast today. I'll give it another try at shift change.
 1.knocks|咚、咚。还差一下，等我试过再敲。|Knock, knock. One more after the trial.
-1.shiftBellFact|今天又吃了「{1}」，没耽误工夫。我在饭盒上敲完第三下，巷口有人敲了回来。|Another “{1}”, with time to spare. I tapped my lunch tin a third time. Someone tapped back down the street.
+1.shiftBellFact|上回说要替工友试试换班时来不来得及吃饭。今天我又点了「{1}」，吃完还有空。|I promised the crew I'd see if we could fit a meal in between shifts. I had your “{1}” again today and finished with time to spare.
 1.shiftBell|听见回音了吧？明儿换班，他们认得路了。|Hear that answer? They know the way for tomorrow.
-2.sketchFact|我把「{0}」画在左边。右边先空着，下回来尝「{1}」，看它们像不像同一片海。|I drew “{0}” on the left. I'll try “{1}” for the right and see if they belong to the same sea.
+2.sketchFact|我小时候，草帽爷爷给我讲过海的故事。我想送他一张明信片，画上你家的两道海味。今天我吃了「{0}」，先画在左边。|When I was little, Grandpa in the straw hat told me stories about the sea. I'm drawing him a postcard of two seafood dishes from your diner. I had “{0}” today and drew it on the left.
 2.sketch|草帽爷爷那张明信片，还得再等一等。|Grandpa's postcard needs a little longer.
-2.coastFact|上回画的「{0}」旁边，今天添上了「{1}」。我把两只碗的边沿连起来，正好是一条海岸线。|Today I added “{1}” beside “{0}”. The rims of the bowls make a coastline.
+2.coastFact|给草帽爷爷的明信片画好啦！上回我画了你家的「{0}」，今天又尝了「{1}」，把它画在旁边。|I finished the postcard for Grandpa in the straw hat! I'd already drawn your “{0}”. Today I tried “{1}” and drew it alongside.
 2.coast|这就给爷爷送去。|Off to Grandpa with it.
-5.shore|她寄来一片海。翻过来，背面还写着两道菜的名字。|She sent me a sea. On the back are the names of two dishes.
-3.draftFact|「{0}」很好。铅笔写的。明天以后再点一次，确认这句话能不能用墨水写。|“{0}” was good. Pencil for now. I'll order it again on another day before using ink.
+5.shore|粉发姑娘寄来一张明信片，画的是你家的两道菜。两只碗挨在一起，竟画出了一片海。|The pink-haired girl sent me a postcard of two dishes from your diner. She turned the rims of two bowls into a coastline.
+3.draftFact|我每周都给披肩奶奶写信。今天吃了你做的「{0}」，好吃得想把菜名写给她。|I write to Granny every week. I enjoyed your “{0}” so much today that I want to recommend it to her.
 3.draft|她会把信读很多遍。不能只凭一次。|She reads letters many times. One trial won't do.
-3.inkFact|第二个日子，还是「{1}」。两次都好。我把菜名写在信尾，这次字放大了一倍。|Another day, another “{1}”. Good both times. I wrote it twice as large at the end of the letter.
+3.inkFact|上回吃完「{1}」，我就想推荐给披肩奶奶。今天特地又来点了一份，还是一样好吃。|I wanted to tell Granny about your “{1}”. I came back for a second taste today, just to be sure. It was every bit as good.
 3.ink|墨干了，可以寄了。|Ink dry. Ready to send.
-14.tableFact|信尾的「{1}」写得那么大，我没戴眼镜也看见了。今天照着点了。回信里我画了只小油壶。|“{1}” was large enough to read without glasses. I ordered it today and drew a little oil can in reply.
+14.tableFact|白机器人在信里夸你家的「{1}」，菜名写得好大，我没戴眼镜都看得清。今天来尝过，才知道他为什么特地写给我。|The white robot recommended your “{1}” in letters so big I could read them without my glasses. I tried it today, and now I see why he made such a fuss about it.
 14.table|天冷了，该擦油的可别忘了。|Cold weather. Don't forget the oil.
-3.oilFact|今天又点了「{1}」。回信上那只小油壶，我照着描了四十遍。|I ordered “{1}” again. I traced the little oil can on her reply forty times.
+3.oilFact|我把你家的「{1}」推荐给披肩奶奶。她尝了，回信却先问我天冷有没有给自己擦油，还画了只小油壶。|I told Granny about your “{1}”. She tried it, but the first thing she asked in her reply was whether I'd oiled my joints for the cold. She even drew me an oil can.
 3.oil|检查完毕。纸上的油壶不会漏。是我把纸弄湿了。|Inspection complete. Paper oil cans do not leak. I got the page wet.
-14.supperFact|今天吃了「{0}」。我看「{1}」一份只要 {2} 金，下回我先替孩子们尝尝。|I had “{0}”. At {2} coins for “{1}”, I'll try it for the children next time.
+14.supperFact|老板，我每天得张罗五个人的晚饭，家里还有几个正长身体的孩子。今天吃「{0}」时，我看见「{1}」一份 {2} 金。|I've got five mouths to feed at supper, including some growing children. While I was eating your “{0}” today, I noticed “{1}” on the menu for {2} gold.
 14.supper|站在门口喊一声，得把跑过来的都算上。|When I call from the door, I count everyone who comes running.
-14.portionsFact|今天尝过「{1}」了，一份 {2} 金。我在纸上画了五只碗，一只一只往里填价钱。|I tried “{1}” today at {2} coins. I drew five bowls and put a price in each.
+14.portionsFact|上回说要替孩子们试菜，今天我来吃了「{1}」。一份 {2} 金，家里五个人都吃这道，就得 {3} 金。|I came back to try “{1}” for the children today. At {2} gold a serving, it would cost {3} gold to feed all five of us.
 14.portions|小的那只碗也算一整份。长身体呢。|A full portion even for the smallest bowl. Growing child.
+*.savingEnd|谢谢你把价钱调低了。照这个价，我能多来几回。|Thanks for bringing the price down. At this price I can come by more often.|今天结账时才发现便宜了。省下的钱，我留着下回再来。|I only noticed the lower price when I paid. I'll put the change toward my next visit.
+*.riseEnd|我还是喜欢这道菜，只是按现在的价钱，得重新算算一周能来几回了。|I still love this dish. At the new price I'll have to work out how often I can afford it.|涨价后我也点了一份。要是菜单上还有便宜些的选择就好了。|I still ordered it at the higher price. I'd love a cheaper option on the menu, too.
+*.breadthEnd|这三道换着吃，我连着来几天也吃不腻。希望都能留在菜单上。|I could happily take turns eating those three all week. I hope you'll keep them on the menu.|想告诉你，多几道选择真好。每次进门我都有点期待。|I wanted you to know how much I like having a choice. I look forward to seeing what's on the menu.
+*.streakEnd|这么多回还没吃腻，得来夸夸做这道菜的人。|I'm still not tired of it. Please give my compliments to the cook.|次次都好吃。要是哪天打算换菜单，能留下这道吗？|It's been good every time. If you change the menu, could you keep this one?
+*.switchEnd|下回我再说「老样子」，指的就是「{0}」了。|Next time I ask for my usual, I mean “{0}”.|谢谢你让我找到了新的心头好。|Thanks for giving me a new favorite.
+1.favoriteEnd|下工的时候，想起你家有这道菜，脚底下都快了几分。可别撤掉它。|I walk a little faster after my shift when I know you're serving it. Please keep it on the menu.
+2.favoriteEnd|我每次都想先画下来，可一拿起笔，盘子早空了。替我谢谢厨师呀。|I keep meaning to draw it. By the time I reach for my pencil, the plate is empty. Thank the cook for me!
+3.favoriteEnd|我把它放在最爱吃的菜里，排第一。请转告厨师。|I've put it at the top of my favorites list. Please tell the cook.
+14.favoriteEnd|每次吃都觉得像回家一样。孩子，这手艺可得留着。|Every bite feels like home. Hold on to that recipe, dear.
+1.smoothFact|上回等饭等得急，今天这份「{0}」倒是上得快。我连袖子都没卷好，饭就来了。谢谢你惦记着我们换班赶时间。|I had a long wait last time. Today my “{0}” arrived before I'd rolled up my sleeves. Thanks for getting it to me so fast between shifts.
+2.slowFact|上回等了好久，今天等「{0}」时，我连窗框上的裂纹都画完了。老板，下回能不能快一点？|Last time I had quite a wait. Today I finished drawing every crack in the window frame before my “{0}” arrived. Could you speed things up a little?
+3.recoverFact|上次的「{0}」不合胃口。今天我又试了一次，很好吃。已更正记录，特地写信告诉你。|I didn't enjoy “{0}” last time. I tested it again today. Delicious. I've corrected my records and thought you should know.
+14.tryFact|上回我吃了「{0}」。今天换了「{1}」，也好吃。孩子，帮我问问厨师，这道以后还做不做？|I had “{0}” last time, dear. Today I tried “{1}” and loved it too. Do you think the cook will keep making it?
 *.detour|地图没错，菜单变了|Right map, new menu|在纸条旁添一行|A note in the margin
 *.retry|两行菜名都打了勾|Both dishes checked off|一直没丢的地图|The map I kept
 *.detourFact|{2}圈的「{0}」不在菜单上。我改吃了「{1}」，把名字写在旁边了。|The “{0}” marked by {2} was off the menu. I tried “{1}” and wrote it alongside.|原本照着{2}的纸条来找「{0}」，今天没挂出来。倒是尝了「{1}」。|I came for “{0}” on a tip from {2}. It was off the menu so I tried “{1}”.
@@ -1294,15 +1308,15 @@ blackmarket.stock|货单最上面那行，你懂的。|First line. You know the 
 2.retry|这下两道菜都能画上去了。|Now I can draw both dishes.
 3.retry|待办清零。|No tasks pending.
 14.retry|幸好我没把纸条拿去垫桌脚。|Good thing I kept that note.
-*.invite|留一张凳子|Save a stool|菜单背面的小路|A route on the menu
+*.invite|我把你的店画在地图上了|I put your diner on the map
 *.sample|循着纸条来的|Following the note|我来试菜了|Here for a taste
 *.echo|纸条绕回来了|The note came back|两个人的老样子|Our usual
 *.bid|我也能供这批货|Another supplier|货比两家|Compare our wares
-*.won|第一笔生意|First sale|那筐货有了去处|A basket sold
-*.pass|这筐先撤了|Putting it away|还按老路走|Back to my old route
-*.inviteFact|这几天常吃这一类。我把「{0}」写在地图背后，托人捎给了{1}。|I keep eating this kind of food. I sent {1} a map with “{0}” on the back.|我替{1}圈出了你家的位置，旁边只写了一道菜，叫「{0}」。|I circled your place for {1} and added just one dish, “{0}”.
-*.sampleFact|{0}给的地图折得太小，展开就看见「{1}」。我照着点了，果然好吃。|On the tiny folded map from {0} I found “{1}”. I ordered it and cleaned the plate.|我把「{1}」吃完了。替我谢谢{0}那张路引。|I finished “{1}”. Thank {0} for the directions.
-*.echoFact|听说{0}也尝了「{1}」。我今天又点了一份，这味道我俩都记住了。|I heard {0} tried “{1}”. I ordered it again today.|我又来吃「{1}」了。上回把菜名写给{0}，没想到真有人照着点。|Another “{1}” for me. I never thought {0} would order it on my recommendation.
+*.won|上次你买的货，我又带来了|I brought more of what you bought
+*.pass|上回没卖出去的那筐货|The basket you passed on
+*.inviteFact|我很喜欢你做的「{0}」，就把你家在地图上圈出来，寄给了{1}。背面我还写了菜名，省得到了店里不知道点什么。|I liked your “{0}” so much that I circled your diner on a map and sent it to {1}. I wrote the name of the dish on the back so they'd know what to order.|老板，你的「{0}」值得多一个人尝尝。我给{1}画了张来你店里的路线图，还在终点画了只碗。|Someone else ought to try your “{0}”. I drew {1} a map to your diner, with a little bowl at the end of the road.
+*.sampleFact|{0}给我画了张来你店里的地图，特地写上「{1}」。我今天照着点了，果然值得跑这一趟。|{0} sent me a map to your diner with “{1}” written on it. I tried it today. Well worth the trip!|我今天吃到「{1}」了。多亏{0}在地图上写了菜名，要不我还不知道你家有这么好吃的东西。|I tried “{1}” today. If {0} hadn't put the name on that map to your diner, I'd have missed a wonderful meal.
+*.echoFact|我给{0}推荐的「{1}」，听说已经来尝过了。我今天又点了一份，还是觉得这道菜推荐得值。|I hear {0} tried the “{1}” I recommended. I ordered it again today. I'd happily recommend it all over again.|今天又吃了「{1}」。上回我把它写在地图上寄给{0}，没想到真有人照着点。谢谢你，给我们添了个能聊的话题。|Over another plate of “{1}” today, I heard {0} actually tried it after I put it on that map. Thanks for giving us something to talk about.
 *.bidFact|听说你在{0}那儿收了好几趟{1}。今天先看看我车头这一筐，价签就在绳结上。|You bought {1} from {0} on several trips. Check the price tag on my first basket.|{0}能带来的{1}，我也有。放头一格了，你比比看。|I carry {1} too, just like {0}. Compare the first slot.
 *.wonFact|上回我把{0}挪到车头，你收了。今天装车，我又把它摆在最前头。|You bought {0} when I put it up front last time. It is back in front today.
 *.passFact|那趟特地带来的{0}没卖给你。这次我把头一个货位让出来了。|You passed on my {0}. The first slot is free again.
@@ -1319,6 +1333,37 @@ blackmarket.stock|货单最上面那行，你懂的。|First line. You know the 
 3.echo|交叉验证通过。|Cross-check complete.
 14.echo|一张纸，倒把两顿饭串起来了。|One scrap of paper tied two meals together.
 *.shift|货车换了个装法|Repacking the cart|头一件换了|A change up front|这趟先给你看这个|See this one first
+5.seaThanks|她小时候，我常给她讲海的故事。如今倒是她把海捎给我了。谢谢你给她做了这道菜。|I used to tell her stories about the sea when she was little. Now she's sent a little bit of it back to me. Thank you for making that meal for her.
+17.routeSend|我把图交给飞行员了。从天上看，一只碗可比一行小字好认。|I gave the pilot a copy. A bowl is easier to spot from the air than a name in tiny letters.
+8.routeEnd|下次有飞行员问我哪儿能吃上热饭，我就指给他们看这只碗。|Next time a pilot asks where to get a hot meal, I'll point to that bowl.
+3.draftEnd|不过，她会把信读好多遍。我先用铅笔记下，改天再来吃一次。两次都好吃，才值得用墨水写。|She reads each letter over and over. I've penciled it in for now. I'll try it again another day. Two good meals earn a line in ink.
+3.inkEnd|这回我用墨水把菜名写进信里了。字写得很大，她不用找眼镜。|I wrote the name in ink this time, in letters big enough for her to read without her glasses.
+14.tableEnd|他总惦记我吃没吃好。我也惦记他，回信里画了只小油壶，提醒他天冷了要记得擦油。|He's always checking that I've eaten. I drew a little oil can in my reply to remind him to oil his joints in the cold. Somebody ought to look after him, too.
+3.oilEnd|今天我又点了这道菜，等上菜时把那只油壶描了四十遍。谢谢你，让我们又多了一件可以写进信里的事。|I ordered it again today and traced that oil can forty times while I waited. Thank you for giving us something new to write about.
+14.supperEnd|下回我想先尝一份，看看合不合孩子们的口味。|Next time I'll try a serving myself and see if the children would like it.
+14.portionsEnd|我原想给最小的算半份。自己吃完才知道，这么好吃，他准得要一整份。|I thought the youngest might manage with half a serving. Having tasted it, I'm sure he'll want a whole one.
+1.knocksEnd|我跟工友约好了，来得及吃，就敲三下饭盒叫他们过来。|I told the crew to listen for three taps on my lunch tin. That's our signal there's time to eat here.
+1.shiftBellEnd|我敲了三下饭盒，给他们报信。巷口也响了三声。老板，他们听见啦！|I tapped my lunch tin three times to give them the all clear. Three taps came back from the alley. They heard me!
+2.sketchEnd|右边留给「{1}」。下回来尝过，我就知道该用什么颜色了。|I'm saving the right side for “{1}”. Once I taste it, I'll know what colors to use.
+2.coastEnd|两只碗的边沿连起来，正好是一条海岸线。谢谢你让我有一片海可以送给他。|The rims of the bowls made a coastline. Thanks for giving me a little sea to send him.
+1.again_shiftBellEnd|这回巷口先敲了三声，问我能不能来。我赶紧在桌板上敲了三下，叫他们过来。|This time the three taps came from the alley first. I tapped back on the table to tell them to come on over.
+2.again_coastEnd|两张纸拼在一起，你家的碗又把海岸线往前送了一截。|I put the two cards together. Your bowls have added another stretch of coast.
+3.again_draftEnd|照老规矩，先用铅笔。改天再吃一次，才决定要不要写进信里。|Pencil first, as always. One more taste before I decide whether to put it in my letter.
+3.again_inkEnd|右边给她留着。上次她画了一只油壶，我想看看这次她会画什么。|I left the right side for her. Last time she drew an oil can. I wonder what she'll draw next.
+14.again_tableEnd|我把碗沿描下来寄回去。圆圈刚好碰着他的字，就当我俩同桌吃了顿饭。|I traced the rim and sent it back. The circle just touches his writing. Almost like sharing a table.
+3.again_oilEnd|我的碗小了半寸。下次写信，我得问问她用的是哪只碗。|Mine was half an inch smaller. I must ask her which bowl she used.
+14.again_supperEnd|下回我先点一份尝尝，再把五个人的饭钱记在旁边。|I'll try one serving next time and write down what five would cost.
+14.again_portionsEnd|我还没摸到算盘，最小的孩子就算完了。他可真怕我少算他那一份。|The youngest had the answer before I reached for my abacus. He wanted to make sure I counted his bowl.
+*.slowFact|老板，我点的「{0}」今天又等了好久。连着两回都这样，能帮忙看看厨房是不是忙不过来吗？|I had a long wait for “{0}” today. That's two slow meals in a row. Could you check how things are going in the kitchen?|这两回来吃饭，上菜都慢了些。今天等的是「{0}」。要是能快一点就好了。|My last two meals took a while to arrive. Today it was “{0}”. I'd be grateful if you could speed things up a little.
+*.smoothFact|上回来吃饭等得有点久，今天点的「{0}」倒是很快就来了。替我谢谢厨房！|Last time I ate here I had quite a wait. Today my “{0}” came right out. Please thank the kitchen for me!|上回等饭等得心急，今天吃「{0}」赶上了好时候。上菜快多了。|I was getting restless waiting for my last meal. Today you got “{0}” to me much faster.
+*.restFact|老板，最近两顿都没吃好。今天这份「{0}」也不太对劲，劳烦你帮我看看。|Something was off with my last two meals. Today's “{0}” didn't sit well with me either. Could you look into it?
+*.recoverFact|上次那份「{0}」不太合我胃口，今天又试了一次，没想到这么好吃。谢谢你让我改了主意。|I didn't care for “{0}” the last time I tried it. I gave it another chance today and loved it. I'm glad I came back!
+*.tryFact|上回吃的是「{0}」，今天换成了「{1}」。这道也好吃，想跟你说一声，菜单上请给它留个位置。|Last time I had “{0}”. Today I tried “{1}” and loved it. I hope you'll keep it on the menu.|刚吃完「{1}」，忍不住来夸一句。上次点了「{0}」，这回换一道真是换对了。|I've just finished “{1}” and wanted to send my compliments. I had “{0}” last time. I'm glad I tried something different today.
+*.stockEnd|这趟我特意把它放在货单第一格。要是还缺，来我车上看看。|I put it first on my list this trip. Come by the cart if you need more.
+*.shareRobot|我要把菜名写给披肩奶奶，让她也尝尝。|I'm putting the name in my letter to Granny so she can try it too.
+*.shareGranny|我这就写信告诉白机器人，叫他也来尝尝。|I'll write to the white robot and tell him to try it too.
+*.fromRobot|白机器人在信里推荐了你家这道菜。字写得那么小，我拿放大镜才看清。|The white robot recommended this dish in his letter. I needed a magnifying glass to read his tiny writing.
+*.fromGranny|披肩奶奶在信里推荐了你家这道菜，我今天特地来试试。|Granny recommended this dish in her letter, so I came in today to try it.
 `.trim().split(/\r?\n/).map(row => {
     const [key,...pairs] = row.split('|');
     return [key,pairs.filter((_,i)=>i%2===Number(enLife))];
