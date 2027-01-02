@@ -4261,25 +4261,6 @@ html.wide #app.building .bottom-dock { display:flex !important; }
 html.wide #app.building :is(.drawer,.bottom-dock) { filter:brightness(.4); pointer-events:none; }
 html.wide #app.visiting .drawer { filter:brightness(.4); pointer-events:none; }
 
-/* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
-   the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
-   Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
-   that sticks out by a pixel (a turning pointer, a rounded width, a pop-up) then lets a finger drag it, and it springs back on release.
-   The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
-   Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
-.ar-quest-list, .cruise-card, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
-.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list, .pan-donor-list {
-  overflow-x:hidden; overscroll-behavior-x:none;
-}
-/* The fight screen and the pages of the stage hold no row that slides: only up and down. Not on the boxes above that have a sliding row inside (a touch-action
-   is inherited by what is in the box, and would stop that row). When the phone lies on its side the screen's up and down are the page's left and right, and a
-   browser may count the axes of the screen or of the turned page: there nothing is forbidden, and the clip above does the work. */
-.stage, #app.ar-settling .stage { touch-action:pan-y; }
-html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
-
-/* The four keys over the street side by side on the narrowest phones. */
-@media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }
-
 /* ---- Exploring by radar (src/app/32-radar.js): the land through the window of the wagon, and the hand-held set in front of it ---- */
 .radar-scene, .radar-kit { position:absolute; inset:0; overflow:hidden; pointer-events:none; container-type:size; }
 .ar-view:not(.radar) :is(.radar-scene,.radar-kit,.radar-tune) { display:none; }
@@ -4308,6 +4289,7 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 .echo { flex:1 1 0; min-height:0; max-height:12cqw; display:flex; align-items:center; gap:1.7cqw; padding:0 2cqw; border:2px solid transparent; border-radius:2.4cqw; background:#1f5147; color:#effff8; cursor:pointer; text-align:left; }
 .echo svg { flex:none; width:7.4cqw; height:5cqw; overflow:visible; } .echo path { fill:none; stroke:var(--ec); stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
 .echo span:last-child { min-width:0; font-size:max(11px,3.75cqw); font-weight:700; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.key-wrap:has(> .echo) { flex:1 1 0; min-height:0; max-height:12cqw; } .key-wrap > .echo { height:100%; max-height:none; }
 .echo.on { background:#2f7566; border-color:#fff1b8; }
 @media (hover:hover) { .echo:hover:not(.on) { background:#286357; } }
 .radar-tune { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:4px 10px; padding:5px 10px; border-radius:12px; background:#271d2ee6; color:#ffe2ad; font-size:12px; font-weight:800; }
@@ -4315,8 +4297,8 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 .ar-view.radar .signal-preview, .ar-view.radar .scan-hint { display:none; } .ar-view.radar .ar-res-pill:not(.ready) { background:#201a23e6; } .ar-view.radar:has(#specialScans:not([hidden])) { --bar:112px; } .ar-view.radar .ar-res-pill.ready { background:#5a3512ee; }
 .ar-view.radar .ar-chest-pill { background:#3a2015e6; color:#ffe2ad; }
 .radar-tune[hidden] { display:none; } .radar-tune label { display:flex; align-items:center; gap:6px; }
-.ar-view.radar :is(.ar-hole-layer,.ar-lens-hud,.scan-pulse,.vignette,#btnRetryCam,#camVideo,#cameraSurface) { display:none !important; }
-.ar-view.radar:not(.echoes):not(.driving) #btnExploreHole, .ar-view.driving :is(#mainScanPad,#specialScans) { display:none; }
+.ar-view.radar :is(.ar-hole-layer,.ar-lens-hud,.scan-pulse,.vignette,#camVideo,#cameraSurface) { display:none !important; }
+.primary-scan-pad[hidden], .ar-view.driving :is(#specialScans,.tap-pad) { display:none; }
 .ar-view.radar:not(.echoes) .ar-action-row { grid-template-columns:minmax(0,190px); justify-content:center; }
 /* On the way: the land comes closer and the wagon shakes a little. */
 .ar-view.driving .radar-land { animation:radarDrive 1.7s .26s cubic-bezier(.45,0,.9,.6) forwards; }
@@ -4328,3 +4310,22 @@ html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
 .echo-way { color:var(--muted); font-size:13px; } .echo-say { font-size:16px; font-weight:900; }
 .cruise-way { display:flex; align-items:center; justify-content:center; gap:8px; font-size:13px; font-weight:800; } .cruise-way[hidden], .cruise-card p[hidden] { display:none; }
 @media (prefers-reduced-motion:reduce) { .radar-sweep, .ar-view.driving .radar-cab { animation:none; } }
+
+/* No page is dragged sideways. Only these move that way, on purpose: the difficulty cards (#raidSlides), the storage box (.bag-scroll),
+   the tab, filter and slot rows, the lab tray, furniture and tray pieces held by a finger, the map and the rift view (a drag is their job).
+   Why: a box with overflow-y:auto (or auto hidden) has overflow-x:auto too, because visible turns into auto beside it. Any part of its content
+   that sticks out by a pixel (a turning pointer, a rounded width, a pop-up) then lets a finger drag it, and it springs back on release.
+   The fight screen (.stage, the box that holds the rings) was such a box. So every box that scrolls up and down is clipped on the x axis and does not chain sideways.
+   Keep this list in step with tests/drag.cjs. The selectors repeat the ones that set the overflow, so none of them wins over this block. */
+.ar-quest-list, .cruise-card, .rh-body, .stage, #app.ar-settling .stage, .drawer-scroll, .merchant-scroll, .build-body, .away-card, .front-tools, .adv-card, .adv-card.settle .adv-text, .field-scroll, #missions,
+.farm-world, .dish-list, #menuBoard:not([hidden]) + #restMenuPane, #farmActions, #farmActions > .farm-list, .ask-card p, .drop-list, #app.ar-settling .loot-card, .live-log-list, .pan-donor-list {
+  overflow-x:hidden; overscroll-behavior-x:none;
+}
+/* The fight screen and the pages of the stage hold no row that slides: only up and down. Not on the boxes above that have a sliding row inside (a touch-action
+   is inherited by what is in the box, and would stop that row). When the phone lies on its side the screen's up and down are the page's left and right, and a
+   browser may count the axes of the screen or of the turned page: there nothing is forbidden, and the clip above does the work. */
+.stage, #app.ar-settling .stage { touch-action:pan-y; }
+html.turned :is(.stage, #app.ar-settling .stage) { touch-action:manipulation; }
+
+/* The four keys over the street side by side on the narrowest phones. */
+@media (max-width:359px) { .social-dock { left:6px; gap:4px; } .feedback-key { right:6px; bottom:52px; } #socialDock .social-btn, #btnEditLayout, #btnFeedback { --icon:18px; min-width:0; gap:3px; padding-inline:4px 5px; font-size:12px; } }

@@ -97,6 +97,9 @@
       $('cruiseRadarText').hidden = !on;
       PICK.fill($('cruiseWayKey'), [['ar', _t('实景扫描（用镜头）')], ['radar', _t('雷达探索（开餐车）')]], on ? 'radar' : 'ar', _t('探索方式'));
     }
+    $('btnExploreHole').hidden = on && !echoes;
+    $('mainScanPad').hidden = echoes && !!radarDrive;
+    if (on) { $('btnRetryCam').classList.add('hidden'); $('btnRetryCam').style.display = 'none'; }
     if (!on) return;
     view.classList.toggle('echoes', echoes && !radarDrive);
     view.classList.toggle('driving', echoes && !!radarDrive);
