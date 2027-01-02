@@ -6,20 +6,28 @@
 
     node tools/impact.mjs --base=origin/main --allow=README.md --other=story.js
 
-4. 只跑受影响的检查。小改动与局部修复在本地跑受影响模块的检查（加 `i18n`、`code`、`version`），改界面时只拍受影响页面。整套（`--full`）只用于云同步、共享测试底座（下列名单）和大版本发布。同一项检查只在一边跑一次：开发时在本地点名跑（`node tools/check.mjs tests/radar.cjs`），合并前那份名单只由 GitHub 跑。
-
-   文档变更仅跑 `code` 与 `impact`；美术资源与切图工具仅跑 `art.py`、`angles.py`、`art-consistency.py`、`version.cjs`（加 `code`、`impact`）；全部业务 `src/app/*.js` 分区、非核心 `.js`、音乐、字体、规则/存档测试及独立截图/模拟脚本均走 `--focus` 精简检查。`tools/check.mjs`、`tools/impact.mjs` 与 `.github/workflows/check.yml` 只跑 `code`、`impact`。数值与存档迁移文件若只改了给玩家看的文字，只跑 `i18n`、`daily`、`codex`、`version`。数值与存档迁移（`data.js`、`items-extra.js`、`recipes-ur.js`、`src/app/05-defaults-migration.js`、`src/app/15-save-sync-marks.js`）跑全部单项、美术检查和旧存档读取（`tools/smoke-saves.mjs`），不跑浏览器走查。只有以下云同步/门禁文件（及无 `src/app/` 改动的 `app.js`、未知文件）才回退全量检查：
-   - 云同步：`cloud-sync.js`、`src/app/C5-cloud-sync.js`
-   - 门禁与共享测试底座：`tools/parts.mjs`、`tools/smoke.mjs`、`tools/smoke-saves.mjs`、`tools/screens/cdp.mjs`、`tools/screens/serve.mjs`、`tools/screens/mock-cloud.js`、`tools/screens/drive-all.mjs`、`tests/saves/older.cjs`
-
-      `tests/impact.cjs` 会全量扫描 `git ls-files -z`，出现未登记文件直接报错拦截。上线前仍按项目要求对界面改动执行受影响页面的截图验收。
+4. 只跑下表列出的检查；改界面时只拍受影响页面。名单在 `tools/impact.mjs`，`tests/impact.cjs` 会扫描全部跟踪文件，出现未登记文件直接报错。
 5. 分支可独立开发。写同一路径或双方都涉及运行时，先核对双方读写集合，串行集成并在新基线重测。版本、缓存和部署不要并写。
 
 系统页用标识符和文件名匹配推测联系，优先测试仅供定位。短名、动态访问、别名和同名变量可能漏报或误报。完整检查自动比对生成页。
 
-## 按影响范围检查（`--focus`）
-GitHub 在拉取请求上跑这份名单；合并进 main 后不再重跑。本地同一命令只列出名单，不运行：
+<!-- checks-table -->
+## 跑哪些检查
 
-    node tools/check.mjs --focus --base=origin/main
+| 改了什么 | 跑什么 |
+|---|---|
+| 文档、检查名单（`impact.mjs`、`check.mjs`、`statements.cjs`、`check.yml`） | `code`、`impact` |
+| 美术 | 三项美术检查、`version` |
+| 某个功能分区或脚本 | 名单里它那几项 |
+| 数值文件（`data.js`、`items-extra.js`、`recipes-ur.js`） | 读到改动部分的检查；有编号被删时加旧存档读取 |
+| 这些文件里只改给玩家看的文字 | `i18n`、`daily`、`codex`、`version` |
+| 存档迁移（`05-defaults-migration.js`） | `v12`、`cloud`、旧存档读取 |
+| 只改了某个检查本身 | 只跑它 |
+| 云同步、存档同步标记（`15`）、共用测试工具（`FULL_ONLY`）、人类点名 | 全部 |
+| 认不出的文件或部分、超过 35 项 | 停下并列出原因，不跑 |
 
-GitHub 不可用时才在本地加 `--here`。文件没变、已经通过的项目会自动跳过。命中云同步或共享底座、手改 `app.js` 或未知文件时为全量。
+- 名单只由 GitHub 跑，一次。同一个拉取请求里，通过过且相关文件没再变的项目不重跑。
+- 本地只跑正在写的那一项（本分支改过的检查），或 GitHub 不跑的项目；GitHub 上失败的那一项用 `--failed` 单独重跑。`--here` 只在 GitHub 不能用时加。
+- 看名单和原因：`node tools/check.mjs --focus`（只列出，不运行）。
+- 超过 35 项而确实需要：提交说明里写 `Checks-many: 原因`。人类要求全部：写 `Checks-full: 原因`。
+<!-- /checks-table -->

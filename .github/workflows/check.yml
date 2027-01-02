@@ -24,8 +24,16 @@ jobs:
         with:
           node-version: 24
       - run: pip install pillow numpy scipy opencv-python-headless
+      # What passed on an earlier push of this pull request, so it is not run again (tools/check.mjs).
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/checks-passed.json
+          key: checks-${{ github.event.pull_request.number || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: checks-${{ github.event.pull_request.number || github.sha }}-
       - name: Run focused or full checks
         env:
+          CHECKS_MEMO: ${{ runner.temp }}/checks-passed.json
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
           BEFORE_SHA: ${{ github.event.before }}
@@ -37,3 +45,8 @@ jobs:
           else
             CHROME=$(which google-chrome) node tools/check.mjs --full
           fi
+      - uses: actions/cache/save@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          path: ${{ runner.temp }}/checks-passed.json
+          key: checks-${{ github.event.pull_request.number || github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}

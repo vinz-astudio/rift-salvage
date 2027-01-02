@@ -2,19 +2,23 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 (async()=>{
- const {verify,plan,conflicts,focused,FULL_ONLY,DATA_SAVE,wordless}=await import('../tools/impact.mjs');
+ const {verify,plan,conflicts,focused,select,parts,FULL_ONLY,DATA,SAVES,wordless}=await import('../tools/impact.mjs');
  assert.deepEqual(verify(),[]);
  const subset=focused(['app.js','src/app/A7-quests.js']);
  assert(subset.includes('tests/quests.cjs') && subset.includes('tests/cloud.cjs') && subset.length<30);
  assert.equal(focused(['app.js','story.js']),null);
  assert.equal(focused(['app.js']),null);
- // Numbers and save conversions: all unit tests and the old saves, no playthrough. Cloud sync and the tools still run everything.
- for(const f of DATA_SAVE){
-   const wide=focused([f,'app.js','src/app/A7-quests.js']);
-   assert(wide && fs.readdirSync('tests').filter(t=>t.endsWith('.cjs')).every(t=>wide.includes('tests/'+t)),f);
-   assert(wide.includes('tools/smoke-saves.mjs') && wide.includes('tests/art.py') && !wide.some(t=>t.startsWith('tools/screens/')||t==='tools/smoke.mjs'),f);
- }
- for(const f of ['cloud-sync.js','src/app/C5-cloud-sync.js','tools/smoke.mjs','tools/smoke-saves.mjs','unknown.js'])assert.equal(focused(['data.js',f]),null,f);
+ // Numbers are told apart by the part that changed; only the checks that read it come along, and never everything.
+ const game=body=>`(function (global) {\n const ITEMS = { a_one: { v: 1 } };\n const TAX = 2;\n const FRONTS = [{ id: 'f_old', v: 1 }];\n const RATE = { n: 1 };\n const total = () => TAX;\n ${body}\n global.RIFT_DATA = { ITEMS, FRONTS, RATE, total };\n})(window);`;
+ const p=parts('data.js',game(''),game("for (const x of FRONTS) x.window = true;").replace('n: 1','n: 2').replace('const TAX = 2','const TAX = 3'));
+ assert.deepEqual([p.names.sort(),p.marks,p.gone,p.unknown],[['RATE','total'],[['FRONTS','window']],[],[]]);
+ assert.deepEqual(parts('data.js',game(''),game('').replace("id: 'f_old'","id: 'f_new'")).gone,['f_old']);
+ assert.equal(parts('data.js',game(''),game('startUp();')).unknown.length,1);
+ const odd=select(['data.js'],{texts:()=>[game(''),game('startUp();')]});
+ assert(odd.stop.length===1 && !odd.full.length && odd.tests.length<5,'an unknown part stops and says why');
+ assert(select(['unknown.js']).stop.length && !select(['unknown.js']).full.length);
+ assert.deepEqual(focused([SAVES,'app.js']),['tests/cloud.cjs','tests/code.cjs','tests/impact.cjs','tests/v12.cjs','tools/smoke-saves.mjs']);
+ for(const f of FULL_ONLY)assert.deepEqual(select([f]).full,[f],f);
  assert.equal(focused(['unknown.js']),null);
  const uiPatch=focused(['adventure.js','styles.css','lang-en.js','sw.js','index.html','tests/adventure.cjs']);
  assert(uiPatch && uiPatch.includes('tests/adventure.cjs') && uiPatch.includes('tests/i18n.cjs') && uiPatch.includes('tests/version.cjs') && uiPatch.length<15);
@@ -29,7 +33,8 @@ const {execFileSync}=require('node:child_process');
  assert(!focused(['data.js','app.js','src/app/32-radar.js'],new Set(['data.js'])).includes('tests/duel.cjs'));
  assert.equal(wordless("a(_t('一'), 3)"),wordless("a(_t('二'), 3)"));
  assert.notEqual(wordless("a(_t('一'), 3)"),wordless("a(_t('一'), 4)"));
- const fullSet=new Set(['app.js',...FULL_ONLY]);
+ // Files of numbers are scoped by their text (above), so the name alone says nothing about them.
+ const fullSet=new Set(['app.js',...FULL_ONLY,...DATA]);
  const unexpectedFull=[], unexpectedScoped=[], missingTest=[];
  for(const f of all){
   const res=focused([f]);
@@ -40,6 +45,12 @@ const {execFileSync}=require('node:child_process');
  assert.deepEqual(unexpectedFull,[],'unexpected full fallback: '+unexpectedFull.join(', '));
  assert.deepEqual(unexpectedScoped,[],'FULL_ONLY unexpectedly scoped: '+unexpectedScoped.join(', '));
  assert.deepEqual(missingTest,[],'missing test path: '+missingTest.join(', '));
+ // The table of which checks run is the same in both places.
+ const table=f=>fs.readFileSync(f,'utf8').replaceAll('\r','').match(/<!-- checks-table -->[\s\S]*<!-- \/checks-table -->/)[0];
+ assert.equal(table('INDEX.md'),table('docs/impact/checks.md'));
+ // Here, what GitHub runs is refused.
+ const here=(...a)=>require('node:child_process').spawnSync(process.execPath,['tools/check.mjs',...a],{env:{...process.env,GITHUB_ACTIONS:''},encoding:'utf8'}).status;
+ assert.equal(here('--full'),2); assert.equal(here('--quick'),2); assert.equal(here(),2);
  assert.equal(plan(['README.md']).mode,'docs');
  assert.equal(plan(['README.md'],true).mode,'full');
  for(const f of ['app.js','new.js','art/items.webp','src/app/A7-quests.js','sw.js','tests/quests.cjs'])
@@ -49,5 +60,5 @@ const {execFileSync}=require('node:child_process');
  assert(conflicts(['app.js'],['app.js']).length);
  assert(conflicts(['story.js'],['lessons.js']).length);
  assert.deepEqual(conflicts(['README.md'],['story.js']),[]);
- console.log(`impact index ok (${all.length} files: ${all.length-fullSet.size} scoped, ${FULL_ONLY.length} FULL_ONLY + app.js)`);
+ console.log(`impact index ok (${all.length} files: ${all.length-fullSet.size} scoped, ${FULL_ONLY.length} FULL_ONLY + app.js + numbers)`);
 })().catch(e=>{console.error(e);process.exitCode=1});
