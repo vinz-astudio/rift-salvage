@@ -23,7 +23,7 @@
     chest: { color: '#ffd23f', wave: 'M0 8h14l4-7 4 14 4-7h10', says: [_t('很小，很密实，锁着'), _t('四四方方，闪着金光'), _t('锁扣轻轻响了一下'), _t('木箱里塞得满满的')] },
     fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('要找的敌人在这')] }
   };
-  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = Math.floor(Math.random() * 8), radarAt = 0, radarLast = {};
+  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
   // The land outside: four pictures, each also mirrored. The next one is fetched while the wagon still stands, so it is there on arrival.
   const LANDS = ['scene', 'marsh', 'city', 'scrap'], landAt = spot => `./art/radar-${LANDS[spot % LANDS.length]}.webp`;
   let landShown = -1;
@@ -119,6 +119,7 @@
   // otherwise its clues come up first and the picture a beat later.
   function readyRadar() {
     if (radarArt || typeof Image === 'undefined') return;
+    radarSpot = Math.floor(Math.random() * 8);                              // not at the start of the game: its luck is counted in tests/ledger.cjs
     const done = () => { if (radarReady) return; radarReady = true; paintRadar(); };
     radarArt = ['device', 'plate', 'cockpit'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
     Promise.all(radarArt.slice(0, 2).map(img => img.decode?.())).then(done, done);
