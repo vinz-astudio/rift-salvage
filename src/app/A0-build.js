@@ -1,6 +1,6 @@
   // ---- Layout Edit Mode ----
   // A catalogue below, one piece in hand on the floor or wall, and its keys right beside it.
-  const BUILD_TABS = [['table', _t('餐桌')], ['stove', _t('炉灶')], ['decor', _t('摆设')], ['rug', _t('地毯')], ['post', _t('站位')], ['wall', _t('窗与挂饰')], ['look', _t('墙与地')], ['front',_t('门面')]];
+  const BUILD_TABS = [['table', _t('餐桌')], ['stove', _t('炉灶')], ['decor', _t('摆设')], ['rug', _t('地毯')], ['post', _t('站位')], ['wall', _t('墙饰')], ['look', _t('墙与地')], ['front',_t('门面')]];
   const POST_ROLES = [
     { id: 'boss', name: _t('老板站位'), ico: '👑', color: '#f0a84b', spriteId: 0 },
     { id: 'chef', name: _t('厨师站位'), ico: '👨‍🍳', color: '#ff8a5c', spriteId: 5 },
@@ -65,6 +65,7 @@
     else select(null);
   }
   const wideOf = id => D.WALL_ITEMS.find(x => x.id === id).wide;
+  const isWindow = id => !!D.WALL_ITEMS.find(x => x.id === id)?.window;      // hung like wall pieces, listed with the walls
   const wallLength = side => side === 'R' ? D.FLOORS[state.floor].cols : D.FLOORS[state.floor].rows;
   // The tile behind the counter belongs to the cashier: nothing else may stand there.
   const onCashier = (x, y, except) => { const ct = state.layout.find(n => n.id === 'f_counter'); if (!ct || ct === except) return false; const t = D.cashierTile(ct); return t.x === x && t.y === y; };
@@ -223,7 +224,7 @@
       : node.side ? { kind: 'wall', id: node.id, side: node.side, slot: node.slot, from: node }
       : { kind: 'floor', id: node.id, x: node.x, y: node.y, rot: node.rot || 0, from: node });
     if (node) {
-      const cat = isOutNode ? 'decor' : node.side ? 'wall' : D.FURNITURE.find(f => f.id === node.id)?.cat;
+      const cat = isOutNode ? 'decor' : node.side ? (isWindow(node.id) ? 'look' : 'wall') : D.FURNITURE.find(f => f.id === node.id)?.cat;
       buildTab = cat === 'counter' ? 'decor' : (cat || 'table');
       buildPick = node.id;
     }
@@ -455,7 +456,7 @@
     $('buildLift').setAttribute?.('aria-expanded', String(on));
     if (editMode && !!was !== on && !pull?.live) paintCard();
   }
-  const pickedPiece = () => FURNITURE_TABS.includes(buildTab) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
+  const pickedPiece = () => (FURNITURE_TABS.includes(buildTab) || (buildTab === 'look' && isWindow(buildPick))) && [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS].find(x => x.id === buildPick && x.id !== 'f_counter');
   // What all furniture brings together, and what is full: from there on, looks alone decide.
   function furnitureTotals() {
     const lb = getLayoutBonuses(), dk = getDarkDecor(), decor = state.upgrades.decor * .1, calm = Math.min(.75, decor + lb.patienceBonus), pct = n => Math.round(n * 100), top = on => on ? ` <b style="color:#9ef0aa;font-size:inherit">${_t("已到顶")}</b>` : '';
@@ -512,6 +513,21 @@
     const body = $('buildBody'), info = $('buildInfo');
     paintCard();
     pageTop(body, buildTab);
+    // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
+    const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
+    // The cards of some pieces. Fixed order: a card never jumps away while the player buys or places it.
+    const catalogue = every => {
+      const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), more = shutAll.length - near.length;
+      const list = [...every.filter(f => !waits(f)), ...near].sort((a, b) => (b.prize && stockOf(b.id) ? 1 : 0) - (a.prize && stockOf(a.id) ? 1 : 0));
+      return `<div class="build-grid">${list.map(f => {
+        const n = stockOf(f.id), lv = waits(f), wall = f.id.startsWith('w_');
+        if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
+        return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : f.prize ? _t('已全部挂好') : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
+      }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
+    };
+    const bindCards = () => body.querySelectorAll('[data-card]').forEach(b => {
+      b.onclick = () => { draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild(); showPicked(); };
+    });
     if (buildTab === 'front') {
       const f = state.front;
       // Fronts the diner's level has not opened: after the open ones, greyed, the next two levels only, and one line for the rest.
@@ -557,8 +573,9 @@
       return;
     }
     if (buildTab === 'look') {
-      info.innerHTML = _t('点一下就能看到效果。墙面和地面只看喜好，不影响数值。');
-      renderWallLooks(body, () => { liftSheet(false); renderBuild(); });
+      info.innerHTML = _t('墙面、地面和窗户只看喜好，不计装潢分。');
+      renderWallLooks(body, () => { buildPick = null; liftSheet(false); renderBuild(); }, `<div class="sub-head">${_t('窗户')}</div>${catalogue(D.WALL_ITEMS.filter(f => f.window))}`);
+      bindCards();
       return;
     }
     if (buildTab === 'post') {
@@ -572,20 +589,10 @@
       info.innerHTML = _t('点卡片放置或选中站位，按住站位或卡片拖到想要的格子，点「转向」调整待命朝向。');
       return;
     }
-    const wall = buildTab === 'wall', every = wall ? D.WALL_ITEMS.filter(f => !f.prize || stockOf(f.id) || state.walls.items.some(n => n.id === f.id)) : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []);
-    // What the diner's level has not opened comes after the open pieces, greyed and not for sale: those of the next two levels, and one line for all the rest.
-    const waits = f => f.id.startsWith('w_') ? lookWait('item', f.id) : f.id.startsWith('o_') ? lookWait('outdoor', f.id) : furnWait(f.id);
-    const shutAll = every.filter(waits), near = shutAll.filter(f => waits(f) <= dinerLevel() + 2), list = [...every.filter(f => !waits(f)), ...near].sort((a, b) => (wall && b.prize && stockOf(b.id) ? 1 : 0) - (wall && a.prize && stockOf(a.id) ? 1 : 0)), more = shutAll.length - near.length;
-    // Fixed order: a card never jumps away while the player buys or places it.
-    body.innerHTML = `<div class="build-grid">${list.map(f => {
-      const n = stockOf(f.id), lv = waits(f);
-      if (lv) return `<button class="build-card shut" disabled aria-disabled="true">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${_t`扩建到 ${lv} 级开放`}</small></button>`;
-      return `<button class="build-card ${buildPick === f.id ? 'on' : ''} ${n ? '' : 'none'}" data-card="${f.id}">${buildPic(f)}<b>${f.name}</b><small>${areaLabel(f)}${wall ? '' : ' · ' + D.footprint(f).join('×')}</small><small>${n ? _t('可放 ') + n : f.prize ? _t('已全部挂好') : !wall && planned(f) ? planPic() + _t('材料制作') : COIN + D.money(f.cost ?? f.goldCost)}</small></button>`;
-    }).join('')}</div>${more ? `<p class="build-more">${_t`还有 ${more} 件，扩建后开放`}</p>` : ''}`;
-    body.querySelectorAll('[data-card]').forEach(b => {
-      b.onclick = () => { draft = null; buildPick = b.dataset.card; liftSheet(true); renderBuild(); showPicked(); };
-    });
-    info.innerHTML = (wall ? _t('窗与挂饰只看喜好，不影响数值。') : furnitureTotals()) + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边；也可以直接按住卡片拖进去。')
+    body.innerHTML = catalogue(buildTab === 'wall' ? D.WALL_ITEMS.filter(f => !f.window && (!f.prize || stockOf(f.id) || state.walls.items.some(n => n.id === f.id)))
+      : D.FURNITURE.filter(f => f.cat === buildTab && (!f.rare || hasFurniture(f))).concat(buildTab === 'decor' ? D.OUTDOOR_ITEMS : []));
+    bindCards();
+    info.innerHTML = furnitureTotals() + '<br>' + (buildTab === 'decor' ? _t('选一件摆设，点「摆放」，再把卡片拖到室内或街边；也可以直接按住卡片拖进去。')
       : buildTab === 'rug' ? _t('地毯铺在地上，桌子、炉灶和摆设都能压在上面。地毯之间不能叠。同一款摆几张，加成只算一次。') : _t('按住卡片拖进餐厅，或点「摆放」再拖。餐厅里的家具：按住拖动，点一下选中，再点转向或收回。双指放大缩小画面。'));
   }
   function setBuildMode(on) {

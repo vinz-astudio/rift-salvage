@@ -16,9 +16,16 @@
     return { tables, speedBonus, patienceBonus };
   }
   // The decor of the rating (D.FAME): each kind of furniture standing in the diner once, however many there are, and the front.
+  // D.DECOR: the different pieces by category (inside, on the street, on the walls; windows are walls, not decoration) and the front.
   function decorSum() {
-    const ids = new Set(state.layout.map(n => n.id)), door = D.FRONT_STYLES.find(s => s.id === state.front?.styleId);
-    return D.FURNITURE.reduce((sum, f) => sum + (ids.has(f.id) ? f.repBonus || 0 : 0), 0) + (door?.repBonus || 0);
+    const ids = new Set([...state.layout, ...(state.front?.items || []), ...(state.walls?.items || [])].map(n => n.id)), kinds = {};
+    for (const f of [...D.FURNITURE, ...D.OUTDOOR_ITEMS, ...D.WALL_ITEMS]) {
+      const cat = f.id.startsWith('w_') ? (f.window ? '' : 'wall') : f.id.startsWith('o_') ? 'decor' : f.cat;
+      if (D.DECOR.max[cat] && ids.has(f.id)) kinds[cat] = (kinds[cat] || 0) + 1;
+    }
+    const plain = D.FRONT_STYLES[0].id;
+    if ((state.front?.styleId || plain) !== plain) kinds.front = 1;
+    return D.DECOR.each * Object.entries(kinds).reduce((sum, [cat, n]) => sum + Math.min(n, D.DECOR.max[cat]), 0);
   }
   // Dark cuisine placeables: unique across indoor, outdoor and wall; capped by D.DARK.
   function getDarkDecor() {

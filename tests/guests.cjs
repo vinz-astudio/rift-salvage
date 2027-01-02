@@ -33,6 +33,7 @@ function setup({ tables = 2, staff = [], beef = 99, bowls = 9, rep = 500 } = {})
   Object.assign(state, { floor: 3, rep, layout: [{ uid: 1, id: 'f_counter', x: 5, y: 0 }, { uid: 2, id: 'f_barrel_stove', x: 0, y: 0 }, ...Array.from({ length: tables }, (_, i) => ({ uid: 10 + i, id: 'f_scrap_table', x: i * 2, y: 2 }))],
     vault: { cracked_bowl: bowls, rotten_beef: beef }, dishes: [{ id: 1, name: 'd', steps: 1, methods: ['flame'], edibleStars: 1, darkStars: 0, materials: { rotten_beef: 1 } }], menu: { 1: { active: true, price: 5 } },
     seats: Array(8).fill(null), queue: [], guests: [], checkoutQueue: [], dirtyTables: [], cleaners: {}, events: [], ratings: '', rateHold: 0, fameDay: null, staff });
+  state.walls.items = [];   // nothing hung: the stove and the tables are the only decoration
   Object.assign(state.upgrades, { thrift: 0, decor: 0, chef: 5 });
   see({ cook: new Set(), clean: new Set(), pos: {}, guests: {} });
 }
@@ -154,6 +155,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
   const random = vm.runInContext('Math.random', c);
   const pay = ({ rep = 100, ...over }) => {
     setup({ rep }); D.FOOTFALL.perHour = () => 600; state.gold = 1000;
+    state.layout = [state.layout[0]];   // no decoration: the counter alone is none, the numbers below are dishes and satisfaction
     state.checkoutQueue = [{ uid: 1, custName: 'g', dishName: 'd', price: 100, edibleStars: 1, darkStars: 0, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0, ...over }];
     c.__r = () => 0; vm.runInContext('Math.random = __r', c); tick(); c.__r = random; vm.runInContext('Math.random = __r', c);
     return [state.rep - rep, state.gold - 1000];
@@ -179,7 +181,7 @@ const events = word => state.events.filter(e => e.includes(word)).length;
     return [state.rep, left];
   };
   const [rep, left] = empty(3000, 600); assert.equal(rep, 2850, 'only 5% a day'); assert(left > 90, left);
-  assert.equal(empty(25, 1200)[0], 25, 'a diner this new stands for a rating of 0, so nothing is lost'); assert.equal(empty(60, 1200)[0], 57, '5% of 60'); assert.equal(empty(7, 300)[0], 7, 'below 20 nothing is lost');
+  const [young] = empty(25, 1200); assert(young >= 25 && young <= D.FAME.deserved(3), 'a table and a stove are 3 of the rating: nothing is lost, and the reputation comes up towards that, by chance: ' + young); assert.equal(empty(60, 1200)[0], 57, '5% of 60'); assert(empty(7, 300)[0] >= 7, 'below 20 nothing is lost');
   assert(!state.events.some(e => e.includes('名声 -')), 'the ticker names a loss only when there is one');
 }
 { // With real arrivals nobody is lost or counted twice, and every seat change keeps its guest.

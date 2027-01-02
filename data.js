@@ -166,13 +166,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     o_sludge_barrel: { j_rust_bucket: 1, waste_oil: 2 }, o_toxic_sign: { rust_plate: 2, rust_nail: 2, rust_powder: 1 }, o_purple_mist_sign: { broken_glass: 2, scrap_wire: 2, waste_oil: 2 }
   };
   for (const x of WALL_ITEMS) x.craftCost = DECOR_MATS[x.id] || {};   // a prize piece costs nothing
+  // Windows are part of the walls: they stand under the walls tab and are no decoration for the rating. The sheet order above stays.
+  for (const x of WALL_ITEMS) if (['w_window', 'w_porthole', 'w_buswindow'].includes(x.id)) x.window = true;
+  // Decoration of the rating (FAME): each different piece standing, hung or on the street is `each` points, at most `max` pieces of one category.
+  // 40 points are the full 20 of the rating. Dark or not is the same. `front`: any front other than the first, plain one. The `repBonus` of a piece is no longer counted or shown.
+  const DECOR = { each: 3, max: { table: 4, stove: 4, decor: 10, rug: 3, wall: 6, front: 1 } };
 
-  // Two fronts for each level of `lure`; the one brings decor (the rating, FAME), the other patience.
+  // Two fronts for each level of `lure`; one of them also slows patience loss. Any front but the first counts as decoration (DECOR).
   const FRONT_STYLES = [
     { id: 'wood', name: _t('拼木门面'), cost: 0,    lure: 0,    style: 0, desc: _t('基础木框入口') },
-    { id: 'arch', name: _t('复古拱门'), cost: 800,  lure: 0.10, repBonus: 1, style: 1, desc: _t('招客 +10% · 装潢 +1') },
+    { id: 'arch', name: _t('复古拱门'), cost: 800,  lure: 0.10, style: 1, desc: _t('招客 +10%') },
     { id: 'wide', name: _t('双开宽门'), cost: 1000, lure: 0.10, patienceBonus: 0.02, style: 2, desc: _t('招客 +10% · 耐心消耗 -2%') },
-    { id: 'neon', name: _t('霓虹门楼'), cost: 5000, lure: 0.24, repBonus: 3, style: 3, desc: _t('招客 +24% · 装潢 +3') },
+    { id: 'neon', name: _t('霓虹门楼'), cost: 5000, lure: 0.24, style: 3, desc: _t('招客 +24%') },
     { id: 'rift', name: _t('星穹牌坊'), cost: 5500, lure: 0.24, patienceBonus: 0.06, style: 4, desc: _t('招客 +24% · 耐心消耗 -6%') }
   ];
   const FRONT_COLORS = [
@@ -313,7 +318,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     f.cat === 'table' && _t('+1 座位'), f.does,
     f.speedBonus && (f.cat === 'stove' ? _t`本炉速度 +${Math.round(f.speedBonus * 100)}%` : _t`出餐 +${Math.round(f.speedBonus * 100)}%`),
     f.patienceBonus && _t`耐心消耗 -${Math.round(f.patienceBonus * 100)}%`,
-    f.repBonus && _t`装潢 +${f.repBonus}`,
     f.lure && _t`可放店外（招客 +${Math.round(f.lure * 100)}%）`,
     f.darkLure && _t`暗黑客 +${Math.round(f.darkLure * 100)}%`,
     f.darkDrain && _t`耐心消耗 +${Math.round(f.darkDrain * 100)}%`,
@@ -1761,7 +1765,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     money, shortMoney, RING,
     TIERS, rarity, rarityText, ENCOUNTERS, JOBS, jobRing, chestRing, PORTALS, windowMs, grade, ITEMS, UTENSILS, FURNITURE, PAIR_ROWS, STAFF_TEMPLATES, SIM_SCENES, CUSTOMER_TYPES, DARK_CUSTOMER_TYPES, DARK, UPGRADES,
     DINER_TRADER, FLOORS, FLOOR_STYLES, BOSS_LOOKS, CHEF_LOOKS, WAITER_LOOKS, STAFF_NAMES, SPECIAL_STAFF, SPECIAL_GUESTS, SPECIAL_GUEST_RULE, talentCap, STAFF_POOL,
-    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
+    WALL_BASES, WALL_PAPERS, WALL_COLORS, WALL_ITEMS, DECOR, FRONT_STYLES, FRONT_COLORS, OUTDOOR_ITEMS, EXPLORE_LEVELS, YIELD, FOUND, yieldOf, pieces, found, ringHits, TOP_AMBUSH, MERCHANT_TYPES, MERCHANT_LEVELS, DAILY_QUEST_TEMPLATES,
     UR_RECIPES: [], COLLECTION: [], ENERGY, BOX_TELEPORT_COST, SOCIAL, DUEL, DINER_NAME, GMS, AUTO_BUY, SHOP, ORDER, orderPrice, orderCost, gatherLimit,
     getStackCap, isVessel, getItemBasePrice, getMerchantSellPrice, getMerchantBuyPrice,
     getExploreLevelDef, calcSuggestedPrice, getMaxAcceptablePrice, getDishMaxPrice, getPriceLimit, getMenuPrice, GUESTS, ORDER_WEIGHT, dishOrderWeight, AWAY, getCookSeconds, chefSpeed, patienceSeconds, getSpecialScanCost, getDefeatLoss, getRepTitle,
