@@ -422,7 +422,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // The friend mark, or the key that asks to be friends, sits on the top edge over the face. The keys are four fixed places, so a thumb that keeps pressing 下一家 never meets another key.
     const mate = friend ? _t('<span class="visit-friend"><span class="visit-tag">好友</span></span>') : `<span class="visit-friend"><button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : '+ ' + _t('加好友')}</button></span>`;
     bar.innerHTML = `${mate}<div class="visit-top">${tag}${who}<div class="visit-news" id="visitNews">${visitNews()}</div></div>` + _t`<div class="visit-keys">
-        <span><button class="pill-btn amber" id="visitHome">回自己店</button></span>
+        <span><button class="pill-btn amber" id="visitHome">回店</button></span>
         <span><button class="pill-btn ok" id="visitOrder">点餐</button></span>
         <span><button class="pill-btn" id="visitDuel" ${featureOn('duel') ? v.duel ? '' : 'disabled' : 'hidden'}>踢馆</button></span>
         <span>${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}</span>
