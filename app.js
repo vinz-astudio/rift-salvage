@@ -1164,7 +1164,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       app.appendChild(menu);
       el.setAttribute('aria-expanded', 'true');
       // Under its key, or above it where there is more room; never past the edge of the page.
-      const card = menu.firstElementChild, under = room.bottom - box.bottom - 14, over = box.top - room.top - 14, up = under < Math.min(card.scrollHeight, 220) && over > under;
+      const card = menu.firstElementChild, floor = el.closest('.ar-view')?.getBoundingClientRect().bottom ?? room.bottom, under = floor - box.bottom - 14, over = box.top - room.top - 14, up = el.dataset.drop === 'up' || under < Math.min(card.scrollHeight, 220) && over > under;   // data-drop="up": a key low on the screen
       card.style.minWidth = Math.round(box.width) + 'px';
       card.style.maxHeight = Math.round(Math.min(up ? over : under, 420)) + 'px';
       card.style.left = Math.round(Math.max(8, Math.min(box.left - room.left, room.width - card.offsetWidth - 8))) + 'px';
@@ -2612,7 +2612,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
   const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
-  const radarKey = id => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want` });
+  const radarKey = (id, up) => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want${up ? ' data-drop="up"' : ''}` });
   const echoKind = h => h.quest && QU.stepOf(state, h.quest)?.do === 'fight' ? 'fight' : h.portalType === 'rift' ? h.cat : h.portalType;
 
   // What 想找 says takes the place of pointing a camera at a colour. Without a wish half of the scans stay with the last main kind.
@@ -2714,8 +2714,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
     tune.hidden = !(out && mode === 'idle') || lessonScan();
     const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
-    const odds = (state.exploreLv === 3 ? [3, 4, 5] : [state.exploreLv]).map(lv => { const { probs, top } = scanOdds(lv, { bonus: RADAR_BONUS }); return `<b>Lv.${lv} <i style="color:${D.TIERS[top].color}">${D.rarity(top)} ${Number(probs[top].toFixed(3))}%</i></b>`; }).join('');
-    const line = `<label>${_t('想找')}${radarKey('radarWant')}</label><div>${odds}</div><span>${words}</span>`;
+    const odds = (state.exploreLv === 3 ? [3, 4, 5] : [state.exploreLv]).map(lv => { const { probs, top } = scanOdds(lv, { bonus: RADAR_BONUS }); return `<b>Lv.${lv}<i>${D.rarity(top)} ${Number(probs[top].toFixed(2))}%</i></b>`; }).join('');
+    const line = `<label>${_t('想找')}${radarKey('radarWant', true)}</label><div>${odds}</div><span>${words}</span>`;
     if (!tune.hidden && tune.madeOf !== line) tune.innerHTML = tune.madeOf = line;
     const batch = echoes ? riftHoles.map(h => h.id).join() : '';
     if (batch !== radarBatch) {
