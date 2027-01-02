@@ -3655,14 +3655,23 @@ html[lang="en"] #socialBody .me-actions .pill-btn { font-size:11px; }
 #farmActions .order-row button { grid-column:4; grid-row:1/3; min-height:44px; padding:0 13px; border:1px solid #6ca6aa; border-radius:9px; background:#235c66; color:#f4fffe; }
 .order-dish { display:block; margin:12px 2px 6px; font-size:14px; color:#ffcf8a; overflow-wrap:anywhere; }
 /* Two places on each side, always as high as a name of two lines, so another order never moves the page (names are longer in English). */
-.farm-parts.swap-side { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); } .farm-parts.swap-side > :is(span,button,.key-wrap) { box-sizing:border-box; width:100%; height:58px; }
-.swap-side :is(span:has(> b),button) { display:grid !important; grid-template-columns:30px minmax(0,1fr); grid-template-rows:30px 16px; align-content:center; gap:0 6px; padding:3px 6px; text-align:left; } .swap-side .key-wrap > button { width:100%; height:100%; box-sizing:border-box; }
-.swap-side b { align-self:center; font-size:12.5px; line-height:15px; max-height:30px; overflow:hidden; } .swap-side em { grid-column:2; font-size:12.5px; line-height:16px; font-style:normal; white-space:nowrap; } .swap-side :is(span:has(> b),button) > :first-child { grid-row:1/3; justify-self:center; }
-@media (max-width:360px) { html[lang="en"] .swap-side :is(span:has(> b),button) { grid-template-columns:24px minmax(0,1fr); gap:0 3px; padding:3px 2px 3px 3px; } html[lang="en"] .swap-side b { font-size:11px; letter-spacing:-.025em; } }
-.farm-parts.swap-side.swap-feed { grid-template-columns:1fr; } .swap-feed :is(span:has(> b),button) { height:44px; grid-template-columns:30px auto minmax(0,1fr); grid-template-rows:1fr; } .swap-feed em { grid-column:3; grid-row:1; align-self:center; text-align:right; } .farm-parts.swap-side.swap-feed > :is(span,button,.key-wrap) { height:44px; }
-.swap-use { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.swap-done { display:grid; align-items:center; min-height:50px; }
-.swap-keys { display:grid; grid-template-columns:2fr 1fr; gap:6px; } .swap-keys .farm-go { margin-top:2px; }
+/* Swap orders: what they give at the left, the keys at the right; all feed at one place above the list. */
+.swap-all { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); align-items:center; gap:8px; margin-top:8px; font-size:14px; font-weight:900; color:#e6ffef; }
+.swap-all > span { display:flex; align-items:center; gap:5px; }
+.swap-all .farm-go, .swap-keys .farm-go { margin:0; min-height:42px; padding:3px 6px; line-height:1.2; }
+.swap-all > .key-wrap, .swap-keys > .key-wrap { display:grid; }
+.swap-all .farm-go small, .swap-keys .farm-go small { display:flex; align-items:center; justify-content:center; gap:3px; font-size:12px; font-weight:800; color:inherit; }
+.farm-card.swap-card { grid-template-columns:minmax(0,1fr) 96px; gap:8px; padding:7px; }
+.swap-goods { display:grid; gap:6px; align-content:center; }
+.swap-good { display:grid; grid-template-columns:30px minmax(0,1fr) auto; grid-template-rows:minmax(18px,auto) 16px; align-content:center; align-items:center; column-gap:6px; height:48px; }
+.swap-good > :first-child { grid-row:1/3; justify-self:center; }
+.swap-good b { font-size:13px; line-height:15px; max-height:30px; overflow:hidden; } .swap-good em { font-size:13px; font-weight:800; font-style:normal; }
+.swap-good .swap-use { grid-column:2/4; line-height:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.swap-keys { display:grid; grid-template-rows:auto auto; gap:5px; align-content:center; }
+.swap-keys .farm-go.short { border-color:#a3564a; background:#3b2527; color:#ffac91; box-shadow:none; }
+.swap-keys .farm-go.plain { min-height:38px; font-size:13px; }
+.swap-done { grid-row:1/3; text-align:center; text-wrap:balance; }
+@media (max-width:360px) { .farm-card.swap-card { grid-template-columns:minmax(0,1fr) 84px; } .swap-good { grid-template-columns:24px minmax(0,1fr) auto; column-gap:4px; } html[lang="en"] .swap-good b { font-size:11.5px; } }
 .farm-parts { display:flex; flex-wrap:wrap; gap:6px; }
 .farm-parts > :not(.key-wrap), .farm-parts button { display:inline-flex; align-items:center; gap:3px; max-width:100%; min-height:34px; padding:3px 9px 3px 6px; border:1px solid #507562; border-radius:9px; background:#233431; color:#e6ffef; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; }
 .farm-parts button:not(.short) { border-color:#6ca6aa; background:#235c66; color:#f4fffe; } .farm-parts > button, .farm-parts .key-wrap > button { min-height:42px; cursor:pointer; }

@@ -13,7 +13,7 @@ function boot(saved) {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, swapAll, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   c.game.state.open.all = true;   // the factory tests use foods of every tier; what a level opens is tested in unlocks.cjs
@@ -146,7 +146,7 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
 { const g = boot(), s = g.state, get = g.get; g.mode('farm'); s.farmLv = 2; s.dishes = []; s.discoveredItems = ['rotten_beef'];
   s.vault = { rotten_beef: 2, mutant_rat: 50 }; s.farm = [{ id: 'blue_corn', end: now + 1e6 }, { id: 'blue_corn', end: 0, auto: true }, { id: 'blue_corn', end: 0 }];
   s.swaps.list = [{ feed: 100, get: { scrap_wire: 5 } }, { feed: 200, get: { scrap_wire: 5 }, done: true }, { feed: 52, get: { scrap_wire: 5 } }];
-  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button id="ask-0"/); assert(!/id="ask-[12]"/.test(html), 'only where feed is short'); assert.match(html, /52\/100/); assert.match(html, /id="swap-0"[^>]*disabled/); assert(!/id="swap-2"[^>]*disabled/.test(html));
+  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button class="farm-go short" id="ask-0"/); assert(!/id="ask-[12]"/.test(html), 'only where feed is short'); assert.match(html, /52\/100/); assert(!/id="swap-0"/.test(html), 'the key to plant stands where the swap key was'); assert(!/id="swap-2"[^>]*disabled/.test(html));
   get('ask-0').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'blue_corn', times: 5 }, 'past the busy and the robot plot; 48 missing takes 5 batches of 12');
   s.farm[2] = { id: 'blue_corn', end: now + 1e6 }; g.orders(); get('ask-0').onclick(); assert.equal(g.sheet().at, 'orders', 'no free plot: the orders stay open'); assert.match(get('toast').textContent, /没有空地/);
   s.farm[2] = { id: 'blue_corn', end: 0 }; g.open('monster_loin', 3); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'monster_loin', times: 1 });
@@ -203,6 +203,11 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.dishes = [{ id: 1, name: 'x', materials: { rotten_beef: 1 }, steps: 1, methods: ['flame'], reqLevel: 1 }]; s.menu = { 1: { active: true, price: 9 } }; s.vault = { rotten_beef: 999, monster_loin: 999, [F.scrap]: first.feed - 1 }; g.swap(0); assert(!list()[0].done, 'one short');
   s.vault.mutant_rat = 5; g.swap(0); assert(list()[0].done && has(s, first.get)); assert.deepEqual([s.vault[F.scrap], s.vault.mutant_rat, s.vault.rotten_beef, s.vault.monster_loin], [0, 4, 999, 999]); const got = J(s.vault); g.swap(0); assert.deepEqual(J(s.vault), got, 'once only');
   now += 864e5 * 3; g.swapDay(); assert.equal(list().length, F.swap.base + 1); assert.deepEqual(J(list()[0]), second, 'open orders never expire'); assert(list().every(o => !o.done));
+  // One key for all: the cheapest first, as many as the feed pays for, each once.
+  s.swaps.list = [{ feed: 30, get: { scrap_wire: 5 } }, { feed: 10, get: { rust_plate: 5 } }, { feed: 20, get: { scrap_wire: 2 } }, { feed: 5, get: { scrap_wire: 1 }, done: true }];
+  s.vault = { [F.scrap]: 35 }; g.orders(); assert.match(g.get('farmActions').innerHTML, /id="swapAll"[^>]*>一键全换 2 张<small>养料 30</);
+  g.get('swapAll').onclick(); assert.deepEqual(J([list().map(o => !!o.done), s.vault[F.scrap], s.vault.rust_plate, s.vault.scrap_wire]), [[false, true, true, true], 5, 5, 2]);
+  assert.match(g.get('farmActions').innerHTML, /id="swapAll" disabled/); g.swapAll(); assert.equal(s.vault[F.scrap], 5, 'nothing when no order can be paid');
 }
 
 // Halls, machines and robots; all of it survives a reload, and broken saves are repaired.

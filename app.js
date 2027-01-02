@@ -10607,10 +10607,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const gets = grown(get, lv);
     return { feed: swapPrice(gets), get: gets };
   }
-  // One line under an order for each thing it gives: what it is for, and how far the stock is.
+  // Under each thing an order gives: what it is for, and how far the stock is.
   function partNote(id) {
     const { list } = partUses(), use = list.find(u => partShort(u, id)) || list.find(([, cost]) => cost?.[id]), have = state.vault[id] || 0;
-    return `<small class="swap-use">${D.ITEMS[id].name}${_t('：')}${!use ? _t('暂时用不到') : `${use[0]} ${D.money(have)}/${D.money(use[1][id])}`}</small>`;
+    return !use ? _t('暂时用不到') : `${use[0]} ${D.money(have)}/${D.money(use[1][id])}`;
   }
   function refreshSwaps() {
     const day = swapDay(), s = state.swaps ||= { day: 0, list: [] };
@@ -10621,15 +10621,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!state.guide.done && !state.guide.n.swap && !s.list.length) s.list.push({ feed: 5, get: { scrap_wire: 5, rust_plate: 5 } });
     while (s.list.length < F.swap.base + (state.farmLv || 1)) s.list.push(newSwap(s.list));
   }
-  function doSwap(i) {
-    const o = state.swaps.list[i];
+  // Pays one order and stores what it gives. False when it is done already or the feed is short.
+  function paySwapOrder(o) {
     const paid = o && !o.done && takePieces(spareFood(), o.feed);
-    if (!paid) return;
+    if (!paid) return false;
     for (const [id, n] of Object.entries(paid)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
     o.done = true; noteGuide('swap');
-    toast(Object.entries(o.get).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库'), true); cue('loot');
+    return true;
+  }
+  // One message for all that came in: four kinds at most, so it stays short.
+  function swapNews(orders) {
+    const got = {};
+    for (const o of orders) for (const [id, n] of Object.entries(o.get)) got[id] = (got[id] || 0) + n;
+    const all = Object.entries(got);
+    toast(all.slice(0, 4).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、')) + (all.length > 4 ? '…' : '') + ' · ' + _t('已入库'), true); cue('loot');
     farmChanged();
+  }
+  function doSwap(i) {
+    const o = state.swaps.list[i];
+    if (paySwapOrder(o)) swapNews([o]);
+  }
+  // The orders the feed pays for all together: the cheapest first, so that as many as can be are done.
+  function swapsPayable() {
+    let left = feedStock();
+    return (state.swaps?.list || []).filter(o => !o.done).sort((a, b) => a.feed - b.feed).filter(o => o.feed <= left && (left -= o.feed, true));
+  }
+  function swapAll() {
+    const done = swapsPayable().filter(paySwapOrder);
+    if (done.length) swapNews(done);
   }
   function changeSwap(i) {
     const list = state.swaps.list;
@@ -10922,7 +10942,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function orderSheet() {
     const tabs = [['rest', _t('餐厅订单')], ['swap', _t('交换订单')]], o = state.farmOrder;
-    let body;
+    let body, bar = '';
     if (orderTab === 'rest') {
       body = `<div class="order-clock"><span>${_t('厨房缺的材料，收好会自动送去')}</span><span>${_t('换新单')} <b id="orderClock">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>` +
         (o ? orderGroups().map((g, k, all) => (g.name ? `<b class="order-dish">${g.name}</b>` : '') + g.ids.map(id => {
@@ -10932,15 +10952,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             (left && D.growPlan(id) ? `<button class="pill-btn" id="order-${k}-${id}">${_t('去培育')}</button>` : '') + '</div>';
         }).join('')).join('') : '<p class="farm-found">' + _t('现在没有订单，厨房材料够用。') + '</p>');
     } else {
-      const have = feedStock(), crop = feedCrop();
-      body = '<p>' + _t('养料就是仓库里多余的 I、II 级食材，先用烂菜叶，菜单在用的不会动。订单不会过期。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
-        const short = !x.done && have < x.feed, tag = short && crop ? 'button' : 'span';
-        const goods = Object.entries(x.get).map(([id, n]) => `<span>${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}</b><em>×${n}${!x.done && !state.discoveredItems.includes(id) ? NEW : ''}</em></span>`).join('');
-        return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts swap-side swap-feed"><${tag} ${tag === 'button' ? `id="ask-${i}"` : ''} class="${short ? 'short' : ''}">${itemIco(D.ITEMS[F.scrap])}<b>${_t('养料')}</b><em>${x.done ? '×' + x.feed : have + '/' + x.feed}${tag === 'button' ? ' · ' + _t('去种') + ' ›' : ''}</em></${tag}></div><small>${_t('换到')}</small><div class="farm-parts swap-side">${goods}</div>` +
-          (x.done ? '<small class="swap-done">' + _t('已交换，明天补新单') + '</small>' : Object.keys(x.get).map(partNote).join('') + `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), !short)}${goKey('reroll-' + i, _t('换一张'), true, 'plain')}</div>`) + '</div>';
+      const have = feedStock(), crop = feedCrop(), list = state.swaps?.list || [], all = swapsPayable(), leaf = itemIco(D.ITEMS[F.scrap]);
+      bar = `<div class="swap-all"><span>${leaf}${_t`养料 ${D.money(have)}`}</span>` + goKey('swapAll', all.length ? _t`一键全换 ${all.length} 张` + `<small>${_t`养料 ${D.money(all.reduce((n, x) => n + x.feed, 0))}`}</small>` : _t('一键全换'), all.length) + '</div>';
+      body = list.map((x, i) => {
+        const short = !x.done && have < x.feed, ask = short && crop;
+        const goods = Object.entries(x.get).map(([id, n]) => `<div class="swap-good">${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}${!x.done && !state.discoveredItems.includes(id) ? NEW : ''}</b><em>×${n}</em><small class="swap-use">${x.done ? '' : partNote(id)}</small></div>`).join('');
+        const price = `<small>${leaf}${x.done || !short ? x.feed : have + '/' + x.feed}</small>`;
+        return `<div class="farm-card swap-card ${x.done ? 'done' : ''}"><div class="swap-goods">${goods}</div><div class="swap-keys">` +
+          (x.done ? `<small class="swap-done">${_t('已交换，明天补新单')}</small>` :
+            goKey((ask ? 'ask-' : 'swap-') + i, (ask ? _t('去种') + ' ›' : _t('交换')) + price, !short || ask, ask ? 'short' : '') + goKey('reroll-' + i, _t('换一张'), true, 'plain')) + '</div></div>';
       }).join('');
     }
-    return farmHead(_t('订单需求')) + farmTabs(tabs, orderTab, 'orderTab-') + (orderTab === 'rest' && o ? farmTabs(ORDER_SORTS, orderSort, 'orderSort-', 'farm-sizes') : '') +
+    return farmHead(_t('订单需求')) + farmTabs(tabs, orderTab, 'orderTab-') + (orderTab === 'rest' && o ? farmTabs(ORDER_SORTS, orderSort, 'orderSort-', 'farm-sizes') : '') + bar +
       `<div class="farm-list" id="farmList">${body}</div>`;
   }
 
@@ -11011,10 +11034,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (orderTab === 'rest') {
         if (state.farmOrder) orderGroups().forEach((g, k) => { for (const id of g.ids) on(`order-${k}-${id}`, () => startOrder(id, orderLeft(id))); });
         for (const [t] of ORDER_SORTS) on('orderSort-' + t, () => { orderSort = t; drawFarm(); $('farmList').scrollTop = 0; });
-      } else state.swaps.list.forEach((x, k) => {
+      } else { on('swapAll', swapAll); state.swaps.list.forEach((x, k) => {
         on('swap-' + k, () => doSwap(k)); on('reroll-' + k, () => changeSwap(k));
         on('ask-' + k, () => { const crop = feedCrop(); if (crop) startOrder(crop, x.feed - feedStock()); });
-      });
+      }); }
       return;
     }
     const making = typeof i === 'string', slot = making ? Number(i.slice(1)) : i, p = (making ? farmMakers() : farmPlots())[slot], stock = state.vault;

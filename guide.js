@@ -98,7 +98,7 @@
     const way = toSheet('#orderTab-swap', '#farmOrders', _t('点「订单需求」'));
     if (way) return way;
     if (!has('#orderTab-swap.on')) return ['#orderTab-swap', _t('点「交换订单」')];
-    return ready ? ['[id^="swap-"]:not(:disabled)', _t('养料够了，点「交换」')] : ['', _t('养料不够，点「养料」去种，或等厨房做菜')];
+    return ready ? ['[id^="swap-"]:not(:disabled)', _t('养料够了，点「交换」')] : ['', _t('养料不够，点「去种」或等厨房做菜')];
   }
   // role: whom this step asks for. Anyone else is no help then.
   function toHire(role = '') {
