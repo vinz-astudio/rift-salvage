@@ -46,6 +46,7 @@ input, textarea, select {
 
 /* English words are longer than Chinese ones. The English game brings its own narrow letters, so that every phone
    breaks lines at the same place as the checked pictures do (tools/screens/drift.mjs). Nunito Sans, OFL: fonts/OFL.txt */
+@font-face { font-family: Icons; src: url(./fonts/icons.woff2) format("woff2"); font-display: block; }
 @font-face { font-family: Diner; src: url(./fonts/en.woff2) format("woff2"); font-weight: 400 900; font-stretch: 75% 100%; font-display: block; }
 html[lang="en"] :is(body, button, input, select, textarea) { font-family: Diner, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-stretch: 87%; }
 
@@ -1130,21 +1131,28 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .build-panel { flex: none; position: relative; z-index: 6; height: clamp(230px, 36%, 330px); }
 .build-sheet { position: absolute; inset: auto 0 0; height: 100%; display: flex; flex-direction: column; gap: 6px; padding: 0 8px calc(4px + var(--safe-bot)); background: #201d25; border-top: 3px solid #af7142; transition: height .26s cubic-bezier(.2,.8,.3,1); }
 .build-panel.up .build-sheet { height: 208%; box-shadow: 0 -10px 26px #0009; }
-.build-panel.up:has(.build-tray:not([hidden])) .build-sheet { height: 172%; } .build-panel.up .build-tray { bottom: calc(172% + 8px); }
-@media (max-height: 600px) { .build-panel.up:has(.build-tray:not([hidden])) .build-sheet { height: 112%; } .build-panel.up .build-tray { bottom: calc(112% + 8px); } }
+.build-panel.up:has(.build-tray:not([hidden])) .build-sheet { height: 172%; } .build-panel.up .build-float { bottom: calc(172% + 8px); }
+@media (max-height: 600px) { .build-panel.up:has(.build-tray:not([hidden])) .build-sheet { height: 112%; } .build-panel.up .build-float { bottom: calc(112% + 8px); } }
 .tray-card .tray-keys { flex: none; display: grid; gap: 4px; }
 .tray-card .tray-keys .pill-btn { border: 2px solid #6b4026; background: #ffbd4a; color: #3a2016; opacity: 1; }
 .tray-card .tray-keys .pill-btn.ok { border-color: #1f3f2c; background: #2f6b45; color: #fff; }
 .tray-card .tray-keys .pill-btn:disabled { border-color: #7d7166; background: #8d8173; color: #efe6d8; }
 .build-lift { flex: none; position: relative; height: 18px; margin-bottom: -4px; border: 0; background: none; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .build-panel.dragging .build-lift { cursor: grabbing; }
-.build-panel.dragging .build-sheet, .build-panel.dragging .build-tray { transition: none; }
+.build-panel.dragging .build-sheet, .build-panel.dragging .build-float { transition: none; }
 .build-lift::before { content: ''; position: absolute; inset: -14px 0 -2px; }
 .build-lift::after { content: ''; position: absolute; left: 50%; top: 7px; width: 46px; height: 5px; margin-left: -23px; border-radius: 3px; background: #b98a5c; }
 /* The piece that was picked waits here, apart from the catalogue, until it is dragged into the diner. */
-.build-tray { --tray-h: 95px; position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); max-width: 420px; margin: auto; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding: 6px; border: 2px solid #c98a4e; border-radius: 14px; background: #201d25f2; box-shadow: 0 6px 16px #0008; transition: bottom .26s cubic-bezier(.2,.8,.3,1); }
+.build-float { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 8px); max-width: 436px; margin: auto; pointer-events: none; transition: bottom .26s cubic-bezier(.2,.8,.3,1); } .build-float > .build-tray, .build-row button { pointer-events: auto; }
+/* Turn and undo stand together; the gap before the ✕ keeps a thumb from closing the card by mistake. */
+.build-row { display: flex; justify-content: flex-end; gap: 18px; margin-bottom: 7px; } .build-row .corner-keys { gap: 8px; }
+.build-row .corner-key { min-width: 58px; height: 52px; border-width: 2px; border-color: #c98a4e; font-size: 12px; }
+/* One set of plain line icons for this row: fonts/icons.woff2. */
+.build-row .corner-key::before { content: var(--sign); width: auto; height: 27px; background: none; font: 400 27px/27px Icons; }
+#draftTurn { --sign: '\e41a'; } #draftUndo { --sign: '\e166'; } #draftStore { --sign: '\e1a1'; } #trayClose { --sign: '\e14c'; }
+.build-tray { --tray-h: 95px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: center; padding: 6px; border: 2px solid #c98a4e; border-radius: 14px; background: #201d25f2; box-shadow: 0 6px 16px #0008; }
 .build-tray[hidden], .build-info[hidden] { display: none !important; }
-.build-panel.pulling .build-tray { opacity: 0; }
+.build-panel.pulling :is(.build-tray,.build-row) { opacity: 0; }
 /* The info card, the drag card and the small card of a post or the door are one height, in both languages. */
 .tray-card { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--tray-h); overflow: hidden; padding: 4px 8px; border-radius: 10px; background: #f3e3c4; color: #4a2c22; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tray-card:not(.ready, .note) { display: grid; grid-template: "pic text" auto / 48px minmax(0, 1fr); gap: 3px 6px; padding: 3px 6px; }
@@ -1181,9 +1189,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .tray-card.ready > :first-child { animation: tray-nudge 1.8s ease-in-out infinite; }
 @keyframes tray-nudge { 0%,60%,100% { transform: none; } 30% { transform: translateY(-5px); } }
 .tray-card em { display: block; font-style: normal; font-weight: 800; font-size: 13px; line-height: 16px; color: #8a3d12; }
-.tray-close { width: 26px; height: 26px; padding: 0; border: 2px solid #c98a4e; border-radius: 50%; background: #201d25; color: #f3e3c4; font-size: 13px; line-height: 1; cursor: pointer; }
-.build-tray > :is(.tray-close, .key-wrap) { position: absolute; top: -20px; right: -7px; } .build-tray > .key-wrap > .tray-close { position: static; } .tray-close::after { content: ''; position: absolute; inset: -12px -8px 0 -10px; }
-@media (prefers-reduced-motion: reduce) { .build-sheet, .build-tray { transition: none; } .tray-card.ready > :first-child { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .build-sheet, .build-float { transition: none; } .tray-card.ready > :first-child { animation: none; } }
 .build-head { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
 /* Seven tabs in two rows of four: every tab is in view, in both languages, with no side scrolling. */
 .build-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
@@ -1205,9 +1211,7 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .build-card.on { border-color: #ffb84f; box-shadow: 0 0 0 2px #ffb84f; }
 /* Keys of the piece in hand, in the corner where the task keys stand outside building. A finger here may be one of the two that zoom the diner. */
 #buildKeys .corner-key { touch-action: none; }
-#buildKeys .corner-key:disabled { opacity: .45; filter: grayscale(1); cursor: default; }
-#draftTurn { --pos:100% 100%; } #draftUndo { --pos:33.3333% 100%; } #draftStore { --pos:100% 100%; }
-#draftStore::before { background-image:url('./art/furn-icons.png'); background-size:500% 400%; }
+#buildKeys .corner-key:disabled { background: #3a3038; border-color: #6d5a4c; color: #9c8d80; opacity: 1; cursor: default; }
 
 /* Report after time away */
 .away-card { position: absolute; z-index: 45; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(300px, 84%); max-height: calc(100% - 20px); overflow-y: auto; padding: 18px; border: 4px solid #4a2c22; border-radius: 18px; background: #fff3d8; color: #4a2c22; text-align: center; font-size: 16px; line-height: 1.5; box-shadow: 0 10px 30px #000a; }
@@ -1401,7 +1405,8 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .visit-news{font-size:13px;line-height:18px;height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#bff6f8;font-weight:700;font-variant-numeric:tabular-nums}
 .visit-keys{display:flex;gap:6px;flex-wrap:wrap}
 .visit-keys .pill-btn{flex:1 0 auto;min-height:38px;padding-inline:8px}
-.visit-tag{align-self:center;padding:4px 10px;border-radius:999px;background:rgba(99,217,200,.18);border:1px solid #63d9c8;color:#bff6f8;font-size:13px;font-weight:800}
+.visit-line{display:flex;align-items:center;gap:8px} .visit-line .visit-news{flex:1;min-width:0}
+.visit-tag{flex:none;padding:0 9px;line-height:18px;border-radius:999px;background:rgba(99,217,200,.18);border:1px solid #63d9c8;color:#bff6f8;font-size:13px;font-weight:800}
 .social-title{font-size:16px;font-weight:900;color:var(--amber)}
 .mail-tools{display:flex;gap:6px;justify-content:flex-end;margin:-4px 0 2px}
 .mail-item{position:relative;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04)}
@@ -2301,6 +2306,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .ring-intro[hidden] { display:none; }
 .ring-intro b { font-size:calc(var(--ring)*.27); line-height:1; font-weight:900; text-shadow:0 0 14px #ff9d3b; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); }
 .ring-intro b { margin-bottom:.08em; }
+.ring-intro .item-art { font-size:calc(var(--ring)*.27); } .ring-intro .item-art + b { order:1; margin:0; font-size:calc(var(--ring)*.13); } .ring-intro .item-art ~ small { max-width:88%; font-size:max(14px,calc(var(--ring)*.062)); line-height:1.25; }
 .rushing .ring-intro b { font-size:calc(var(--ring)*.125); white-space:nowrap; }
 .ring-intro small { font-size:max(12px,calc(var(--ring)*.055)); font-weight:900; color:#fff5db; text-wrap:balance; }
 /* Two bosses in one ring: two hints below a smaller count. */
@@ -4049,7 +4055,7 @@ button.excuse-card { cursor:pointer; } button.excuse-card:active { transform:sca
 .excuse-rows { position:absolute; left:13.5%; right:31.5%; top:68%; height:14.5%; display:flex; flex-direction:column; align-items:stretch; justify-content:center; }
 .excuse-rows > span { display:block; white-space:nowrap; text-align:justify; text-align-last:justify; } .excuse-rows > span:last-child { margin-right:-.5em; }   /* both edges straight: the last mark has an empty right half, which hangs out */
 .excuse-words .q { position:absolute; width:12%; font:900 17cqw/1 Georgia, "Times New Roman", serif; height:.5em; overflow:hidden; color:#8a4a2c; text-align:center; transform:translate(-50%,-50%) rotate(-28deg); } .q-open { left:13.4%; top:65.9%; } .q-close { left:66.6%; top:86.2%; }   /* on the two strips of tape */
-html[lang="en"] .excuse-words { line-height:1.15; } html[lang="en"] .excuse-rows { top:67.8%; } html[lang="en"] .excuse-rows > span { font-size:calc(117cqw / var(--n)); } html[lang="en"] .excuse-rows > span:last-child { margin-right:0; }   /* a short row in larger letters: words need no wide gaps to reach the edge */
+html[lang="en"] .excuse-words { line-height:1.15; } html[lang="en"] .excuse-rows { top:69%; font-size:7.6cqw; } html[lang="en"] .excuse-rows > span { text-align:center; text-align-last:center; } html[lang="en"] .excuse-rows > span:last-child { margin-right:0; }   /* English: every row in the same size with ordinary gaps, in the middle of the paper, clear of both strips of tape */
 .excuse-card.back .excuse-words { inset:65% 28% 13% 11%; display:flex; align-items:center; justify-content:center; overflow:hidden; line-height:1.25; text-wrap:balance; overflow-wrap:anywhere; font-size:8.6cqw; font-weight:800; color:#fff0cf; text-shadow:0 1px 0 #123b40, 0 0 4px #123b40, 0 0 4px #123b40; }
 html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
 .excuse-card.on { filter:drop-shadow(0 0 2px #ffd34e) drop-shadow(0 0 7px #ffc02e); }
@@ -4156,7 +4162,10 @@ html[lang="en"] .excuse-card.back .excuse-words { font-size:6.9cqw; }
 .visit-top { position:relative; display:flex; flex-direction:column; gap:6px; }
 .visit-bar .bar-tag { position:absolute; z-index:4; top:-40px; bottom:0; right:0; aspect-ratio:300 / 510; }   /* from 31 px over the edge of the bar (its padding is 8) down to the foot of the news */
 .bar-tag .excuse-card { pointer-events:auto; } .bar-tag .excuse-words { pointer-events:none; }
-.visit-bar.tagged .visit-who { padding-right:74px; gap:8px; } .visit-bar.tagged .visit-news { padding-right:74px; } @media (max-width:350px) { .visit-bar.tagged .visit-who, .visit-bar.tagged .visit-open { gap:5px; } .visit-bar.tagged .medals { zoom:.72; } .visit-bar.tagged .visit-news { font-size:11.5px; } .visit-bar.tagged .visit-name { font-size:13px; } }
+.visit-bar.tagged .visit-who { padding-right:74px; gap:8px; } .visit-bar.tagged .visit-line { padding-right:74px; }
+/* With the friend mark beside it the line of the news may need a second row; the excuse keeps its size. */
+.visit-bar.tagged .visit-news:has(+ .visit-tag) { height:34px; line-height:17px; white-space:normal; word-break:keep-all; } .visit-bar.tagged .visit-top:has(.visit-tag) .bar-tag { bottom:16px; } @media (max-width:350px) { .visit-news:has(+ .visit-tag) { height:34px; line-height:17px; white-space:normal; word-break:keep-all; } }
+ @media (max-width:350px) { .visit-bar.tagged .visit-who, .visit-bar.tagged .visit-open { gap:5px; } .visit-bar.tagged .medals { zoom:.72; } .visit-bar.tagged .visit-news { font-size:11.5px; } .visit-bar.tagged .visit-name { font-size:13px; } }
 .visit-open { display:flex; align-items:center; gap:10px; flex:1 1 0; min-width:0; margin:0; padding:0; border:0; border-radius:10px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent; }
 .visit-open .visit-name { display:block; flex:1; min-width:0; }
 .key-wrap:has(> .visit-open) { display:grid; flex:1 1 0; min-width:0; }
@@ -4317,7 +4326,9 @@ html.wide #app.visiting .drawer { filter:brightness(.4); pointer-events:none; }
 .ar-view.radar .signal-preview, .ar-view.radar .scan-hint { display:none; } .ar-view.radar .ar-res-pill:not(.ready) { background:#201a23e6; } .ar-view.radar:has(#specialScans:not([hidden])) { --keys:126px; } .ar-view.radar .ar-res-pill.ready { background:#5a3512ee; }
 .ar-view.radar .ar-chest-pill { background:#3a2015e6; color:#ffe2ad; }
 .ar-view.radar :is(.ar-hole-layer,.ar-lens-hud,.scan-pulse,.vignette,#camVideo,#cameraSurface) { display:none !important; }
-.primary-scan-pad[hidden], .ar-view.driving :is(#specialScans,.tap-pad) { display:none; }
+.primary-scan-pad[hidden], .ar-view:is(.driving,.found) :is(#specialScans,.tap-pad) { display:none; }
+.found-card { width:min(100%,290px); border-color:var(--rc); gap:8px; } .found-card strong { color:var(--rc); font-size:22px; } .found-card small { color:var(--muted); font-size:14px; font-weight:800; } .found-card .pill-btn { min-height:48px; font-size:17px; }
+.found-card .exp-icon { font-size:96px; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); } .found-card .exp-icon .kit { font-size:1em; } .found-card .exp-icon .game-sprite { --icon:120px; }
 .ar-view.radar:not(.echoes) .ar-action-row { grid-template-columns:minmax(0,190px); justify-content:center; }
 /* On the way: the land comes closer and the wagon shakes a little. */
 .ar-view.driving .radar-land { animation:radarDrive 1.7s .26s cubic-bezier(.45,0,.9,.6) forwards; }

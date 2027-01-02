@@ -401,7 +401,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const v = life.info();
     if (!v.open) return _t('🔒 没有开门');
     const crew = v.chefs + v.waiters ? _t`厨师 ${v.chefs} · 服务员 ${v.waiters}` : _t('老板独自看店');
-    return _t`店内 ${v.inside} 人 · 排队 ${v.queue} 人 · ${crew}`;
+    return _t`店内 ${v.inside} 人 · 排队 ${v.queue} 人 · ${crew}`.split(' · ').map(x => x.replace(/ /g, '\u00a0')).join(' · ');      // a second row starts with a whole part
   }
   setInterval(() => {
     if (!life || document.hidden) return;
@@ -419,9 +419,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const line = window.RIFT_FUN?.lineOf(v.excuse), tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, cls: 'bar-tag', attr: window.RIFT_FUN.tagKey(line) }) : '';
     bar.classList.toggle('tagged', !!line);
     const who = `<div class="visit-who"><button type="button" class="visit-open" data-pass aria-label="${_t('店长名片')}">${H.face(v.bossSprite, v.badge?.frame, 46)}<span class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · <span class="nowrap">ID ${esc(v.code)}</span></small></span></button>${medalRow(v.badge?.medals, line ? 22 : 26)}</div>`;
-    bar.innerHTML = `<div class="visit-top">${tag}${who}<div class="visit-news" id="visitNews">${visitNews()}</div></div>` + _t`<div class="visit-keys">
+    bar.innerHTML = `<div class="visit-top">${tag}${who}<div class="visit-line"><div class="visit-news" id="visitNews">${visitNews()}</div>${friend ? _t('<span class="visit-tag">好友</span>') : ''}</div></div>` + _t`<div class="visit-keys">
         <button class="pill-btn ok" id="visitOrder">点餐</button>
-        ${friend ? _t('<span class="visit-tag">好友</span>') : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
+        ${friend ? '' : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
         <button class="pill-btn" id="visitDuel" ${v.duel && featureOn('duel') ? '' : 'hidden'}>踢馆</button>
         ${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}
         <button class="pill-btn amber" id="visitHome">回自己店</button>
