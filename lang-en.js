@@ -5975,7 +5975,7 @@ window.RIFT_EN = {
   "找到了宝箱！": "You found a chest!",
   "上了锁，撬开就是你的": "It's locked. Pick it and it's yours.",
   "找到了遗迹！": "You found a ruin!",
-  "里面会随机碰到这些，中途可以收队": "Any of these may wait inside. You can leave halfway.",
+  "一站一站往里走，中途可以收队": "Go in stop by stop. You can leave halfway.",
   "进去看看": "Go in",
   "实景扫描（用镜头）": "Live view (camera)",
   "雷达探索（开餐车）": "Radar (food truck)",

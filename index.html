@@ -95,11 +95,6 @@
               <button class="corner-key win-btn" id="btnDaily" data-feat="trip">每日</button>
               <button class="corner-key rank-key" id="btnRankDiner" data-feat="rank">排行</button>
             </div>
-            <div class="corner-keys" id="buildKeys" hidden>
-              <button class="corner-key" id="draftTurn">转向</button>
-              <button class="corner-key" id="draftStore">收回</button>
-              <button class="corner-key" id="draftUndo" disabled>撤销</button>
-            </div>
           </div>
           <div class="sign-spot"><button class="diner-sign bare" id="dinerSign" aria-label="餐馆名"><span class="sign-text"><b id="dinerSignName">给餐馆起个名字</b><small id="dinerSignNews"></small></span><i aria-hidden="true">✎</i></button></div>
           <div class="visit-sign" id="visitSign" hidden></div>
@@ -369,7 +364,18 @@
 
     <!-- Build mode: catalogue under the live picture. It replaces the ticker, view keys and dock. -->
     <section class="build-panel" id="buildPanel" hidden>
-      <div class="build-tray" id="buildTray" hidden></div>
+      <!-- The card of the picked piece, and over it one row at the right: turn, undo and close. -->
+      <div class="build-float" id="buildFloat">
+        <div class="build-row">
+          <div class="corner-keys" id="buildKeys" hidden>
+            <button class="corner-key" id="draftStore">收回</button>
+            <button class="corner-key" id="draftTurn">转向</button>
+            <button class="corner-key" id="draftUndo" disabled>撤销</button>
+          </div>
+          <button class="corner-key" id="trayClose" hidden>关上</button>
+        </div>
+        <div class="build-tray" id="buildTray" hidden></div>
+      </div>
       <div class="build-sheet">
         <button class="build-lift" id="buildLift" aria-expanded="false" aria-label="展开或收起家具列表"></button>
         <div class="build-head"><div class="build-tabs" id="buildTabs"></div><button class="pill-btn ok" id="btnBuildDone">完成</button></div>

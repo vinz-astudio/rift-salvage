@@ -400,14 +400,14 @@
   function paintBuildKeys() {
     const keys = $('buildKeys'), can = undoReady();
     keys.hidden = !editMode || !(draft || (undoOnly && can));
-    keys.style.visibility = ''; $('buildTray').style.opacity = '';
+    keys.style.visibility = $('trayClose').style.visibility = ''; $('buildTray').style.opacity = '';
     $('draftTurn').hidden = !draft || draft.kind === 'wall' || draft.kind === 'door';
-    $('draftStore').hidden = !draft || draft.id === 'f_counter' || draft.kind === 'door';
+    $('draftStore').hidden = draft?.kind !== 'post';                        // a piece of furniture is stored with the key on its card
     $('draftUndo').disabled = !can;
   }
   // The renderer reports whether the piece is in the air under a finger: the keys and the card step aside, so the piece can be seen.
   function followDraft(u, v, air) {
-    $('buildKeys').style.visibility = air ? 'hidden' : 'visible';
+    $('buildKeys').style.visibility = $('trayClose').style.visibility = air ? 'hidden' : 'visible';
     $('buildTray').style.opacity = air ? '0' : '';
   }
 
@@ -468,7 +468,7 @@
   // "Place" lowers the list and the card together, and from there the card is dragged into the diner.
   function paintTray(f) {
     const tray = $('buildTray'), info = $('buildInfo');
-    tray.hidden = !f; info.hidden = !!f;
+    tray.hidden = $('trayClose').hidden = !f; info.hidden = !!f;
     if (!f) { tray.innerHTML = ''; return; }
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? canBuy(f) : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
@@ -482,11 +482,10 @@
     const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
     const wallDesc = _t`占 ${f.wide} 段墙` + (f.darkLure ? _t` · 暗黑客 +${Math.round(f.darkLure * 100)}%` : '') + (f.darkDrain ? _t` · 耐心消耗 +${Math.round(f.darkDrain * 100)}%` : '');
     tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? wallDesc : out ? f.desc : f.bonusText}</span>${
-      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}${held ? `<button class="pill-btn ok" id="buildStore">${_t('收回')}</button>` : `<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button>`}</div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}${held ? `<button class="pill-btn ok" id="buildStore">${_t('收回')}</button>` : `<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button>`}</div>`}</div>`;
     if (held) $('buildStore').onclick = () => storeDraft();
     else if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
-    $('trayClose').onclick = deselect;
     // A long description takes smaller print, so no word of it is cut.
     const desc = tray.querySelector?.('.tray-desc');
     if (desc && desc.scrollHeight > desc.clientHeight + 1) desc.classList.add('long');
@@ -494,10 +493,9 @@
   // A post, the door or the counter: a small card of the same size, with its name and one line of what to do.
   function paintNote(note) {
     const tray = $('buildTray'), info = $('buildInfo');
-    tray.hidden = !note; info.hidden = !!note;
+    tray.hidden = $('trayClose').hidden = !note; info.hidden = !!note;
     if (!note) { tray.innerHTML = ''; return; }
-    tray.innerHTML = `<div class="tray-card note"><div class="tray-text"><b>${note[0]}</b><span>${note[1]}</span></div></div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
-    $('trayClose').onclick = deselect;
+    tray.innerHTML = `<div class="tray-card note"><div class="tray-text"><b>${note[0]}</b><span>${note[1]}</span></div></div>`;
   }
   function paintCard() {
     const f = pickedPiece();
@@ -620,6 +618,7 @@
     saveState();
     if (draft.kind === 'post') renderBuild();
   };
+  $('trayClose').onclick = deselect;
   $('draftStore').onclick = () => storeDraft();
   $('draftUndo').onclick = undoPlace;
   $('btnBuildDone').onclick = () => setBuildMode(false);
@@ -751,7 +750,7 @@
       const h = Math.max(sheetDrag.baseH, Math.min(sheetDrag.maxH, sheetDrag.startH - dy));
       const sheet = panel.querySelector?.('.build-sheet');
       if (sheet?.style) sheet.style.height = h + 'px';
-      if (!$('buildTray').hidden && $('buildTray').style) $('buildTray').style.bottom = (h + 8) + 'px';
+      if ($('buildFloat').style) $('buildFloat').style.bottom = (h + 8) + 'px';
     }
     const now = Date.now(), dt = now - sheetDrag.lastT;
     if (dt > 0) sheetDrag.vel = (e.clientY - sheetDrag.lastY) / dt;
@@ -763,7 +762,7 @@
     const panel = $('buildPanel'), sheet = panel.querySelector?.('.build-sheet');
     panel.classList.toggle('dragging', false);
     if (sheet?.style) sheet.style.height = '';
-    if ($('buildTray').style) $('buildTray').style.bottom = '';
+    if ($('buildFloat').style) $('buildFloat').style.bottom = '';
     if (e?.type === 'pointercancel') { liftSheet(d.startUp); return; }
     liftedAt = Date.now();      // an iPhone sends the click of the same tap a little later: it must not turn the sheet round again
     if (!d.moved) { liftSheet(!d.startUp); return; }
