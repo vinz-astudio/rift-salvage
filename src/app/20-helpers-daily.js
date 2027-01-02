@@ -89,7 +89,7 @@
       app.appendChild(menu);
       el.setAttribute('aria-expanded', 'true');
       // Under its key, or above it where there is more room; never past the edge of the page.
-      const card = menu.firstElementChild, under = room.bottom - box.bottom - 14, over = box.top - room.top - 14, up = under < Math.min(card.scrollHeight, 220) && over > under;
+      const card = menu.firstElementChild, floor = el.closest('.ar-view')?.getBoundingClientRect().bottom ?? room.bottom, under = floor - box.bottom - 14, over = box.top - room.top - 14, up = el.dataset.drop === 'up' || under < Math.min(card.scrollHeight, 220) && over > under;   // data-drop="up": a key low on the screen
       card.style.minWidth = Math.round(box.width) + 'px';
       card.style.maxHeight = Math.round(Math.min(up ? over : under, 420)) + 'px';
       card.style.left = Math.round(Math.max(8, Math.min(box.left - room.left, room.width - card.offsetWidth - 8))) + 'px';

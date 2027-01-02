@@ -191,27 +191,29 @@
     cancelAnimationFrame(holeRaf);
     activeTarget = null;
     candidates = [];
+    stopDrive();
     riftHoles = [];
     lockedHoleId = null;
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
     if ($('btnExploreHole')) {
       $('btnExploreHole').disabled = true;
-      $('btnExploreHole').textContent = _t('🎯 瞄准裂隙');
+      $('btnExploreHole').textContent = holeKeyText();
       $('btnExploreHole').onclick = null;
     }
     mode = 'idle'; lockDock();
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
     updateLensHud();
-    $('stageBox').innerHTML = _t('<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>');
+    $('stageBox').innerHTML = radarOn() ? '' : _t('<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>');
   }
   function specialScan(level) {
-    if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
+    if (state.exploreLv < 3 || state.ambush || radarDrive || mode === 'capture' || settleStaging()) return;
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) { toast(_t('金币不足，Lv.') + level + _t(' 探索需要 ') + cost + _t(' 金币')); return; }
     if (state.feeAgreed === todayKey()) { runScan(level); toast(_t('花费 ') + cost + _t(' 金币')); return; }
     cancelAnimationFrame(holeRaf);
     if(mode==='holes') mode='fee';
+    updateLensHud();
     // A native confirm() suspends the page and freezes the live camera on iPhone.
     $('stageBox').innerHTML = _t`
       <div class="exp-event">

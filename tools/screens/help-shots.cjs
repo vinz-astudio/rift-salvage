@@ -67,7 +67,7 @@ const SHOTS = {
   ar: { async go({ js, tap, wait }) { await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); __UI.restoreExploration(); }); await wait(700); await tap('#mainScanPad', 1800); } },
   chest: { async go({ js, tap, wait }) {
     await js(() => { Object.assign(RIFT_GAME.state, { cruiseActive: true, chestMisses: 5, chestAhead: null }); __UI.setMainMode('ar'); __UI.restoreExploration(); }); await wait(700); await tap('#mainScanPad', 1800);
-    await js(() => document.querySelector('.portal-chest').onclick()); await wait(700); await tap('#btnExploreHole', 700); await fightReady({ js }); await wait(500);
+    await tap('.echo-chest', 400); await tap('#btnExploreHole', 300); await tap('#btnExploreHole', 900);      // the second press skips the drive await fightReady({ js }); await wait(500);
   } },
   storage: { async go({ js, tap, wait }) {
     await js(() => { RIFT_GAME.state.cruiseActive = true; __UI.setMainMode('ar'); const I = RIFT_DATA.ITEMS, ids = Object.keys(I).filter(id => I[id].tier <= 3); for (let i = 0; i < 9; i++) __RIFT_TEST__.addLoot(ids[i * 11], 1 + i % 3); }); await wait(500);

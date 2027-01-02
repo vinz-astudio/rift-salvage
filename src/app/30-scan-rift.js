@@ -109,7 +109,7 @@
   let sensed = '';
   function paintSense() {
     const box = $('scanSense');
-    box.hidden = !preview || lessonScan();
+    box.hidden = !preview || lessonScan() || radarOn();
     if (box.hidden) return;
     const [main, other] = preview.cats, why = senseBonus(main), full = (state.arResonance || 0) >= 5;
     const name = cat => FILTER_CATS.find(x => x[0] === cat)[1], hot = state.arHotCat || 'meat';
@@ -131,7 +131,8 @@
   function refreshPreview() {
     if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
         (mode !== 'idle' && mode !== 'holes' && !(mode === 'pick' && !candidates.length))) return;
-    if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
+    if (radarOn()) preview ||= radarSignal();
+    else if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
     paintSense();
     const hint=mode !== 'holes' && $('stageBox').querySelector?.('.scan-hint');
     if (hint) {
@@ -263,22 +264,24 @@
   function updateLensHud() {
     const hud = $('arLensHud');
     if (hud) hud.classList.toggle('hidden', !(mainMode === 'ar' && !!state.cruiseActive && (mode === 'idle' || mode === 'holes')));
+    paintRadar();
   }
 
   function runScan(level = state.exploreLv) {
-    if (mode === 'capture' || state.ambush) return;
+    if (mode === 'capture' || state.ambush || radarDrive) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) return;
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    const radar = radarOn();
+    if (!radar && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       DeviceOrientationEvent.requestPermission().catch(() => {});
     }
-    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    if (!radar && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       DeviceMotionEvent.requestPermission().catch(() => {});
     }
-    const signal = preview || stableSignal(null, readSignal());
+    const signal = preview || (radar ? radarSignal() : stableSignal(null, readSignal()));
     preview = null;
     state.gold -= cost;
     updateHUD();
@@ -366,6 +369,7 @@
     });
 
     markQuestHoles(riftHoles, { overdrive: isOverdrive, lesson, level, picked });
+    if (radar) tuneEchoes();
     lockedHoleId = null;
     saveState();
     updateHUD();
@@ -373,13 +377,14 @@
     setScanPadVisible(true);
     updateLensHud();
     mountRiftHoles();
-    if (chestAt >= 0) { toast(_t('发现宝箱！转到金色裂隙')); cue('upgrade'); }
+    if (chestAt >= 0) { toast(radar ? _t('回音里有宝箱！') : _t('发现宝箱！转到金色裂隙')); cue('upgrade'); }
     renderHoleReadout(null);
     renderRiftHolesLoop();
   }
 
   function mountRiftHoles() {
     const layer = $('arHoleLayer');
+    if (radarOn()) return radarReadout(null);
     if (!layer) return;
     layer.innerHTML = riftHoles.map(h => {
       const cls = h.portalType === 'chest' ? ' portal-chest' : h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
@@ -423,6 +428,7 @@
   function renderHoleReadout(hole, distMeters) {
     const box = $('stageBox');
     const expBtn = $('btnExploreHole');
+    if (radarOn()) return radarReadout(hole);
     if (!riftHoles.length) {
       if (expBtn) {
         expBtn.disabled = true;
@@ -482,11 +488,11 @@
     const mLv = hole.merchantTarget.merchantLv;
     $('stageBox').innerHTML = _t`
       <div class="exp-event" style="--rc:#f0a84b;">
-        <div class="exp-alert" style="color:#ffd49d;">🧳 裂隙旅商出现 · Lv.${mLv}</div>
+        <div class="exp-alert" style="color:#ffd49d;">🧳 ${radarOn() ? _t('路边停着一位旅商') : _t('裂隙旅商出现')} · Lv.${mLv}</div>
         <div class="exp-icon">${D.bookPic('t_' + mType.id)}</div>
         <strong>${mType.name}</strong>
         <div>${mType.desc}</div>
-        <div class="exp-note">选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。</div>
+        <div class="exp-note">${radarOn() ? _t('交易完就离开这里；「暂不交易」会在附近再找找。') : _t('选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。')}</div>
         <div class="exp-actions">
           <button class="pill-btn amber" id="btnAcceptTrade"><i class="coin"></i>进行交易</button>
           <button class="pill-btn" id="btnDeclineTrade">🚶 暂不交易，继续探索</button>
@@ -610,7 +616,7 @@
     cancelAnimationFrame(holeRaf);
     if ($('btnExploreHole')) {
       $('btnExploreHole').disabled = true;
-      $('btnExploreHole').textContent = _t('🎯 瞄准裂隙');
+      $('btnExploreHole').textContent = holeKeyText();
       $('btnExploreHole').onclick = null;
     }
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
@@ -640,7 +646,7 @@
 
   function renderRiftHolesLoop() {
     cancelAnimationFrame(holeRaf);
-    if (mode !== 'holes' || mainMode !== 'ar' || openWindow) return;
+    if (mode !== 'holes' || mainMode !== 'ar' || openWindow || radarOn()) return;
     const layer = $('arHoleLayer');
     const reticle = $('arReticle');
     if (layer) {

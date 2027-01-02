@@ -64,7 +64,7 @@ assert(!D.LEVEL_GIFTS.flat().some(x => Object.values(BOSS_RECIPE).includes(x)), 
 
 // ---- A save that lost the pan (it could be taken apart up to v14.18) gets one back once, with a letter in the game mail. No account is asked for.
 { const old = boot(); old.state.rares.push('star_pan'); const back = boot(old.save()), mail = o => (o.state.social?.mail || []).filter(m => m.id === 'pan-back');
-  assert.equal(back.state.adv.gearInv.star_pan, 1, 'one pan back'); assert.equal(mail(back).length, 1); assert.equal(mail(back)[0].tab, 'game');
+  assert.equal(back.state.adv.gearInv.star_pan, 1, 'one pan back'); assert.equal(mail(back).length, 1); assert.equal(mail(back)[0].tab, 'official');
   const again = boot(back.save()); assert.equal(again.state.adv.gearInv.star_pan, 1); assert.equal(mail(again).length, 1, 'once');
   delete again.state.adv.gearInv.star_pan; assert(!boot(again.save()).state.adv.gearInv.star_pan, 'only once'); }
 for (const where of [a => { a.gearInv.star_pan = 1; }, a => { a.equip.handR = 'star_pan'; }]) { const o = boot(); o.state.rares.push('star_pan'); where(o.state.adv); const b = boot(o.save()); assert.equal((b.state.adv.gearInv.star_pan || 0) + (b.state.adv.equip.handR === 'star_pan' ? 1 : 0), 1); assert(!(b.state.social?.mail || []).some(m => m.id === 'pan-back'), 'whoever has it gets no letter'); }

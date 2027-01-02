@@ -406,7 +406,7 @@
       lockedHoleId = null;
       if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
       restoreExploration();
-      toast(_t('旅商已离开，本批其余次元洞随之坍缩'));
+      toast(radarOn() ? _t('和旅商道别，换个地方再扫描') : _t('旅商已离开，本批其余次元洞随之坍缩'));
     }
     activeMerchant = null;
     if(cameraWanted()) startCamera();

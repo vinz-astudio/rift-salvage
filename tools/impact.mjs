@@ -78,6 +78,7 @@ const focus = {
  'src/app/20-helpers-daily.js':['daily','quests','codex','i18n'],
  'src/app/25-camera.js':['camera','controls','exploration','screen'],
  'src/app/30-scan-rift.js':['exploration','adventure','rarity','rares'],
+ 'src/app/32-radar.js':['radar','exploration','guide','controls'],
  'src/app/35-ring-effects.js':['adventure','bossgifts','exploration'],
  'src/app/40-ring-fight.js':['adventure','bossgifts','exploration'],
  'src/app/45-grid-loot-merchant.js':['exploration','economy','rares','rarity'],

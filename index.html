@@ -9,9 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="废土餐厅" />
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <title>废土餐厅 · PWA v14.43</title>
+  <title>废土餐厅 · PWA v14.44</title>
   <link rel="preload" as="image" href="./art/cover.jpg" />
-  <link rel="stylesheet" href="./styles.css?v=14.43" />
+  <link rel="stylesheet" href="./styles.css?v=14.44" />
   <script>
     // In the browser of a phone or tablet this address shows only how to install the game (install.js). Signing in and playing need the installed app.
     // Local servers play at once, for work on the game; add ?install there to see the install page.
@@ -123,7 +123,9 @@
         <video id="camVideo" autoplay playsinline muted></video>
         <canvas id="cameraSurface" aria-hidden="true"></canvas>
         <canvas id="sampleCanvas" width="32" height="32"></canvas>
+        <div class="radar-scene" aria-hidden="true"><div class="radar-land" id="radarLand"></div><div class="radar-cab"></div></div>
         <div class="vignette"></div>
+        <div class="radar-kit" id="radarKit"></div>
         <div class="ar-hole-layer" id="arHoleLayer"></div>
         <div class="ar-lens-hud" id="arLensHud">
           <div class="ar-bracket tl"></div><div class="ar-bracket tr"></div>
@@ -163,6 +165,7 @@
             <button class="pill-btn" id="scan4">四级探索</button>
             <button class="pill-btn" id="scan5">五级探索</button>
           </div>
+          <div class="radar-tune" id="radarTune" hidden></div>
           <div class="ar-action-row">
             <button class="primary-scan-pad" id="mainScanPad">🔭 扫描 Lv.1</button>
             <button class="explore-hole-pad" id="btnExploreHole" disabled>🎯 瞄准裂隙</button>
@@ -172,8 +175,10 @@
           <div class="cruise-card">
             <h3>🧭 巡航探索</h3>
             <div class="cruise-quests" id="cruiseQuests" hidden></div>
-            <p>扫描裂隙，找出金色裂隙里的宝箱，也会遇到遗迹和旅商。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。传送能源每 6 小时补充 8 点，最多存 18 点，和首领挑战共用。</p>
-            <p class="cruise-cam-note">出发时会请求使用镜头，只用来实时感应身边颜色与花纹以寻找次元洞，不会拍照或上传；不开启也能正常游玩。</p>
+            <div class="cruise-way" id="cruiseWay" hidden><span>探索方式</span><button type="button" class="drop-key" id="cruiseWayKey" value="" data-name="探索方式" aria-haspopup="listbox" aria-expanded="false"></button></div>
+            <p id="cruiseRadarText" hidden>坐上餐车去废土。扫描附近，挑一道回音，车会自己开过去：可能是食材、宝箱、遗迹或旅商。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。</p>
+            <p id="cruiseText">扫描裂隙，找出金色裂隙里的宝箱，也会遇到遗迹和旅商。战利品暂存收纳箱，用传送能源送回仓库；直接返航会清空未传送的收纳箱物资。传送能源每 6 小时补充 8 点，最多存 18 点，和首领挑战共用。</p>
+            <p class="cruise-cam-note" id="cruiseCamNote">出发时会请求使用镜头，只用来实时感应身边颜色与花纹以寻找次元洞，不会拍照或上传；不开启也能正常游玩。</p>
             <div class="cruise-cost" id="cruiseEnergyInfo"><i class="coin energy"></i>传送能源</div>
             <button class="primary-scan-pad" id="btnDepartCruise">🚀 出发巡航</button>
           </div>
@@ -521,27 +526,27 @@
     </div>
   </div>
 
-  <script src="./lang-en.js?v=14.43"></script>
-  <script src="./i18n.js?v=14.43"></script>
-  <script src="./data.js?v=14.43"></script>
-  <script src="./items-extra.js?v=14.43"></script>
-  <script src="./recipes-ur.js?v=14.43"></script>
-  <script src="./dish-notes.js?v=14.43"></script>
-  <script src="./talk-people.js?v=14.43"></script>
-  <script src="./talk-diner.js?v=14.43"></script>
-  <script src="./talk-stories.js?v=14.43"></script>
-  <script src="./talk.js?v=14.43"></script>
-  <script src="./quests.js?v=14.43"></script>
-  <script src="./plating-data.js?v=14.43"></script>
-  <script src="./plating.js?v=14.43"></script>
-  <script src="./iso-scene.js?v=14.43"></script>
-  <script src="./feedback.js?v=14.43"></script>
-  <script src="./adventure.js?v=14.43"></script>
+  <script src="./lang-en.js?v=14.44"></script>
+  <script src="./i18n.js?v=14.44"></script>
+  <script src="./data.js?v=14.44"></script>
+  <script src="./items-extra.js?v=14.44"></script>
+  <script src="./recipes-ur.js?v=14.44"></script>
+  <script src="./dish-notes.js?v=14.44"></script>
+  <script src="./talk-people.js?v=14.44"></script>
+  <script src="./talk-diner.js?v=14.44"></script>
+  <script src="./talk-stories.js?v=14.44"></script>
+  <script src="./talk.js?v=14.44"></script>
+  <script src="./quests.js?v=14.44"></script>
+  <script src="./plating-data.js?v=14.44"></script>
+  <script src="./plating.js?v=14.44"></script>
+  <script src="./iso-scene.js?v=14.44"></script>
+  <script src="./feedback.js?v=14.44"></script>
+  <script src="./adventure.js?v=14.44"></script>
   <script>
     // The account module needs files from the network, and a browser may remember a failed load until the page is reloaded.
     // So everything it imports is fetched first, and only then is it started. Without a network this waits and tries again.
     (function () {
-      const url = './cloud-sync.js?v=14.43';
+      const url = './cloud-sync.js?v=14.44';
       let busy = false, wait = 5000, timer = 0;
       async function load() {
         if (busy || window.RiftCloud) return;
@@ -561,20 +566,20 @@
       document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
     })();
   </script>
-  <script src="./honors.js?v=14.43"></script>
-  <script src="./boards.js?v=14.43"></script>
-  <script src="./fun.js?v=14.43"></script>
-  <script src="./events.js?v=14.43"></script>
-  <script src="./duel.js?v=14.43"></script>
-  <script src="./duel-stage.js?v=14.43"></script>
-  <script src="./app.js?v=14.43"></script>
-  <script src="./visit.js?v=14.43"></script>
-  <script src="./social.js?v=14.43"></script>
-  <script src="./help.js?v=14.43"></script>
-  <script src="./guide.js?v=14.43"></script>
-  <script src="./story.js?v=14.43"></script>
-  <script src="./lessons.js?v=14.43"></script>
+  <script src="./honors.js?v=14.44"></script>
+  <script src="./boards.js?v=14.44"></script>
+  <script src="./fun.js?v=14.44"></script>
+  <script src="./events.js?v=14.44"></script>
+  <script src="./duel.js?v=14.44"></script>
+  <script src="./duel-stage.js?v=14.44"></script>
+  <script src="./app.js?v=14.44"></script>
+  <script src="./visit.js?v=14.44"></script>
+  <script src="./social.js?v=14.44"></script>
+  <script src="./help.js?v=14.44"></script>
+  <script src="./guide.js?v=14.44"></script>
+  <script src="./story.js?v=14.44"></script>
+  <script src="./lessons.js?v=14.44"></script>
   </template>
-  <script src="./install.js?v=14.43"></script>
+  <script src="./install.js?v=14.44"></script>
 </body>
 </html>

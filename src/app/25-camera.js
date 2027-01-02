@@ -2,7 +2,7 @@
   // Retain a healthy stream across app switches. A backgrounded player may keep its
   // dimensions even after playback freezes, so verify frame progress before showing it.
   let camPending = false, camEpoch = 0, opening = null, suspended = false;
-  const cameraWanted = () => mainMode === 'ar' && !!state.cruiseActive && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
+  const cameraWanted = () => mainMode === 'ar' && !radarOn() && !!state.cruiseActive && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
   const usableStream = stream => stream?.getVideoTracks().some(t => t.readyState === 'live');
   let cameraFrame=0;
   function presentCamera(video,token) {

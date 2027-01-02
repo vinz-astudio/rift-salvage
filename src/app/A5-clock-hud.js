@@ -78,7 +78,7 @@
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
     }
     const res = Math.min(5, state.arResonance || 0);
-    const scanLabel = res >= 5 ? _t('⚡ 过载扫描') : _t('🔭 扫描 Lv.') + state.exploreLv;
+    const scanLabel = res >= 5 ? _t('⚡ 过载扫描') : radarOn() ? radarScanText() : _t('🔭 扫描 Lv.') + state.exploreLv;
     if ($('mainScanPad').textContent !== scanLabel) $('mainScanPad').textContent = scanLabel;
     $('mainScanPad').classList.toggle('overdrive', res >= 5);
     if ($('arResPill')) {
