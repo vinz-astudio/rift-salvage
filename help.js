@@ -165,7 +165,7 @@
     { id: 'ar', feat: 'trip', ico: '📡', title: _t('巡航探索'), first: _t('点「出发巡航」，点「扫描附近」，挑一道回音，再点「开过去」。'), sections: [
       { title: _t('扫描与捕获'), items: [
         [_t('捕获连点'), _t('指针转到亮色区时按「抓住！」。抓到后快速连点，会得到更多。越稀有的素材越难按。')],
-        [_t('听懂回音'), _t('每道回音有一句线索，波形和颜色分得出种类：红是肉类，蓝是水产，绿是菌植，黄是调味，灰是杂物，金是宝箱。')],
+        [_t('听懂回音'), _t('每道回音有一句线索，波形和颜色分得出种类：红是肉类，蓝是水产，绿是菌植，黄是调味，灰是杂物，金是宝箱，紫是遗迹，橙是旅商。')],
         [_t('下次想找'), _t('在仪器右边选一类，下次扫描多半就是它。办完一件事，车会自己再扫一次。')],
         [_t('委托回音'), _t('带头像、闪着金边的那道回音，就是委托要找的地方。')],
         [_t('热点共鸣'), _t('每次扫描共鸣加 1 点，扫到当时最强的那一类再多加 1 点。共鸣满 5 点，下次扫描必出 IV 级以上。')],
@@ -306,6 +306,10 @@
       $('helpQuest').onclick = () => { close(); quest.open(); };
     }
     $('helpBody').querySelector('.help-first').after(shots[id]);
+    if (id === 'ar' && G.radar && window.RIFT_GUIDE) {
+      shots[id].insertAdjacentHTML('afterend', `<button class="help-quest" id="helpTour"><span>${_t('再看一次画面指引')}</span><i>›</i></button>`);
+      $('helpTour').onclick = () => { close(); window.RIFT_GUIDE.replay(); };
+    }
     $('helpPrev').disabled = i === 0;
     $('helpNext').disabled = i === list.length - 1;
     $('helpModal').classList.add('open');

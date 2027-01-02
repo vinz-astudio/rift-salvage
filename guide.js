@@ -410,11 +410,13 @@
     { id: 'places', aim: '#btnFarm', in: ['first'], pages: [['', _t('「培育」开放了！自己种食材，比买的便宜。')], ['.mode-row', _t('以后开放的地方，也会出现在这一排。')]] },
     { id: 'plot', aim: '.plot.ripe', in: ['first'], pages: [['', _t('这是一块地。种下食材，过一会儿就熟。')], ['', _t('熟了不会枯萎，随时可以收，直接进仓库。')]] },
     { id: 'trip', aim: '#btnModeMap', in: ['catch'], pages: [['', _t('想要更多种类的食材，就要出门去抓。')]] },
-    { id: 'cruise', aim: '#expedition', in: ['catch'], pages: [['', _t('巡航会在你身边寻找次元洞，抓食材回家。')], ['', _t('洞里有食材，路上还会遇到旅商和遗迹。')],
+    { id: 'cruise', aim: '#expedition', in: ['catch'], pages: [['', _t('巡航就是出门找食材，再带回家。')], ['', _t('路上还会遇到旅商和遗迹。')],
       ['#energyTop', _t`这是传送能源。把抓到的东西送回家，每次用 ${D.BOX_TELEPORT_COST} 点。`], ['#energyTop', _t`挑战首领也用它。每 6 小时补 ${D.ENERGY.add} 点，最多补到 ${D.ENERGY.most} 点。`], ['', _t('出发不花能源。点它，出门吧！')]] },
     { id: 'camera', aim: '#btnDepartCruise', when: () => !G.radar, pages: [['', _t('等会儿点出发，系统会问能不能用你的镜头。')], ['', _t('镜头会扫你身边的颜色和花纹，用来感应不同的次元洞和食材。')], ['', _t('画面只在手机里实时感应，不会拍照，也不会保存或上传。')], ['', _t('同意后就能开着实景巡航；就算不开启，也能正常游玩。')]] },
     { id: 'scan', aim: '#mainScanPad', when: () => !G.radar, pages: [['', _t('「扫描」会找出附近的次元洞。')], ['', _t('画面的颜色，会影响扫到哪一类食材。')]] },
-    { id: 'echo', aim: '.echo*', when: () => G.radar, pages: [['', _t('每一道回音都是一条线索，猜猜那边是什么。')], ['', _t('颜色和波纹一样的，就是同一类东西。')]] },
+    // The radar cruise, screen by screen. Not tied to a step: everybody hears it once (tour() below), also with the quest over or switched off.
+    { id: 'radar', aim: '', in: [], when: () => S().cruiseActive && !has('#arView.driving, #arView.found') && (has('#arView.echoes') ? told('radarPick') : !has('.echo')) && !!find('#mainScanPad'), tour: true, pages: [['', _t('你坐在餐车里，靠这台雷达找东西。')], ['#mainScanPad', _t('点它扫描附近，找到的会变成回音。')], ['.radar-tune .drop-key', _t('想找哪一类，可以先在这里选。')], ['#mainScanPad', _t('办完一件事，车会自己再扫一次。')]] },
+    { id: 'radarPick', aim: '', in: [], when: () => has('#arView.echoes'), tour: true, pages: [['.radar-list', _t('每道回音是一条线索，猜猜是什么。')], ['.radar-list', _t('颜色和波纹一样的，就是同一类。')], ['.radar-list .echo.asked', _t('带头像的回音，是委托要找的地方。')], ['#btnExploreHole', _t('点一道回音，再点这里开过去。')], ['.radar-plate .drop-key', _t('下次想找什么，在这里换。')]] },
     { id: 'rift', aim: '#btnExploreHole', when: () => !G.radar, pages: [['.hole-readout', _t('对准画面中间的次元洞，这里会写出它是哪一类。')], ['', _t('进去以后，指针转到亮色区，就按「抓住！」。')]] },
     { id: 'haul', aim: '#btnTeleBox', pages: [['#btnBag', _t('抓到的东西先放在收纳箱里，还没有到家。')], ['#btnReturnCruise', _t('没传送就「返航」，箱子里的东西会丢掉。')], ['', _t`点「传送」，全部送回仓库，用 ${D.BOX_TELEPORT_COST} 点能源。`]] },
     { id: 'menu', aim: '#btnMenu', in: ['dish'], pages: [['', _t('「菜单设计」：研究新菜，也在这里定价。')]] },
@@ -643,6 +645,7 @@
   let shown = '', aim = '', moved = false;
   function tick() {
     if (document.hidden) return;
+    const touring = tour();   // the bar below goes on with its words while the screen is shown round
     // show must be a real true or false: it is compared with bar.hidden. A null here kept a stopped bar on screen.
     const lesson = window.RIFT_LESSONS?.current(), on = active();
     // One bar: what the player picked (a tutorial task or a cruise quest), then the main quest, then the quest taken first.
@@ -650,10 +653,10 @@
     const show = !!(on || lesson || quest) && $('coverScreen').classList.contains('hidden') && !G.fighting && !G.visiting && !window.RIFT_STORY?.busy(), bar = $('guideBar');
     $('app').classList.toggle('guide-calm', on && !lesson && !quest && here() === 0);
     if (bar.hidden === show) bar.hidden = !show;
-    if (!show) { hush(false); hide(); return; }
+    if (!show) { if (!touring) { hush(false); hide(); } return; }
     if (on) refill();
     if (quest) {
-      hush(false); hide();
+      if (!touring) { hush(false); hide(); }
       const line = `<span class="guide-no">${_t('委托')}</span><span class="guide-text"><b>${quest.title} ${quest.no}</b><small>${quest.text}</small></span><i>›</i><span class="guide-x" role="button" aria-label="${_t('取消追踪')}">✕</span>`;
       if (line !== shown) { shown = line; bar.innerHTML = line; bar.classList.remove('ok'); }
       return;
@@ -662,6 +665,7 @@
     const count = s.count && s.goal > 1 && !ok ? ` ${Math.max(0, Math.min(s.goal, Math.floor(s.count())))}/${s.goal}` : '', no = lesson ? _t('教程') : `${at(s.ch) + 1}/${SETS[s.ch].length}`;
     const html = `<span class="guide-no">${no}</span><span class="guide-text"><b>${ok ? '✓ ' : ''}${s.title}${count}</b><small>${ok ? _t('做到了！点这里领取奖励') : text}</small></span><i>${ok ? COIN + s.gold : '?'}</i><span class="guide-x" role="button" aria-label="${_t('中断教程')}">✕</span>`;
     if (html !== shown) { shown = html; bar.innerHTML = html; bar.classList.toggle('ok', ok); }
+    if (touring) return;
     if (!lesson && S().guide.seen[s.ch] !== at(s.ch) && !ok && calm() && !$('guideModal').classList.contains('open')) { if (!s.ch && !at(0) && S().guide.seen[0] === undefined) openIntro(); else openCard(); }
     if (talk) { if (!calm() || $('guideModal').classList.contains('open')) hush(false); else { const at = talk.pages[talk.i][0]; if (at) point(at); place(at); return; } }   // a panel may still be sliding: the light goes with it
     const free = !cardOpen(), there = point(free ? sel : ''), t = on && !lesson && !ok && free && calm() && !$('guideModal').classList.contains('open') && (!sel || there) && talkFor(sel, s);
@@ -749,7 +753,7 @@
   function talkFor(sel, s) { return TALKS.find(t => fits(t.aim, sel) && (!t.in || t.in.includes(s.id)) && !told(t.id) && (!t.when || t.when())); }
   function begin(t, sel) {
     const pages = t.pages.map(([at, text]) => [at[0] === '@' ? sel + at : at || sel, text]).filter(([at]) => !at || find(at));
-    talk = { id: t.id, pages, i: 0, back: sel }; $('toast').classList.remove('show'); say();
+    talk = { id: t.id, tour: t.tour, pages, i: 0, back: sel }; $('toast').classList.remove('show'); say();
   }
   function say() {
     const { pages, i } = talk, [at, text] = pages[i], last = i === pages.length - 1, box = $('guideTalk');
@@ -791,6 +795,36 @@
   // The light stays on its thing while a page is scrolled.
   let frame = 0;
   document.addEventListener('scroll', () => { if (!light || frame) return; frame = requestAnimationFrame(() => { frame = 0; if (light && !talk && aim) point(aim); }); }, true);
+  // ---- The radar cruise, shown once. Who has explored before is first told what changed; then the talks above go over the screen.
+  const TOUR = ['radar', 'radarPick'];
+  const explored = () => (S().lessons.n.explore_scan || 0) > 0 || S().exploreXp > 0 || S().exploreLv > 1;
+  const onRadar = () => G.radar && G.mainMode === 'ar' && calm() && !G.covered && !S().ambush && !cardOpen() && !has('#guideModal.open, #helpModal.open, #accountModal.open, .ask-modal.open, .drop-veil, .talk-veil, #cruiseReturnDock:not([hidden])');
+  function hear(ids) { for (const id of ids) if (!told(id)) (S().guide.talk ||= []).push(id); G.save(); }
+  const newsLines = list => lines(list).replace('help-lines', 'help-lines news-lines');
+  function openNews() {
+    hear(['radarNew']);
+    sheet('catch', _t('巡航探索'), _t('巡航换新玩法了'), newsLines([
+      _t('开餐车去废土，不用再举着镜头找裂隙。'),
+      _t('扫描附近，挑一道回音，点「开过去」。'),
+      _t('抓捕、收纳和传送，还是老样子。'),
+      ...(window.RIFT_DESKTOP ? [] : [_t('还想用镜头：出发前或「设置 › 特效」换回。')])]), _t('带我看一下'), closeCard, _t('不用了'), null, () => { hear(TOUR); closeCard(); });
+  }
+  // True while the cruise screen is being shown round: the bar and its ring wait.
+  function tour() {
+    if (talk && !talk.tour) return false;
+    if (!onRadar()) { if (talk) hush(false); return false; }
+    if (talk) { const at = talk.pages[talk.i][0]; if (at) point(at); place(at); return true; }
+    if (explored() && !['radarNew', ...TOUR].some(told)) { openNews(); return true; }
+    const t = TALKS.find(t => t.tour && !told(t.id) && t.when());
+    if (t) begin(t, '');
+    return !!t;
+  }
+  // From the help page of the cruise: once more.
+  function replay() {
+    const g = S().guide;
+    g.talk = (g.talk || []).filter(id => !TOUR.includes(id)); hear(['radarNew']);
+    if (G.mainMode !== 'ar') G.toast(_t('到巡航画面就会开始')); else setTimeout(tick, 0);
+  }
   // In the opening a slip of the finger would leave a new player with nothing: there the ✕ asks first.
   async function askStop() {
     if (!active() || here() !== 0) { stopAll(); return; }
@@ -829,5 +863,5 @@
   // What the lessons (lessons.js) share with the main quest.
   const tools = { has, toPage, toScene, leaveWindow, DINER, TRIP, FARM, toSow, toReap, toSwap, toHelper, toFarmUp, toHire, toBuy, toStock, toCruise, toCatch, toHome, toHaul, toBoss, toSkill, toGear, toDaily, sheet, mini, give, close: closeCard };
   // The rows on the pages that list the quest: the quest itself, and the story of the diner beneath it (story.js).
-  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.categories?.() || window.RIFT_STORY?.row() || ''), over, past: id => { const s = STEPS.find(x => x.id === id); return at(s.ch) > SETS[s.ch].indexOf(s); }, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
+  window.RIFT_GUIDE = { tools, gifts: STEPS.flatMap(s => [...(s.gear || []), ...(s.pack?.gear || [])]), resume, openList, row: () => row() + (window.RIFT_STORY?.categories?.() || window.RIFT_STORY?.row() || ''), replay, over, past: id => { const s = STEPS.find(x => x.id === id); return at(s.ch) > SETS[s.ch].indexOf(s); }, get left() { return !S().guide.done; }, get missed() { return missed(); }, get off() { return !!S().guide.off; }, _test: { TALKS, find, get talk() { return talk; }, STEPS, SETS, SCENES, CHAPTERS, here, tick, claim, reached, active, openLast, openChapter, get aim() { return aim; } } };
 })();

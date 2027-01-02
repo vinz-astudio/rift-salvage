@@ -215,7 +215,7 @@
   // Up and down pick an echo, Enter goes (and ends the drive), Space scans.
   window.addEventListener('keydown', e => {
     if (!radarOn() || mainMode !== 'ar' || !state.cruiseActive || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !['idle', 'holes'].includes(mode) || windowUp()) return;
-    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || !$('cruiseReturnDock').hidden || document.querySelector('.merchant-modal.open,.ask-modal.open,.drop-veil,.talk-veil')) return;
+    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || !$('cruiseReturnDock').hidden || document.querySelector('.merchant-modal.open,.ask-modal.open,.drop-veil,.talk-veil,.guide-catch:not([hidden])')) return;
     if ($('guideModal')?.classList.contains('open') || $('accountModal').classList.contains('open')) return;
     const other = e.target?.closest?.('button'), ours = !other || other.closest('#radarKit,.ar-action-row') && !other.matches('.drop-key');
     if (!ours && other.matches(':focus-visible') && ['Enter', 'Space'].includes(e.code)) return;   // another key reached with Tab keeps its press

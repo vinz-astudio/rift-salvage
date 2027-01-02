@@ -3832,6 +3832,7 @@ html[lang="en"] .batch-choice :is(.crop-name,.farm-uses) { font-stretch:75%; let
 html[lang="en"] .tray-card { font-stretch:78%; } html[lang="en"] .build-tray { --tray-h: 103px; }
 html[lang="en"] .candidate { min-height:168px; }
 html[lang="en"] #guideBody li:not(.quest-chapter li) { min-height:95px; }
+html[lang="en"] #guideBody .help-lines.news-lines li { min-height:0; }   /* four short lines: all of them must show */
 html[lang="en"] .order-key, html[lang="en"] #restMarketPane .card-row .rec-info .rec-desc { white-space:nowrap; }
 html[lang="en"] .vault-card { min-height:95px; }
 html[lang="en"] .dish-line { min-height:52px; }
