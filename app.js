@@ -6383,21 +6383,30 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const ending=bank[id+'.'+slot+'End'] ? slot+'End' : slot.replace(/^again_/,'')+'End';
       return [line(id,slot+'Fact','fact',args),line(id,ending,'letter',args)];
     }
+    const mailHour=3600000;
+    const routineMail=new Set(['try','smooth','rise','saving','streak','breadth','switch','stock','favorite','slow','rest','recover']);
     function write(from,author,topic,subject,lines,names=[]) {
       const l=ledger(), day=hour(), key=from+'/'+topic;
-      if (away || day!==Math.floor(Date.now()/3600000) || !window.RIFT_SOCIAL?.postLocal) return false;
+      const now=Date.now();
+      if (away || day!==Math.floor(now/mailHour) || !window.RIFT_SOCIAL?.postLocal) return false;
+      // A rolling gap across all diner senders. Older saves kept only the game day.
+      if(l.lastMailAt==null){
+        const old=state.social?.mail?.find(m=>m.kind==='diner' && m.at<=now);
+        const prior=l.recent.at(-1);
+        l.lastMailAt=prior && current(prior,2) && (!old || Math.floor(old.at/mailHour)<prior.day)
+          ? Math.min(now,(prior.day+1)*mailHour-1) : old?.at || 0;
+      }
+      if(l.lastMailAt>0 && l.lastMailAt<=now && now-l.lastMailAt<mailHour)return false;
       l.recent=l.recent.filter(x=>current(x,12));
-      const today=l.recent.filter(x=>x.day===day);
-      const follow=['shiftBell','coast','ink','table','oil','portions','detour','retry','sample','echo','won','pass','back','tip','recover','sea','route','saving','rise','smooth'].includes(topic);
-      if (today.length && !follow) return false;
-      if (today.length>=2 ||
-          l.recent.some(x=>(x.from===from && x.day===day) || x.key===key || (x.topic===topic && current(x,topic==='smooth'?5:2)))) return false;
+      if(l.recent.some(x=>x.key===key || (x.topic===topic && current(x,topic==='smooth'?5:2)) ||
+        (routineMail.has(topic) && routineMail.has(x.topic) && now-(x.at??x.day*mailHour)<4*mailHour)))return false;
       const count=l.sent[from]||0;
       const title=bank[from+'.'+topic+'Title'] ? line(from,topic+'Title','subject') : bank['*.'+topic] ? line('*',topic,'subject') : subject;
       const details=typeof lines==='function'?lines():lines;
       const body=details.filter(Boolean).join('\n');
       if (!body || !window.RIFT_SOCIAL.postLocal(author+' · '+title,body,names)) return false;
-      l.recent.push({day,from,key,topic}); l.sent[from]=count+1;
+      l.lastMailAt=now;
+      l.recent.push({day,at:now,from,key,topic}); l.sent[from]=count+1;
       return true;
     }
     function thought(id,topic,text) {
