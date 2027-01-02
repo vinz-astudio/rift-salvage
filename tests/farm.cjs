@@ -13,7 +13,7 @@ function boot(saved) {
   vm.runInContext('Date.now = () => wall(); Math.random = () => dice()', c);
   for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback', 'adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) {
     let s = fs.readFileSync(f + '.js', 'utf8');
-    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
+    if (f === 'app') s = s.replace(/\}\)\(\);\s*$/, 'globalThis.game = { get state() { return state; }, D, mode: setMainMode, needs: growNeeds, work: workPlot, openPlot, collect: collectAll, make: workMaker, upgrade: upgradeFarm, hall: buildHall, hire: hireHelper, robot: setRobot, stop: stopBatch, openMaker, ask: f => { ASK.sure = f; }, robots: stepRobots, minute: farmMinute, swapDay: refreshSwaps, swap: doSwap, swapAll, reroll: changeSwap, open: startOrder, sheet: () => ({ at: farmOpen, pick: farmPick, times: farmTimes }), orders: () => { farmOpen = "orders"; orderTab = "swap"; drawFarm(); }, rest: () => { farmOpen = "orders"; orderTab = "rest"; drawFarm(); }, lose: loseOrder, tables: tableCount, plots: plotTotal, normalize: normalizeExplore };})();');
     vm.runInContext(s, c, { filename: f + '.js' });
   }
   c.game.state.open.all = true;   // the factory tests use foods of every tier; what a level opens is tested in unlocks.cjs
@@ -146,7 +146,7 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
 { const g = boot(), s = g.state, get = g.get; g.mode('farm'); s.farmLv = 2; s.dishes = []; s.discoveredItems = ['rotten_beef'];
   s.vault = { rotten_beef: 2, mutant_rat: 50 }; s.farm = [{ id: 'blue_corn', end: now + 1e6 }, { id: 'blue_corn', end: 0, auto: true }, { id: 'blue_corn', end: 0 }];
   s.swaps.list = [{ feed: 100, get: { scrap_wire: 5 } }, { feed: 200, get: { scrap_wire: 5 }, done: true }, { feed: 52, get: { scrap_wire: 5 } }];
-  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button id="ask-0"/); assert(!/id="ask-[12]"/.test(html), 'only where feed is short'); assert.match(html, /52\/100/); assert.match(html, /id="swap-0"[^>]*disabled/); assert(!/id="swap-2"[^>]*disabled/.test(html));
+  g.orders(); const html = get('farmActions').innerHTML; assert.match(html, /<button class="farm-go short" id="ask-0"/); assert(!/id="ask-[12]"/.test(html), 'only where feed is short'); assert.match(html, /52\/100/); assert(!/id="swap-0"/.test(html), 'the key to plant stands where the swap key was'); assert(!/id="swap-2"[^>]*disabled/.test(html));
   get('ask-0').onclick(); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'blue_corn', times: 5 }, 'past the busy and the robot plot; 48 missing takes 5 batches of 12');
   s.farm[2] = { id: 'blue_corn', end: now + 1e6 }; g.orders(); get('ask-0').onclick(); assert.equal(g.sheet().at, 'orders', 'no free plot: the orders stay open'); assert.match(get('toast').textContent, /没有空地/);
   s.farm[2] = { id: 'blue_corn', end: 0 }; g.open('monster_loin', 3); assert.deepEqual(J(g.sheet()), { at: 2, pick: 'monster_loin', times: 1 });
@@ -203,6 +203,11 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.dishes = [{ id: 1, name: 'x', materials: { rotten_beef: 1 }, steps: 1, methods: ['flame'], reqLevel: 1 }]; s.menu = { 1: { active: true, price: 9 } }; s.vault = { rotten_beef: 999, monster_loin: 999, [F.scrap]: first.feed - 1 }; g.swap(0); assert(!list()[0].done, 'one short');
   s.vault.mutant_rat = 5; g.swap(0); assert(list()[0].done && has(s, first.get)); assert.deepEqual([s.vault[F.scrap], s.vault.mutant_rat, s.vault.rotten_beef, s.vault.monster_loin], [0, 4, 999, 999]); const got = J(s.vault); g.swap(0); assert.deepEqual(J(s.vault), got, 'once only');
   now += 864e5 * 3; g.swapDay(); assert.equal(list().length, F.swap.base + 1); assert.deepEqual(J(list()[0]), second, 'open orders never expire'); assert(list().every(o => !o.done));
+  // One key for all: the cheapest first, as many as the feed pays for, each once.
+  s.swaps.list = [{ feed: 30, get: { scrap_wire: 5 } }, { feed: 10, get: { rust_plate: 5 } }, { feed: 20, get: { scrap_wire: 2 } }, { feed: 5, get: { scrap_wire: 1 }, done: true }];
+  s.vault = { [F.scrap]: 35 }; g.orders(); assert.match(g.get('farmActions').innerHTML, /id="swapAll"[^>]*>一键全换 2 张<small>养料 30</);
+  g.get('swapAll').onclick(); assert.deepEqual(J([list().map(o => !!o.done), s.vault[F.scrap], s.vault.rust_plate, s.vault.scrap_wire]), [[false, true, true, true], 5, 5, 2]);
+  assert.match(g.get('farmActions').innerHTML, /id="swapAll" disabled/); g.swapAll(); assert.equal(s.vault[F.scrap], 5, 'nothing when no order can be paid');
 }
 
 // Halls, machines and robots; all of it survives a reload, and broken saves are repaired.
@@ -221,24 +226,24 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   s.vault = { mutant_rat: 500, rotten_beef: 1 }; s.discoveredItems.push('rotten_beef'); s.farmOrder = { need: { rotten_beef: 12 }, got: {} };
   const t0 = Math.floor(now / 60000); for (let i = 1; i <= 240; i++) g.minute(t0 + i);
   assert(s.vault.rotten_beef >= 12, 'the order first'); assert(s.vault.neon_eel > 60, 'then the crop it was given: ' + s.vault.neon_eel);
-  s.vault.neon_eel = s.vault.blue_corn = F.helper.enough * D.YIELD[s.farmLv - 1]; now = (t0 + 260) * 60000; g.robots(now); g.robots(now); assert(!s.farm[0].end, 'a full shelf gives them a rest');
+  s.vault.neon_eel = s.vault.blue_corn = 1e5; now = (t0 + 260) * 60000; g.robots(now); g.robots(now); assert(s.farm[0].end > now, 'a full shelf does not stop them');
 }
 
-// A helper goes by the order first, then by the food and the batches chosen on its plot, and the plot says which.
+// A helper goes by the order first, then by the food and the batches chosen on its plot. When that cannot start it waits and says why; no corn stands in.
 { const g = boot(), s = g.state; g.mode('farm'); s.farmLv = 3; s.farmHelpers = 1; s.dishes = []; s.swaps.list = []; s.farmOrder = null; s.discoveredItems.push('rotten_beef');
-  const is = (id, why) => { g.mode('farm'); assert.deepEqual(J([s.farm[0].id, s.farm[0].why || 'own', s.farm[0].ownN]), [id, why, 5]); assert(g.get('farmPlots').innerHTML.includes({ own: '照设定', order: '补订单', less: '减批', corn: '改种玉米' }[why] + '</span>'), why); };
-  const next = vault => { now = s.farm[0].end; s.vault = { ...vault }; g.robots(now); }, feed = D.growPlan('neon_eel').feed; assert(feed > 0);
+  const shows = why => { g.mode('farm'); assert(g.get('farmPlots').innerHTML.includes(why + '</span>'), why); };
+  const is = (id, why) => { shows({ own: '照设定', order: '补订单', less: '减批' }[why]); assert.deepEqual(J([s.farm[0].id, s.farm[0].why || 'own', s.farm[0].ownN]), [id, why, 5]); };
+  const next = vault => { now = Math.max(now + 60000, s.farm[0].end); s.vault = { ...vault }; g.robots(now); }, feed = D.growPlan('neon_eel').feed; assert(feed > 0);
   s.farm = [{ id: 'neon_eel', end: 0 }]; s.vault = { mutant_rat: 500 }; g.work(0, 'neon_eel', 5); const five = s.farm[0].n; assert.equal(s.farm[0].x, 5); g.robot(0, true); is('neon_eel', 'own');
-  next({ mutant_rat: 500 }); is('neon_eel', 'own'); assert.equal(s.farm[0].n, five);
+  next({ mutant_rat: 500, neon_eel: 1e5 }); is('neon_eel', 'own'); assert(s.farm[0].end > now && s.farm[0].n === five, 'a full warehouse does not stop it');
   { const back = J(s); g.normalize(back); assert.deepEqual(J([back.farm[0].x, back.farm[0].ownN]), J([s.farm[0].x, 5]), 'a reload keeps the batches'); }
   next({ mutant_rat: feed }); is('neon_eel', 'less'); assert.equal(s.farm[0].n, five / 5);
   { const back = J(s); g.normalize(back); assert.equal(back.farm[0].why, 'less'); }
-  next({}); is('blue_corn', 'corn');
+  next({}); assert(!s.farm[0].end && s.farm[0].auto && s.farm[0].own === 'neon_eel', 'nothing else is planted'); shows('缺养料');
+  s.farm[0].own = 'monster_loin'; next({ mutant_rat: 500 }); assert(!s.farm[0].end); shows('缺样本'); s.farm[0].own = 'neon_eel';
   s.farmOrder = { need: { rotten_beef: 12 }, got: {} }; next({ mutant_rat: 500 }); is('rotten_beef', 'order'); s.farmOrder = null;
   next({ mutant_rat: 500 }); is('neon_eel', 'own'); assert.equal(s.farm[0].n, five, 'five batches again after the order');
-  const full = F.helper.enough * D.YIELD[s.farmLv - 1]; next({ neon_eel: full, blue_corn: full }); g.mode('farm'); assert(!s.farm[0].end); assert(g.get('farmPlots').innerHTML.includes('够了休息</span>'));
-  s.vault = { blue_corn: full }; g.mode('farm'); assert(g.get('farmPlots').innerHTML.includes('缺料休息</span>'));
-  g.robot(0, false); assert(!s.farm[0].ownN && !s.farm[0].why && !s.farm[0].auto); assert(!g.get('farmPlots').innerHTML.includes('bot-why')); }
+  g.robot(0, false); assert(!s.farm[0].ownN && !s.farm[0].why && !s.farm[0].auto); g.mode('farm'); assert(!g.get('farmPlots').innerHTML.includes('bot-why')); }
 
 // Robots: the best tier they look after follows the factory level, never VI. Above II they keep a sample and never turn other food into one.
 { const g = boot(), s = g.state, get = g.get, one = ['rotten_beef', 'jerky_beef', 'monster_loin', 'pure_wagyu', 'ember_heart', 'rift_steak'], top = F.helper.upTo; g.mode('farm');
@@ -249,7 +254,7 @@ for (const x of [...F.levels, ...F.halls, ...F.helper.hire]) for (const id in x.
   }
   s.farmLv = 5; s.vault = { mutant_rat: 90, jerky_beef: 9 }; s.farm = [{ id: 'monster_loin', end: now - 1, n: 5, ms: 1, auto: true, own: 'monster_loin' }];
   g.robots(now); assert.equal(s.farm[0].id, 'monster_loin'); assert.equal(s.vault.monster_loin, 4, 'one of five goes back into the ground');
-  s.farm = [{ id: 'monster_loin', end: 0, auto: true, own: 'monster_loin' }]; s.vault = { mutant_rat: 90, jerky_beef: 9 }; g.robots(now); assert.equal(s.farm[0].id, 'blue_corn', 'no sample: corn'); assert.equal(s.farm[0].own, 'monster_loin'); assert.equal(s.vault.jerky_beef, 9);
+  s.farm = [{ id: 'monster_loin', end: 0, auto: true, own: 'monster_loin' }]; s.vault = { mutant_rat: 90, jerky_beef: 9 }; g.robots(now); assert(!s.farm[0].end, 'no sample: it waits'); assert.equal(s.farm[0].own, 'monster_loin'); assert.equal(s.vault.jerky_beef, 9);
   // An order that cannot be ready within the hour is not taken up.
   s.farm = [{ id: 'blue_corn', end: 0, auto: true, own: 'blue_corn' }]; s.vault = { mutant_rat: 90, ember_heart: 9, pure_wagyu: 9 }; s.farmOrder = { need: { ember_heart: 50, pure_wagyu: 2 }, got: {} }; g.robots(now); assert.equal(s.farm[0].id, 'pure_wagyu');
   // The list says who can be left to a robot, now or later, and can show only those.

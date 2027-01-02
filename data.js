@@ -1544,9 +1544,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       { kind: 'grow', lv: 4, gold: 1000000, cost: { j_circuit_board: 4, j_fiber: 6, j_steel_tray: 3 } },
       { kind: 'grow', lv: 5, gold: 3000000, cost: { j_glass_tube: 6, j_lens: 4, j_crystal_dish: 2 } }
     ],
-    // Robots harvest and plant on their own. They rest once `enough` pieces are in stock, times what the level yields.
+    // Robots harvest and plant on their own, as long as what the plot is for can start.
     // upTo: the best tier they look after, by factory level: one below the best the factory grows, so never red (VI).
-    helper: { upTo: [0, 1, 2, 3, 4], plots: 2, enough: 200, lv: 2, hire: [
+    helper: { upTo: [0, 1, 2, 3, 4], plots: 2, lv: 2, hire: [
       { gold: 1500, cost: { scrap_wire: 4, rust_plate: 4 } }, { gold: 6000, cost: { j_gear: 4, copper_coil: 4 } },
       { gold: 200000, cost: { j_servo: 4, j_circuit_board: 2, old_battery: 3 } }, { gold: 1500000, cost: { j_servo: 6, j_spark_plug: 4, j_power_cell: 4 } } ] },
     // Workshop, by tier of the product: pieces of the main and the second ingredient, pieces made. A product is made one factory level before it can be grown.

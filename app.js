@@ -10397,7 +10397,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The best tier robots look after goes up with the factory level, always one below the best the factory grows.
   const botTier = () => F.helper.upTo[(state.farmLv || 1) - 1];
-  const robotEnough = () => F.helper.enough * D.YIELD[(state.farmLv || 1) - 1];
   const robotGrows = id => D.ITEMS[id].tier <= botTier() && !D.growPlan(id)?.quick;
   // The factory level from which robots grow it, 0 for never.
   function botLevel(id) {
@@ -10459,7 +10458,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const spots = freeSlots(i).slice(0, slots), all = growSlots(id, times, spots.length);
       // The kitchen may have used some of it since the list was drawn: show what is possible now.
       if (all.block) { toast(slotsShort(id, all)); if (all.fits) drawFarm(); return; }
+      const helper = p?.auto;
       for (const j of spots) plantBatch(j, id, times, now);
+      // A helper cannot look after this food, so it leaves the plot: say so.
+      if (helper && !state.farm[i].auto) toast(_t`帮手管不了「${D.ITEMS[id].name}」，已经离开这块地`, true);
       popped.push(...spots.slice(1));
       if (cost) stock.scrap_wire -= cost;
       cue(cost ? 'upgrade' : 'make');
@@ -10607,10 +10609,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const gets = grown(get, lv);
     return { feed: swapPrice(gets), get: gets };
   }
-  // One line under an order for each thing it gives: what it is for, and how far the stock is.
+  // Under each thing an order gives: what it is for, and how far the stock is.
   function partNote(id) {
     const { list } = partUses(), use = list.find(u => partShort(u, id)) || list.find(([, cost]) => cost?.[id]), have = state.vault[id] || 0;
-    return `<small class="swap-use">${D.ITEMS[id].name}${_t('：')}${!use ? _t('暂时用不到') : `${use[0]} ${D.money(have)}/${D.money(use[1][id])}`}</small>`;
+    return !use ? _t('暂时用不到') : `${use[0]} ${D.money(have)}/${D.money(use[1][id])}`;
   }
   function refreshSwaps() {
     const day = swapDay(), s = state.swaps ||= { day: 0, list: [] };
@@ -10621,15 +10623,35 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!state.guide.done && !state.guide.n.swap && !s.list.length) s.list.push({ feed: 5, get: { scrap_wire: 5, rust_plate: 5 } });
     while (s.list.length < F.swap.base + (state.farmLv || 1)) s.list.push(newSwap(s.list));
   }
-  function doSwap(i) {
-    const o = state.swaps.list[i];
+  // Pays one order and stores what it gives. False when it is done already or the feed is short.
+  function paySwapOrder(o) {
     const paid = o && !o.done && takePieces(spareFood(), o.feed);
-    if (!paid) return;
+    if (!paid) return false;
     for (const [id, n] of Object.entries(paid)) state.vault[id] -= n;
     for (const [id, n] of Object.entries(o.get)) deliver(id, n);
     o.done = true; noteGuide('swap');
-    toast(Object.entries(o.get).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、')) + ' · ' + _t('已入库'), true); cue('loot');
+    return true;
+  }
+  // One message for all that came in: four kinds at most, so it stays short.
+  function swapNews(orders) {
+    const got = {};
+    for (const o of orders) for (const [id, n] of Object.entries(o.get)) got[id] = (got[id] || 0) + n;
+    const all = Object.entries(got);
+    toast(all.slice(0, 4).map(([id, n]) => itemIco(D.ITEMS[id]) + D.ITEMS[id].name + '×' + n).join(_t('、')) + (all.length > 4 ? '…' : '') + ' · ' + _t('已入库'), true); cue('loot');
     farmChanged();
+  }
+  function doSwap(i) {
+    const o = state.swaps.list[i];
+    if (paySwapOrder(o)) swapNews([o]);
+  }
+  // The orders the feed pays for all together: the cheapest first, so that as many as can be are done.
+  function swapsPayable() {
+    let left = feedStock();
+    return (state.swaps?.list || []).filter(o => !o.done).sort((a, b) => a.feed - b.feed).filter(o => o.feed <= left && (left -= o.feed, true));
+  }
+  function swapAll() {
+    const done = swapsPayable().filter(paySwapOrder);
+    if (done.length) swapNews(done);
   }
   function changeSwap(i) {
     const list = state.swaps.list;
@@ -10641,21 +10663,22 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Robots work by the real clock, also while the game is closed (the same hours as the diner, see D.AWAY).
   const autoPlots = () => farmPlots().filter(p => p.auto).length;
   // What a helper plants next, as [food, batches, why]: what the diner's order lacks, then what the player last chose there, with as many
-  // batches (fewer when short of samples or feed), then corn. It rests when the warehouse has enough.
+  // batches (fewer when short of samples or feed). When not even one batch can start, the plot stands empty and says what is missing.
   function robotChoice(p) {
-    const easy = id => D.growPlan(id) && robotGrows(id) && known(id), room = id => (state.vault[id] || 0) + onTheWay(id) < robotEnough();
-    const can = (id, n) => !growNeeds(id, n, true).block;
+    const easy = id => D.growPlan(id) && robotGrows(id) && known(id), can = (id, n) => !growNeeds(id, n, true).block;
     const want = Object.keys(state.farmOrder?.need || {}).filter(id => easy(id) && hourPieces(id) && orderLeft(id) > onTheWay(id)).sort((a, b) => orderLeft(b) - orderLeft(a)).find(id => can(id, 1));
     if (want) return [want, 1, 'order'];
-    if (p.own && room(p.own)) {
-      const times = bulkSizes(p.own).filter(n => n <= (p.ownN || 1)).reverse().find(n => can(p.own, n));
-      if (times) return [p.own, times, times < (p.ownN || 1) ? 'less' : 'own'];
-    }
-    if (room(F.free) && can(F.free, 1)) return [F.free, 1, p.own === F.free ? 'own' : 'corn'];
+    const times = p.own && bulkSizes(p.own).filter(n => n <= (p.ownN || 1)).reverse().find(n => can(p.own, n));
+    if (times) return [p.own, times, times < (p.ownN || 1) ? 'less' : 'own'];
   }
-  // What a plot of a helper says about itself.
+  // What a plot of a helper says about itself. 'corn': a batch from before v14.50, when a helper grew corn instead.
   const BOT_WHY = { order: _t('补订单'), own: _t('照设定'), less: _t('减批'), corn: _t('改种玉米') };
-  const botWhy = p => !p?.auto ? '' : p.end ? BOT_WHY[p.why || 'own'] : (state.vault[p.own] || 0) + onTheWay(p.own) >= robotEnough() ? _t('够了休息') : _t('缺料休息');
+  function idleWhy(id) {
+    if (!D.growPlan(id)) return _t('还没设作物');
+    const { block, lack } = growNeeds(id, 1, true);
+    return !block ? '' : lack === 'level' ? _t('未开放') : lack === 'feed' ? _t('缺养料') : lack === 'parents' ? _t('缺种源') : _t('缺样本');
+  }
+  const botWhy = p => !p?.auto ? '' : p.end ? BOT_WHY[p.why || 'own'] : idleWhy(p.own);
   function stepRobots(at) {
     let worked = false;
     farmPlots().forEach((p, i) => {
@@ -10903,7 +10926,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const have = state.farmHelpers || 0, next = F.helper.hire[have], lv = state.farmLv || 1, locked = lv < F.helper.lv;
     return farmHead(_t`帮手 ${have}/${F.helper.hire.length}`, _t('点一块正在生长的地，交给帮手照看。')) +
       '<div class="bot-steps" role="list" aria-label="' + _t('帮手能种的最高稀有度') + '">' + F.helper.upTo.map((t, i) => i + 1 < F.helper.lv ? '' : `<div role="listitem" class="${i + 1 === lv ? 'now' : i + 1 < lv ? 'past' : ''}"><small>${_t`工厂 Lv.${i + 1}`}</small>${D.rarity(t)}</div>`).join('') + '</div>' +
-      gains([[_t('正在照看'), _t`${autoPlots()}/${have * F.helper.plots} 块地`], [_t('先种什么'), _t('餐厅订单，再种你交代的')], [_t('种几批'), _t('订单 1 批，其余照你上次')], [_t('种到多少'), _t`仓库有 ${robotEnough()} 份就休息`], [_t('种不了时'), _t('减批数，再改种玉米')], [_t('III 级以上'), _t('要留 1 份样本')], [_t('离线时'), _t`再干 ${D.AWAY.maxHours} 小时`]].map(([a, b]) => [D.rarityText(a), b])) +
+      gains([[_t('正在照看'), _t`${autoPlots()}/${have * F.helper.plots} 块地`], [_t('先种什么'), _t('餐厅订单，再种你交代的')], [_t('种几批'), _t('订单 1 批，其余照你上次')], [_t('种不了时'), _t('先减批数，一批也不够就停')], [_t('III 级以上'), _t('要留 1 份样本')], [_t('离线时'), _t`再干 ${D.AWAY.maxHours} 小时`]].map(([a, b]) => [D.rarityText(a), b])) +
       (next ? partChips(next) + goKey('hireHelper', locked ? _t`工厂 Lv.${F.helper.lv} 解锁` : _t('请一位帮手'), !locked && canPay(next)) : '');
   }
   const NEW = ' <i class="new-tag">' + _t('新') + '</i>';
@@ -10922,7 +10945,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function orderSheet() {
     const tabs = [['rest', _t('餐厅订单')], ['swap', _t('交换订单')]], o = state.farmOrder;
-    let body;
+    let body, bar = '';
     if (orderTab === 'rest') {
       body = `<div class="order-clock"><span>${_t('厨房缺的材料，收好会自动送去')}</span><span>${_t('换新单')} <b id="orderClock">${formatMMSS(getMarketTimeLeft().leftSec)}</b></span></div>` +
         (o ? orderGroups().map((g, k, all) => (g.name ? `<b class="order-dish">${g.name}</b>` : '') + g.ids.map(id => {
@@ -10932,15 +10955,18 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             (left && D.growPlan(id) ? `<button class="pill-btn" id="order-${k}-${id}">${_t('去培育')}</button>` : '') + '</div>';
         }).join('')).join('') : '<p class="farm-found">' + _t('现在没有订单，厨房材料够用。') + '</p>');
     } else {
-      const have = feedStock(), crop = feedCrop();
-      body = '<p>' + _t('养料就是仓库里多余的 I、II 级食材，先用烂菜叶，菜单在用的不会动。订单不会过期。') + '</p>' + (state.swaps?.list || []).map((x, i) => {
-        const short = !x.done && have < x.feed, tag = short && crop ? 'button' : 'span';
-        const goods = Object.entries(x.get).map(([id, n]) => `<span>${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}</b><em>×${n}${!x.done && !state.discoveredItems.includes(id) ? NEW : ''}</em></span>`).join('');
-        return `<div class="farm-card ${x.done ? 'done' : ''}"><small>${_t('交出')}</small><div class="farm-parts swap-side swap-feed"><${tag} ${tag === 'button' ? `id="ask-${i}"` : ''} class="${short ? 'short' : ''}">${itemIco(D.ITEMS[F.scrap])}<b>${_t('养料')}</b><em>${x.done ? '×' + x.feed : have + '/' + x.feed}${tag === 'button' ? ' · ' + _t('去种') + ' ›' : ''}</em></${tag}></div><small>${_t('换到')}</small><div class="farm-parts swap-side">${goods}</div>` +
-          (x.done ? '<small class="swap-done">' + _t('已交换，明天补新单') + '</small>' : Object.keys(x.get).map(partNote).join('') + `<div class="swap-keys">${goKey('swap-' + i, _t('交换'), !short)}${goKey('reroll-' + i, _t('换一张'), true, 'plain')}</div>`) + '</div>';
+      const have = feedStock(), crop = feedCrop(), list = state.swaps?.list || [], all = swapsPayable(), leaf = itemIco(D.ITEMS[F.scrap]);
+      bar = `<div class="swap-all"><span>${leaf}${_t`养料 ${D.money(have)}`}</span>` + goKey('swapAll', all.length ? _t`一键全换 ${all.length} 张` + `<small>${_t`养料 ${D.money(all.reduce((n, x) => n + x.feed, 0))}`}</small>` : _t('一键全换'), all.length) + '</div>';
+      body = list.map((x, i) => {
+        const short = !x.done && have < x.feed, ask = short && crop;
+        const goods = Object.entries(x.get).map(([id, n]) => `<div class="swap-good">${itemIco(D.ITEMS[id])}<b>${D.ITEMS[id].name}${!x.done && !state.discoveredItems.includes(id) ? NEW : ''}</b><em>×${n}</em><small class="swap-use">${x.done ? '' : partNote(id)}</small></div>`).join('');
+        const price = `<small>${leaf}${x.done || !short ? x.feed : have + '/' + x.feed}</small>`;
+        return `<div class="farm-card swap-card ${x.done ? 'done' : ''}"><div class="swap-goods">${goods}</div><div class="swap-keys">` +
+          (x.done ? `<small class="swap-done">${_t('已交换，明天补新单')}</small>` :
+            goKey((ask ? 'ask-' : 'swap-') + i, (ask ? _t('去种') + ' ›' : _t('交换')) + price, !short || ask, ask ? 'short' : '') + goKey('reroll-' + i, _t('换一张'), true, 'plain')) + '</div></div>';
       }).join('');
     }
-    return farmHead(_t('订单需求')) + farmTabs(tabs, orderTab, 'orderTab-') + (orderTab === 'rest' && o ? farmTabs(ORDER_SORTS, orderSort, 'orderSort-', 'farm-sizes') : '') +
+    return farmHead(_t('订单需求')) + farmTabs(tabs, orderTab, 'orderTab-') + (orderTab === 'rest' && o ? farmTabs(ORDER_SORTS, orderSort, 'orderSort-', 'farm-sizes') : '') + bar +
       `<div class="farm-list" id="farmList">${body}</div>`;
   }
 
@@ -11011,10 +11037,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (orderTab === 'rest') {
         if (state.farmOrder) orderGroups().forEach((g, k) => { for (const id of g.ids) on(`order-${k}-${id}`, () => startOrder(id, orderLeft(id))); });
         for (const [t] of ORDER_SORTS) on('orderSort-' + t, () => { orderSort = t; drawFarm(); $('farmList').scrollTop = 0; });
-      } else state.swaps.list.forEach((x, k) => {
+      } else { on('swapAll', swapAll); state.swaps.list.forEach((x, k) => {
         on('swap-' + k, () => doSwap(k)); on('reroll-' + k, () => changeSwap(k));
         on('ask-' + k, () => { const crop = feedCrop(); if (crop) startOrder(crop, x.feed - feedStock()); });
-      });
+      }); }
       return;
     }
     const making = typeof i === 'string', slot = making ? Number(i.slice(1)) : i, p = (making ? farmMakers() : farmPlots())[slot], stock = state.vault;
