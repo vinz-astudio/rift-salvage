@@ -100,14 +100,15 @@
   // A chest or a ruin is seen before its ring or its first stop begins, as a trader and a foe are. One key, nothing to decide.
   const FINDS = {
     chest: { pic: () => D.chestPic('shut'), name: _t('找到了宝箱！'), say: _t('上了锁，撬开就是你的'), key: _t('撬锁') },
-    ruin: { pic: () => D.bookPic('r_search'), name: _t('找到了遗迹！'), say: _t('一站一站往里走，中途可以收队'), key: _t('进去看看') }
+    // A ruin has no picture of its own: the card shows what its stops look like inside (EVENTS in adventure.js).
+    ruin: { pic: () => ['search', 'fish', 'pickLock', 'gather', 'duel'].map(id => D.bookPic('r_' + id)).join(''), name: _t('找到了遗迹！'), say: _t('里面会随机碰到这些，中途可以收队'), key: _t('进去看看') }
   };
   function showFound(hole) {
     const find = FINDS[hole.portalType], step = hole.quest && QU.stepOf(state, hole.quest), box = $('stageBox');
     radarDrive = { id: hole.id, found: true };
     lockedHoleId = hole.id;
     box.classList.remove('ar-bottom-dock');
-    box.innerHTML = `<div class="exp-event found-card" style="--rc:${ECHOES[hole.portalType].color}"><div class="exp-icon">${find.pic()}</div><strong>${find.name}</strong><small>Lv.${hole.level}</small>${step ? `<div class="radar-quest">${questFace(questGiver(hole.quest), 34)}<span><b>${_t('委托')} · ${questTitle(hole.quest)}</b>${QU.t(step.see)}</span></div>` : ''}<div>${find.say}</div><button class="pill-btn amber" id="btnFound">${find.key}</button></div>`;
+    box.innerHTML = `<div class="exp-event found-card ${hole.portalType}" style="--rc:${ECHOES[hole.portalType].color}"><div class="exp-icon">${find.pic()}</div><strong>${find.name}</strong><small>Lv.${hole.level}</small>${step ? `<div class="radar-quest">${questFace(questGiver(hole.quest), 34)}<span><b>${_t('委托')} · ${questTitle(hole.quest)}</b>${QU.t(step.see)}</span></div>` : ''}<div>${find.say}</div><button class="pill-btn amber" id="btnFound">${find.key}</button></div>`;
     $('btnFound').onclick = $('btnExploreHole').onclick = () => {
       if (radarDrive?.id !== hole.id || !radarDrive.found || mode !== 'holes') return;
       stopDrive();

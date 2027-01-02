@@ -2692,14 +2692,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A chest or a ruin is seen before its ring or its first stop begins, as a trader and a foe are. One key, nothing to decide.
   const FINDS = {
     chest: { pic: () => D.chestPic('shut'), name: _t('找到了宝箱！'), say: _t('上了锁，撬开就是你的'), key: _t('撬锁') },
-    ruin: { pic: () => D.bookPic('r_search'), name: _t('找到了遗迹！'), say: _t('一站一站往里走，中途可以收队'), key: _t('进去看看') }
+    // A ruin has no picture of its own: the card shows what its stops look like inside (EVENTS in adventure.js).
+    ruin: { pic: () => ['search', 'fish', 'pickLock', 'gather', 'duel'].map(id => D.bookPic('r_' + id)).join(''), name: _t('找到了遗迹！'), say: _t('里面会随机碰到这些，中途可以收队'), key: _t('进去看看') }
   };
   function showFound(hole) {
     const find = FINDS[hole.portalType], step = hole.quest && QU.stepOf(state, hole.quest), box = $('stageBox');
     radarDrive = { id: hole.id, found: true };
     lockedHoleId = hole.id;
     box.classList.remove('ar-bottom-dock');
-    box.innerHTML = `<div class="exp-event found-card" style="--rc:${ECHOES[hole.portalType].color}"><div class="exp-icon">${find.pic()}</div><strong>${find.name}</strong><small>Lv.${hole.level}</small>${step ? `<div class="radar-quest">${questFace(questGiver(hole.quest), 34)}<span><b>${_t('委托')} · ${questTitle(hole.quest)}</b>${QU.t(step.see)}</span></div>` : ''}<div>${find.say}</div><button class="pill-btn amber" id="btnFound">${find.key}</button></div>`;
+    box.innerHTML = `<div class="exp-event found-card ${hole.portalType}" style="--rc:${ECHOES[hole.portalType].color}"><div class="exp-icon">${find.pic()}</div><strong>${find.name}</strong><small>Lv.${hole.level}</small>${step ? `<div class="radar-quest">${questFace(questGiver(hole.quest), 34)}<span><b>${_t('委托')} · ${questTitle(hole.quest)}</b>${QU.t(step.see)}</span></div>` : ''}<div>${find.say}</div><button class="pill-btn amber" id="btnFound">${find.key}</button></div>`;
     $('btnFound').onclick = $('btnExploreHole').onclick = () => {
       if (radarDrive?.id !== hole.id || !radarDrive.found || mode !== 'holes') return;
       stopDrive();
@@ -9483,7 +9484,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const wall = f.id.startsWith('w_'), out = f.id.startsWith('o_'), buy = wall || out, n = stockOf(f.id), ok = buy ? canBuy(f) : canCraft(f);
     const placed = wall ? state.walls.items.filter(x => x.id === f.id).length : [...state.layout, ...state.front.items].filter(x => x.id === f.id).length;
     // The gold is on the key; the card keeps the materials, with what is there and what is needed.
-    const ready = n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare && !f.prize;   // a prize piece (D.WALL_ITEMS) has no price and no buy key
+    // A piece that stands in the diner and is picked there is stored with this key; only one picked from the list is placed.
+    const held = draft?.id === f.id, ready = !held && n && !$('buildPanel').classList.contains('up'), fee = buy ? f.cost : craftGold(f), mats = !f.rare && !f.prize;   // a prize piece (D.WALL_ITEMS) has no price and no buy key
     const getKey = f.rare || f.prize ? '' : `<button class="pill-btn amber" id="buildGet" ${ok ? '' : 'disabled'}><span>${_t('制作')}</span>${fee ? `<span class="key-cost">${COIN}${D.money(fee)}</span>` : ''}</button>`;
     // Two rows: the picture and the words, then the materials: picture, name and count. The keys stand on the right.
     const chips = mats ? `<span class="tray-cost">${Object.entries(f.craftCost).map(([k, need]) => `<span title="${D.ITEMS[k].name}" class="${(state.vault[k] || 0) >= need ? '' : 'short'}">${itemIco(D.ITEMS[k])}<span>${D.ITEMS[k].name}</span><b>${state.vault[k] || 0}/${need}</b></span>`).join('')}${planned(f) ? `<span title="${_t('已有图纸，不用金币')}">${planPic()}</span>` : ''}</span>` : '';
@@ -9491,8 +9493,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const pic = !ready && FURN_BOX[f.id] ? furnPicHtml(f.id, chips ? 52 : 76, chips ? 50 : 82, '1px') : buildPic(f);
     const wallDesc = _t`占 ${f.wide} 段墙` + (f.darkLure ? _t` · 暗黑客 +${Math.round(f.darkLure * 100)}%` : '') + (f.darkDrain ? _t` · 耐心消耗 +${Math.round(f.darkDrain * 100)}%` : '');
     tray.innerHTML = `<div class="tray-card ${ready ? 'ready' : chips ? 'mats' : ''}" data-tray="${f.id}">${ready ? pic : `<span class="tray-pic ${FURN_BOX[f.id] ? '' : 'small'}">${pic}</span>`}<div class="tray-text"><div class="tray-head"><b>${f.name}</b>${n ? `<i class="tray-have" title="${_t`可放 ${n}`}">×${n}</i>` : ''}${count}</div><span class="tray-desc">${wall ? wallDesc : out ? f.desc : f.bonusText}</span>${
-      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button></div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
-    if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
+      ready ? `<em>${_t('按住这张卡片，拖进餐厅')}</em>` : ''}</div>${ready ? '' : `${chips}<div class="tray-keys">${getKey}${held ? `<button class="pill-btn ok" id="buildStore">${_t('收回')}</button>` : `<button class="pill-btn ok" id="buildPlace" ${n ? '' : 'disabled'}>${_t('摆放')}</button>`}</div>`}</div><button class="tray-close" id="trayClose" aria-label="${_t('关上')}">✕</button>`;
+    if (held) $('buildStore').onclick = () => storeDraft();
+    else if (!ready) $('buildPlace').onclick = () => { if (stockOf(f.id)) liftSheet(false); };
     if (!ready && !f.rare && !f.prize) $('buildGet').onclick = () => { const get = () => { if (out ? buyOutdoorItem(f) : wall ? buyWallItem(f) : craftFurniture(f)) renderBuild(); }; if (!ok) get(); else mayUse(f.craftCost, get); };
     $('trayClose').onclick = deselect;
     // A long description takes smaller print, so no word of it is cut.

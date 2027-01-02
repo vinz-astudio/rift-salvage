@@ -4320,7 +4320,7 @@ html.wide #app.visiting .drawer { filter:brightness(.4); pointer-events:none; }
 .ar-view.radar :is(.ar-hole-layer,.ar-lens-hud,.scan-pulse,.vignette,#camVideo,#cameraSurface) { display:none !important; }
 .primary-scan-pad[hidden], .ar-view:is(.driving,.found) :is(#specialScans,.tap-pad) { display:none; }
 .found-card { width:min(100%,290px); border-color:var(--rc); gap:8px; } .found-card strong { color:var(--rc); font-size:22px; } .found-card small { color:var(--muted); font-size:14px; font-weight:800; } .found-card .pill-btn { min-height:48px; font-size:17px; }
-.found-card .exp-icon { font-size:96px; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); } .found-card .exp-icon .kit { font-size:1em; } .found-card .exp-icon .game-sprite { --icon:120px; }
+.found-card .exp-icon { font-size:96px; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); } .found-card .exp-icon .kit { font-size:1em; } .found-card.ruin .exp-icon { display:flex; flex-wrap:wrap; justify-content:center; gap:2px 12px; font-size:70px; } .found-card .exp-icon .game-sprite { --icon:120px; }
 .ar-view.radar:not(.echoes) .ar-action-row { grid-template-columns:minmax(0,190px); justify-content:center; }
 /* On the way: the land comes closer and the wagon shakes a little. */
 .ar-view.driving .radar-land { animation:radarDrive 1.7s .26s cubic-bezier(.45,0,.9,.6) forwards; }
