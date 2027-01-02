@@ -85,7 +85,7 @@ s.layout.push(at('f_cactus', 1, 0, 0, 10)); assert(!G.cashierOk(0, 0, 2, s.layou
 { const L = () => G.getLayoutBonuses(), near = (x, y, m) => assert(Math.abs(x - y) < 1e-9, m + ': ' + x + ' vs ' + y);
   s.layout = [{ ...ct }]; const none = L(), bare = G.decorSum();
   s.layout = [{ ...ct }, at('f_rug_hide', 0, 2, 0, 2)]; const one = L(), decor = G.decorSum();
-  near(one.patienceBonus - none.patienceBonus, def('f_rug_hide').patienceBonus, 'one rug'); assert.equal(G.decorSum() - bare, def('f_rug_hide').repBonus, 'one rug, decoration');
+  near(one.patienceBonus - none.patienceBonus, def('f_rug_hide').patienceBonus, 'one rug'); assert.equal(G.decorSum() - bare, 3, 'one rug, decoration');
   s.layout.push(at('f_rug_hide', 4, 2, 0, 3)); const two = L();
   near(two.patienceBonus, one.patienceBonus, 'a second copy adds nothing'); assert.equal(G.decorSum(), decor, 'nor decoration');
   s.layout.push(at('f_carpet_rug', 6, 2, 0, 4)); near(L().patienceBonus - two.patienceBonus, carpet.patienceBonus, 'another design adds');

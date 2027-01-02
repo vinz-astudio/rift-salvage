@@ -38,15 +38,19 @@ const times = (n, f) => { for (let i = 0; i < n; i++) f(i); };
   assert.deepEqual([0, 4000, 1e5].map(r => +F.patience(r).toFixed(2)), [1, 1.6, 2]);
   for (const k of ['served', 'change', 'slip', 'best', 'even', 'up', 'down', 'stars', 'perMinute']) assert(!(k in F), 'gone: ' + k);
 }
-{ // Decor: each kind of furniture in the diner once, and the front; half the sum, 20 at most.
-  reset({ layout: [{ id: 'f_rust_cat', x: 0, y: 0 }, { id: 'f_rust_cat', x: 1, y: 0 }, { id: 'f_scrap_table', x: 2, y: 2 }] });
-  assert.equal(g.decor(), 5, 'the same piece twice counts once'); assert.equal(g.readRating().decor, 2.5);
-  const was = s.front.styleId; s.front.styleId = 'neon'; assert.equal(g.decor(), 8, 'the front counts'); s.front.styleId = was;
-  s.layout = [{ id: 'f_dark_candles', x: 0, y: 0 }, { id: 'f_dark_candles', x: 1, y: 0 }, { id: 'f_abyss_altar', x: 2, y: 0 }];
-  assert.equal(g.decor(), 5, 'dark indoor furniture counts once per kind');
-  s.layout = D.FURNITURE.filter(f => f.repBonus).map(f => ({ id: f.id, x: 0, y: 0 })); assert(g.decor() > 40); assert.equal(g.readRating().decor, 20);
-  assert(D.FURNITURE.find(f => f.id === 'f_rust_cat').bonusText.includes('装潢 +5'));
-}
+{ // Decor: 3 for each different piece, indoors, on the street or on the wall, at most so many of a category; the front counts once. Half the sum, 20 at most.
+  const style = s.front.styleId;
+  s.walls.items = []; s.front.items = []; s.front.styleId = 'wood';
+  reset({ layout: [{ id: 'f_rust_cat', x: 0, y: 0 }, { id: 'f_rust_cat', x: 1, y: 0 }, { id: 'f_scrap_table', x: 2, y: 2 }, { id: 'f_counter', x: 5, y: 0 }] });
+  assert.equal(g.decor(), 6, 'the same piece twice counts once, the counter not at all'); assert.equal(g.readRating().decor, 3);
+  s.front.styleId = 'neon'; assert.equal(g.decor(), 9, 'a front other than the plain one counts'); s.front.styleId = 'wood';
+  s.front.items = [{ id: 'o_toxic_sign', x: 5, y: 0 }, { id: 'f_rust_cat', x: 5, y: 1 }]; assert.equal(g.decor(), 9, 'street pieces count, once with those inside'); s.front.items = [];
+  s.walls.items = [{ id: 'w_window', side: 'R', slot: 0 }, { id: 'w_porthole', side: 'R', slot: 2 }, { id: 'w_chef', side: 'L', slot: 0 }, { id: 'w_warning_tape', side: 'L', slot: 1 }];
+  assert.equal(g.decor(), 12, 'wall pieces count, dark ones too, windows do not'); s.walls.items = [];
+  s.layout = D.FURNITURE.filter(f => f.cat === 'table').map(f => ({ id: f.id, x: 0, y: 0 })); assert.equal(g.decor(), D.DECOR.each * D.DECOR.max.table, 'a category has its most');
+  s.layout = D.FURNITURE.map(f => ({ id: f.id, x: 0, y: 0 })); assert(g.decor() > 40); assert.equal(g.readRating().decor, 20);
+  s.front.styleId = style;
+}   // the walls and the street stay empty for the numbers below
 { // A new game moves from its first guest; a rise stops at the deserved reputation.
   assert.equal(fresh, J(['', 0]), 'a new game has no guests and nothing to hold');
   reset({ rep: 20 }); g.rate(6, 1); assert(s.rep > 20, 'up from the first guest: ' + s.rep); assert.equal(s.ratings, F.mark(6, 1));
@@ -85,13 +89,14 @@ const times = (n, f) => { for (let i = 0; i < n; i++) f(i); };
   o.info(); const html = o.get('dinerInfo').innerHTML; assert(html.includes('评分 <b>0</b> / 100') && html.includes('名声在下降，最多每天 5%') && html.includes('菜或装潢不够好'), html);
 }
 { // A duel moves reputation at once and outside the allowance; afterwards the rating brings lost points back and takes won ones off again.
-  reset({ rep: 4000, ratings: F.mark(5, .5).repeat(300) });   // 43 + 15 + 2 = 60 with the jukebox (decor 2): deserves 4000
-  s.layout = [{ id: 'f_jukebox', x: 0, y: 0 }, { id: 'f_iron_booth', x: 1, y: 0 }]; assert.equal(F.deserved(g.readRating().score), 4000);
+  reset({ rep: 4000, ratings: F.mark(5, .5).repeat(300) });   // 43 + 15 + 3 = 61 with two pieces (decor 6)
+  s.layout = [{ id: 'f_jukebox', x: 0, y: 0 }, { id: 'f_iron_booth', x: 1, y: 0 }]; const due = F.deserved(g.readRating().score);
+  s.rep = due;
   g.rate(5, .5); const lost = J(s.fameDay);
   assert.equal(g.stake(-200), -200); assert.equal(J(s.fameDay), lost, 'a duel is outside the allowance');
-  times(8000, () => g.rate(5, .5)); assert(s.rep > 3950 && s.rep <= 4000, 'lost points come back: ' + s.rep);
-  s.rep = 4000; s.fameDay = null; assert.equal(g.stake(200), 200);
-  times(8000, () => g.rate(5, .5)); assert(s.rep < 4050 && s.rep >= 4000, 'won points fade: ' + s.rep);
+  times(8000, () => g.rate(5, .5)); assert(s.rep > due - 60 && s.rep <= due, 'lost points come back: ' + s.rep);
+  s.rep = due; s.fameDay = null; assert.equal(g.stake(200), 200);
+  times(8000, () => g.rate(5, .5)); assert(s.rep < due + 60 && s.rep >= due, 'won points fade: ' + s.rep);
 }
 { // The rating survives a reload; broken values are repaired, the old minute limit is dropped.
   reset({ rep: 3000, ratings: F.mark(3, 1).repeat(120) + F.mark(null, 0).repeat(5), rateHold: 7, fameDay: { day: '2027-03-09', base: 2900, lost: 12 } });

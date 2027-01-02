@@ -69,7 +69,7 @@
     const i = D.WALL_ITEMS.indexOf(f);
     return `<span aria-hidden="true" class="game-sprite wallart${f.id === 'w_puffer' ? ' soft' : ''}" style="--pos:${i % 4 * 100 / 3}% ${Math.floor(i / 4) * 100 / 3}%"></span>`;   // art/wallart.png: 4 columns, 4 rows, cells of 200
   };
-  function renderWallLooks(root, redraw) {
+  function renderWallLooks(root, redraw, head = '') {
     const w = state.walls, has = x => !x.cost || w.owned.includes(x.id);
     const floors = D.FLOOR_STYLES || [];
     const hasFloor = f => !f.price || (state.ownedFloors || ['checker']).includes(f.id);
@@ -84,7 +84,7 @@
     const group = (key, title, list) => `<div class="sub-head">${title}</div><div class="wall-choices">${seen(key, list).map(x => lookWait(key, x.id) ? shutKey(key, x, key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : '') : `
       <button class="${w[key] === x.id ? 'on' : ''}" aria-pressed="${w[key] === x.id}" data-wkey="${key}" data-wid="${x.id}" ${has(x) || state.gold >= x.cost ? '' : 'disabled'}>
         ${key === 'color' && x.color ? `<i class="wall-swatch" style="background:${x.color}"></i>` : ''}${x.name}<small>${w[key] === x.id ? _t('使用中') : has(x) ? _t('已拥有') : COIN + D.money(x.cost)}</small></button>`).join('')}</div>`;
-    root.innerHTML = floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS)
+    root.innerHTML = head + floorGroup + group('base', _t('墙面材质'), D.WALL_BASES) + group('paper', _t('壁纸（贴在材质上半部）'), D.WALL_PAPERS) + group('color', _t('颜色（有壁纸时染壁纸）'), D.WALL_COLORS)
       + (later ? `<p class="build-more">${_t`还有 ${later} 件，扩建后开放`}</p>` : '');
     root.querySelectorAll('[data-flrid]').forEach(b => {
       b.onclick = () => {

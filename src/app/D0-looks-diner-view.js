@@ -69,7 +69,7 @@
       restRenderer = P.createRestaurantRenderer($('restCanvas'), () => visitScene || ({
         editMode,
         layout: draft?.kind === 'floor' ? [...state.layout.filter(n => n !== draft.from), { ...draft, uid: 'draft' }] : draft?.kind === 'outdoor' ? state.layout.filter(n => n !== draft.from) : state.layout,
-        aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind === 'door' ? 'outdoor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'front' ? 'outdoor' : buildTab === 'look' ? '' : 'floor',
+        aim: draft ? (draft.kind === 'post' ? 'floor' : draft.kind === 'door' ? 'outdoor' : draft.kind) : buildTab === 'wall' ? 'wall' : buildTab === 'front' ? 'outdoor' : buildTab === 'look' ? (D.WALL_ITEMS.some(x => x.window && x.id === buildPick) ? 'wall' : '') : 'floor',
         draft: draft && { both: isOutdoorFurn(draft.id), kind: draft.kind, role: draft.role, x: draft.x, y: draft.y, id: draft.id, rot: draft.rot, side: draft.side, slot: draft.slot, ok: draftFits() },
         posts: draft?.kind === 'post' ? { ...visiblePosts(), [draft.role]: { x: draft.x, y: draft.y, rot: draft.rot || 0 } } : visiblePosts(),
         floor: D.FLOORS[state.floor],

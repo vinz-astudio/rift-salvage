@@ -154,8 +154,8 @@
         ? build('', '', '', _t('长按一件家具，拖到地毯上')) : build('rug', _t('地毯'), '#buildBody [data-card]:not(:disabled)', _t('选一张材料够的地毯，铺进餐厅')))()]
     ], [
       ['tables', _t('店里摆 5 张餐桌'), _t('桌子越多，同时用餐的客人越多。要留走道。'), tables, 5, build('table', _t('餐桌'), '#buildBody [data-card]:not(:disabled)', _t('摆桌子，放不下时先扩建店面'))],
-      ['hang', _t('摆 1 件挂饰或店外摆设'), _t('挂饰在「窗与挂饰」，店外摆设在「摆设」。店外摆设能招来更多客人。'), () => n('hang') + n('outdoor'), 1, () => build(has('[data-build="wall"].active') ? 'wall' : 'decor', _t('摆设'), has('[data-build="wall"].active') ? '#buildBody [data-card]:not(:disabled)' : D.OUTDOOR_ITEMS.map(x => `#buildBody [data-card="${x.id}"]:not(:disabled)`).join(), _t('选一件挂饰，或标着「招客」的店外摆设'))()],
-      ['dark', _t('摆 1 件暗黑招客摆设'), _t('带「暗黑客」的摆设能提高暗黑食客上门率，但会加快客人耐心消耗且不加装潢分。'), () => n('place_dark'), 1, build('decor', _t('摆设'), '#buildBody [data-card]:not(:disabled)', _t('选一件带「暗黑客」的摆设放进餐厅'))]
+      ['hang', _t('摆 1 件挂饰或店外摆设'), _t('挂饰在「墙饰」，店外摆设在「摆设」。店外摆设能招来更多客人。'), () => n('hang') + n('outdoor'), 1, () => build(has('[data-build="wall"].active') ? 'wall' : 'decor', _t('摆设'), has('[data-build="wall"].active') ? '#buildBody [data-card]:not(:disabled)' : D.OUTDOOR_ITEMS.map(x => `#buildBody [data-card="${x.id}"]:not(:disabled)`).join(), _t('选一件挂饰，或标着「招客」的店外摆设'))()],
+      ['dark', _t('摆 1 件暗黑招客摆设'), _t('带「暗黑客」的摆设能提高暗黑食客上门率，但会加快客人耐心消耗。'), () => n('place_dark'), 1, build('decor', _t('摆设'), '#buildBody [data-card]:not(:disabled)', _t('选一件带「暗黑客」的摆设放进餐厅'))]
     ]] },
     { id: 'farm', title: _t('培育工厂'), art: 'reap', pack: { scrap_wire: 6, copper_coil: 3, old_battery: 2 }, levels: [[
       ['plant', _t('种下 2 批作物'), _t('点空地，选一样食材。土豆、豆芽、小银鱼和午餐肉只要 15 秒。'), () => n('plant'), 2, () => Q.toSow('rust_potato')],
