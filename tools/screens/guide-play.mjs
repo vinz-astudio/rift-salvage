@@ -1,6 +1,6 @@
 // Plays the main quest as a new player would, in the Chrome of cdp.mjs: presses what the light is on, reads every talk, claims every reward.
 // node tools/screens/guide-play.mjs <outDir> [zh|en] [390x844] [sets in the order of the levels that open them, e.g. 0321: opening, factory, expedition, staff]
-// It starts serve.mjs itself. tools/check.mjs runs it before every merge.
+// It starts serve.mjs itself. Only a full run (tools/check.mjs --full) includes it; run it by name when your change touches what it plays.
 // Helped along, so it ends in minutes: fights are won at once, gold is given where a step waits for it, crops ripen in seconds.
 // It fails when a target is cut off, when the light is not on what a press would hit, or when the quest stops.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { open, sleep, discard } from './cdp.mjs';

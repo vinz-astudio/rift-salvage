@@ -1,7 +1,7 @@
 // Everything that opens must stay open: opens each page, sheet and fold with a real touch, then watches it for WATCH ms while the diner is
 // busy (its pages are drawn again every second). Prints one line for each; exit code 1 when anything shut by itself or never opened.
 // node tools/screens/stay-open.mjs [outDir] [zh|en] [url]
-// Without a url it starts serve.mjs itself. tools/check.mjs runs it before every merge.
+// Without a url it starts serve.mjs itself. Only a full run (tools/check.mjs --full) includes it; run it by name when your change touches what it plays.
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url'; import { open, sleep, discard } from './cdp.mjs';
 const [out = fs.mkdtempSync(path.join(os.tmpdir(), 'rift-open-')), lang = 'zh', given] = process.argv.slice(2), WATCH = 3500;
 const here = path.dirname(fileURLToPath(import.meta.url)), port = 8200 + process.pid % 800, url = given || `http://127.0.0.1:${port}/`;

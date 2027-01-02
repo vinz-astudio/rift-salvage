@@ -4,10 +4,16 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+# A newer push to the same pull request ends the older run.
+concurrency:
+  group: check-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   check:
+    # A merged pull request was checked before the merge; only what is pushed straight to main is checked here.
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Merge pull request')
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -29,5 +35,5 @@ jobs:
           elif [ "$EVENT_NAME" = "push" ] && [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
             CHROME=$(which google-chrome) node tools/check.mjs --focus --base="$BEFORE_SHA"
           else
-            CHROME=$(which google-chrome) node tools/check.mjs
+            CHROME=$(which google-chrome) node tools/check.mjs --full
           fi
