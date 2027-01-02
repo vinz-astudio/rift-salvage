@@ -92,8 +92,8 @@
   function readyRadar() {
     if (radarArt || typeof Image === 'undefined') return;
     const done = () => { if (radarReady) return; radarReady = true; paintRadar(); };
-    radarArt = ['device', 'cockpit', 'scene'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
-    Promise.resolve(radarArt[0].decode?.()).then(done, done);
+    radarArt = ['device', 'plate', 'cockpit', 'scene'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
+    Promise.all(radarArt.slice(0, 2).map(img => img.decode?.())).then(done, done);
     setTimeout(done, 2500);                                                 // a bad connection does not hold the scan for ever
     $('radarKit').innerHTML = '<div class="radar-hold"><div class="radar-set" id="radarBody"></div></div>';
   }

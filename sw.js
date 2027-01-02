@@ -42,7 +42,7 @@ const PRECACHE_URLS = [
   './art/plate.jpg',
   './art/radar-scene.webp',
   './art/radar-cockpit.webp',
-  './art/radar-device.webp',
+  './art/radar-device.webp', './art/radar-plate.webp',
   './art/greenhouse.webp',
   './art/hall.webp',
   './art/growth.webp',
