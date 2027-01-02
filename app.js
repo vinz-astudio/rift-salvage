@@ -2654,6 +2654,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   // The batch without a pick, or with the one that is picked: the big key says where it goes.
   function radarReadout(hole) {
+    if (radarDrive?.found) return showFound(riftHoles.find(h => h.id === radarDrive.id));      // back from another page: the find still waits
     const key = $('btnExploreHole'), box = $('stageBox');
     box.classList.remove('ar-bottom-dock'); box.innerHTML = '';
     lockedHoleId = hole?.id || null;
@@ -2674,10 +2675,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!hole || radarDrive || mode !== 'holes') return;
     cue('scan'); impact([20, 20, 35]);
     const arrive = () => {
-      if (radarDrive?.id !== id) return;
+      if (radarDrive?.id !== id || radarDrive.found) return;
       stopDrive();
       radarSpot++;
-      if (mode === 'holes' && mainMode === 'ar' && !windowUp()) enterRiftHole(id);
+      if (mode === 'holes' && mainMode === 'ar' && !windowUp()) FINDS[hole.portalType] ? showFound(hole) : enterRiftHole(id);
       else if (mode === 'holes') radarReadout(hole);                        // the player went elsewhere meanwhile: the set waits with the pick
       paintRadar();
     };
@@ -2686,6 +2687,27 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     key.textContent = _t('跳过'); key.onclick = arrive;
     $('stageBox').classList.add('ar-bottom-dock');
     $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${step ? `${questFace(questGiver(hole.quest), 24)}${_t('委托')} · ${questTitle(hole.quest)}` : _t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
+    paintRadar();
+  }
+  // A chest or a ruin is seen before its ring or its first stop begins, as a trader and a foe are. One key, nothing to decide.
+  const FINDS = {
+    chest: { pic: () => D.chestPic('shut'), name: _t('找到了宝箱！'), say: _t('上了锁，撬开就是你的'), key: _t('撬锁') },
+    ruin: { pic: () => D.bookPic('r_search'), name: _t('找到了遗迹！'), say: _t('一站一站往里走，中途可以收队'), key: _t('进去看看') }
+  };
+  function showFound(hole) {
+    const find = FINDS[hole.portalType], step = hole.quest && QU.stepOf(state, hole.quest), box = $('stageBox');
+    radarDrive = { id: hole.id, found: true };
+    lockedHoleId = hole.id;
+    box.classList.remove('ar-bottom-dock');
+    box.innerHTML = `<div class="exp-event found-card" style="--rc:${ECHOES[hole.portalType].color}"><div class="exp-icon">${find.pic()}</div><strong>${find.name}</strong><small>Lv.${hole.level}</small>${step ? `<div class="radar-quest">${questFace(questGiver(hole.quest), 34)}<span><b>${_t('委托')} · ${questTitle(hole.quest)}</b>${QU.t(step.see)}</span></div>` : ''}<div>${find.say}</div><button class="pill-btn amber" id="btnFound">${find.key}</button></div>`;
+    $('btnFound').onclick = $('btnExploreHole').onclick = () => {
+      if (radarDrive?.id !== hole.id || !radarDrive.found || mode !== 'holes') return;
+      stopDrive();
+      box.innerHTML = '';
+      enterRiftHole(hole.id);
+      paintRadar();
+    };
+    cue('upgrade'); impact([20, 30, 40]);
     paintRadar();
   }
   // The way is changed on the card before departing and in the settings, also in the middle of a trip: the batch at hand stays.
@@ -2736,14 +2758,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('cruiseRadarText').hidden = !on;
       PICK.fill($('cruiseWayKey'), radarWays(), on ? 'radar' : 'ar', _t('探索方式'));
     }
-    $('btnExploreHole').hidden = on && !echoes;
+    $('btnExploreHole').hidden = on && (!echoes || !!radarDrive?.found);
     $('mainScanPad').hidden = echoes && !!radarDrive;
     if (on) { $('btnRetryCam').classList.add('hidden'); $('btnRetryCam').style.display = 'none'; }
     if (!on) return;
     readyRadar();
     scanAgain();
     view.classList.toggle('echoes', echoes && !radarDrive && radarReady);
-    view.classList.toggle('driving', echoes && !!radarDrive);
+    view.classList.toggle('driving', echoes && !!radarDrive && !radarDrive.found);
+    view.classList.toggle('found', echoes && !!radarDrive?.found);
     view.classList.toggle('turned', Math.floor(radarSpot / LANDS.length) % 2 === 1);
     showLand();
     const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
@@ -2793,6 +2816,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const at = riftHoles.findIndex(h => h.id === lockedHoleId), n = riftHoles.length;
       cue('tap'); radarReadout(riftHoles[at < 0 ? (step > 0 ? 0 : n - 1) : (at + step + n) % n]);
     } else if (/^(Numpad)?Enter$/.test(e.code) && mode === 'holes') $('btnExploreHole').onclick?.();
+    else if (e.code === 'Space' && radarDrive?.found) $('btnExploreHole').onclick?.();
     else if (e.code === 'Space' && !radarDrive) runScan();
     else return;
     e.preventDefault();
@@ -3582,18 +3606,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     $('ringChest')?.animate?.([{ transform: 'none' }, { transform: `rotate(-${a}deg) scale(1.06)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .6 }, { transform: 'none' }], strong ? 240 : 150);
   }
   // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
-  function showIntro(big, small) {
+  function showIntro(big, small, pic) {
     const el = $('ringIntro');
     if (!el) return;
     // A full-width ！ has its ink on the left of a wide box and pushes the word off centre: the word stands alone.
-    el.innerHTML = big ? `<b>${String(big).replace(/！$/, '')}</b><small>${small}</small>` : '';
+    el.innerHTML = big ? `${pic || ''}<b>${String(big).replace(/！$/, '')}</b><small>${small}</small>` : '';
     el.hidden = !big;
   }
   function tickIntro(target, elapsed) {
     target.intro -= Math.min(250, elapsed);                    // back from a locked phone: no second is skipped
     const left = Math.ceil(target.intro / 1000);
     if (target.intro > 0) {
-      if (left !== target.count) { target.count = left; showIntro(left, target.boss?.tip || _t('准备')); cue('tap'); }
+      // A find shows what it is from the first second: its picture over the number, its name under it.
+      if (left !== target.count) { target.count = left; showIntro(left, target.boss?.tip || (target.def ? D.rarity(target.tInfo.id) + target.def.name : _t('准备')), target.def && itemArtHtml(target.def)); cue('tap'); }
       return;
     }
     showIntro(''); cue('upgrade');

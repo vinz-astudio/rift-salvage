@@ -2301,6 +2301,7 @@ html[lang="en"] .route-card b { font-size:clamp(16px,5 * var(--vw),23px); }
 .ring-intro[hidden] { display:none; }
 .ring-intro b { font-size:calc(var(--ring)*.27); line-height:1; font-weight:900; text-shadow:0 0 14px #ff9d3b; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); }
 .ring-intro b { margin-bottom:.08em; }
+.ring-intro .item-art { font-size:calc(var(--ring)*.27); } .ring-intro .item-art + b { order:1; margin:0; font-size:calc(var(--ring)*.13); } .ring-intro .item-art ~ small { max-width:88%; font-size:max(14px,calc(var(--ring)*.062)); line-height:1.25; }
 .rushing .ring-intro b { font-size:calc(var(--ring)*.125); white-space:nowrap; }
 .ring-intro small { font-size:max(12px,calc(var(--ring)*.055)); font-weight:900; color:#fff5db; text-wrap:balance; }
 /* Two bosses in one ring: two hints below a smaller count. */
@@ -4317,7 +4318,9 @@ html.wide #app.visiting .drawer { filter:brightness(.4); pointer-events:none; }
 .ar-view.radar .signal-preview, .ar-view.radar .scan-hint { display:none; } .ar-view.radar .ar-res-pill:not(.ready) { background:#201a23e6; } .ar-view.radar:has(#specialScans:not([hidden])) { --keys:126px; } .ar-view.radar .ar-res-pill.ready { background:#5a3512ee; }
 .ar-view.radar .ar-chest-pill { background:#3a2015e6; color:#ffe2ad; }
 .ar-view.radar :is(.ar-hole-layer,.ar-lens-hud,.scan-pulse,.vignette,#camVideo,#cameraSurface) { display:none !important; }
-.primary-scan-pad[hidden], .ar-view.driving :is(#specialScans,.tap-pad) { display:none; }
+.primary-scan-pad[hidden], .ar-view:is(.driving,.found) :is(#specialScans,.tap-pad) { display:none; }
+.found-card { width:min(100%,290px); border-color:var(--rc); gap:8px; } .found-card strong { color:var(--rc); font-size:22px; } .found-card small { color:var(--muted); font-size:14px; font-weight:800; } .found-card .pill-btn { min-height:48px; font-size:17px; }
+.found-card .exp-icon { font-size:96px; animation:intro-pop .45s cubic-bezier(.2,1.4,.4,1); } .found-card .exp-icon .kit { font-size:1em; } .found-card .exp-icon .game-sprite { --icon:120px; }
 .ar-view.radar:not(.echoes) .ar-action-row { grid-template-columns:minmax(0,190px); justify-content:center; }
 /* On the way: the land comes closer and the wagon shakes a little. */
 .ar-view.driving .radar-land { animation:radarDrive 1.7s .26s cubic-bezier(.45,0,.9,.6) forwards; }

@@ -183,6 +183,7 @@ for (const battle of [false, true]) {
   now = performance.now();
   const target = t.target;
   assert.match(x.get('ringIntro').innerHTML, /<b>3</, 'the count shows at once');
+  if (!battle) assert(x.get('ringIntro').innerHTML.includes(target.def.name), 'a find is named while the count runs');
   t.pressCapture(); run(1500);
   assert.match(x.get('ringIntro').innerHTML, /<b>2</);
   t.pressCapture(); assert.equal(t.hits, 0); assert.equal(t.stability, 100);

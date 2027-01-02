@@ -18,4 +18,5 @@ for (const want of ['', ...Object.keys(box.sceneIcons)]) for (let i = 0; i < 40;
   assert(cats[0] !== cats[1] && cats.every(c => c in box.sceneIcons));
   if (want) assert.equal(cats[0], want);
 }
+for (const kind of ['chest', 'ruin']) assert(cut('  const FINDS = {', '  function showFound').includes(kind + ': {'), kind + ' is shown before it begins');
 console.log('Radar passed:', seen.size, 'clues');

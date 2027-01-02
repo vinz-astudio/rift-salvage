@@ -360,18 +360,19 @@
     $('ringChest')?.animate?.([{ transform: 'none' }, { transform: `rotate(-${a}deg) scale(1.06)`, offset: .25 }, { transform: `rotate(${a}deg)`, offset: .6 }, { transform: 'none' }], strong ? 240 : 150);
   }
   // Every ring starts with a countdown, every burst of rapid taps with a short opening. Presses count for nothing until then.
-  function showIntro(big, small) {
+  function showIntro(big, small, pic) {
     const el = $('ringIntro');
     if (!el) return;
     // A full-width ！ has its ink on the left of a wide box and pushes the word off centre: the word stands alone.
-    el.innerHTML = big ? `<b>${String(big).replace(/！$/, '')}</b><small>${small}</small>` : '';
+    el.innerHTML = big ? `${pic || ''}<b>${String(big).replace(/！$/, '')}</b><small>${small}</small>` : '';
     el.hidden = !big;
   }
   function tickIntro(target, elapsed) {
     target.intro -= Math.min(250, elapsed);                    // back from a locked phone: no second is skipped
     const left = Math.ceil(target.intro / 1000);
     if (target.intro > 0) {
-      if (left !== target.count) { target.count = left; showIntro(left, target.boss?.tip || _t('准备')); cue('tap'); }
+      // A find shows what it is from the first second: its picture over the number, its name under it.
+      if (left !== target.count) { target.count = left; showIntro(left, target.boss?.tip || (target.def ? D.rarity(target.tInfo.id) + target.def.name : _t('准备')), target.def && itemArtHtml(target.def)); cue('tap'); }
       return;
     }
     showIntro(''); cue('upgrade');
