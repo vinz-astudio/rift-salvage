@@ -56,16 +56,13 @@ const lines=s=>s?s.split('\0').filter(Boolean):[];
 function changed(base){
  return [...new Set([...lines(git('diff','--no-renames','--name-only','-z',base,'--')),...lines(git('ls-files','--others','--exclude-standard','-z'))])].sort();
 }
-// Focused check map: every business src/app partition and non-core runtime file runs only relevant checks
-// (plus tests/code.cjs & tests/impact.cjs). Only FULL_ONLY (shared core, save migration, sync, CI harness)
-// and unknown files or hand-edited app.js return null -> full-suite fallback.
-// Numbers and save conversions: every unit test, the art checks and the old saves, without the browser playthroughs (the owner's choice, 2027-01-01).
-export const DATA_SAVE = [
- 'data.js','items-extra.js','recipes-ur.js','src/app/05-defaults-migration.js','src/app/15-save-sync-marks.js'
-];
-const dataSaveSet = new Set(DATA_SAVE);
+// Which checks a change needs. Everything only for FULL_ONLY (cloud sync and the test tools every check uses) or when the owner asks.
+// Numbers are looked into part by part; what cannot be told is reported and stops the run, and never turns into everything by itself.
+export const DATA = ['data.js','items-extra.js','recipes-ur.js'];
+export const SAVES = 'src/app/05-defaults-migration.js';
+export const LIMIT = 35;      // more checks than this and tools/check.mjs stops to say why
 export const FULL_ONLY = [
- 'cloud-sync.js','src/app/C5-cloud-sync.js',
+ 'cloud-sync.js','src/app/C5-cloud-sync.js','src/app/15-save-sync-marks.js',
  'tools/parts.mjs','tools/smoke.mjs','tools/smoke-saves.mjs',
  'tools/screens/cdp.mjs','tools/screens/serve.mjs','tools/screens/mock-cloud.js','tools/screens/drive-all.mjs',
  'tests/saves/older.cjs'
@@ -144,7 +141,8 @@ const isArtFile = f => f.startsWith('art/') || f === 'art-sums.json' || f === 'i
  || /^tools\/(cut-sheets|harmonize-art|level-tones|lower-tables|plating_.*|split-feet|story-thumbs)\.py$/.test(f);
 function testsFor(f){
  if(fullOnlySet.has(f))return null;
- if(['tools/check.mjs','tools/impact.mjs','.github/workflows/check.yml'].includes(f))return [];      // the list and its runner: code and impact, which always run, read all of it. A new module on the list tests nothing else (the owner, 2027-01-02)
+ if(['tools/check.mjs','tools/impact.mjs','tools/statements.cjs','.github/workflows/check.yml'].includes(f))return [];      // the list and its runner: code and impact, which always run, read all of it. A new module on the list tests nothing else (the owner, 2027-01-02)
+ if(f===SAVES)return ['tests/v12.cjs','tests/cloud.cjs','tools/smoke-saves.mjs'];   // the old saves, no playthrough (the owner, 2027-01-01)
  if(Object.hasOwn(focus,f))return focus[f].map(n=>'tests/'+n+'.cjs');
  if(DOC_FILES.has(f) || f.startsWith('docs/'))return [];
  if(isArtFile(f))return ART_TESTS;
@@ -156,21 +154,72 @@ function testsFor(f){
  if(f.startsWith('tools/screens/') || STANDALONE_TOOLS.has(f))return [];
  return null;
 }
-// textOnly: files of DATA_SAVE in which nothing but the words shown to the player changed.
+const DEFAULT_PART={'items-extra.js':['ITEMS'],'recipes-ur.js':['UR_RECIPES']};
+const statements=text=>JSON.parse(execFileSync(process.execPath,['--expose-internals','tools/statements.cjs'],{input:text,encoding:'utf8',maxBuffer:1<<28}));
+const idsIn=xs=>new Set(xs.flatMap(x=>[...x.text.matchAll(/\bid:\s*'([^']+)'|^\s*([a-z]+_\w+):\s*[{\[]|\['([a-z]+_\w+)',/gm)].map(m=>m[1]||m[2]||m[3])));
+// The named parts that differ between two versions of a file of numbers, and whether an id a save may hold is gone.
+export function parts(file,before,after){
+ const was=statements(before),now=statements(after),key=x=>wordless(x.text);
+ const less=(a,b)=>{const left=b.map(key);return a.filter(x=>{const i=left.indexOf(key(x));if(i<0)return true;left.splice(i,1);return false;});};
+ const changedNow=[...less(was,now),...less(now,was)],exported=new Set([...was,...now].flatMap(x=>x.keys));
+ const keys=v=>v.flatMap(x=>x.keys),names=new Set(),marks=new Map(),unknown=[];
+ for(const x of changedNow){
+  if(x.keys.length){for(const k of [...keys(was).filter(k=>!keys(now).includes(k)),...keys(now).filter(k=>!keys(was).includes(k))])names.add(k);continue;}
+  for(const [t,field] of x.marks)marks.set(t+'.'+field,[t,field]);
+  const own=x.names.length?x.names:x.marks.length?[]:DEFAULT_PART[file]||[];
+  if(!own.length&&!x.marks.length)unknown.push(x.text.split('\n')[0].slice(0,80));
+  for(const n of own)names.add(n);
+ }
+ // A name kept inside the file stands for the shared names whose statements read it.
+ for(const n of names)if(exported.size&&!exported.has(n))for(const x of now)if(ids(x.text).has(n))for(const m of x.names)if(m!==n)names.add(m);
+ const gone=[...idsIn(was)].filter(i=>!idsIn(now).has(i));
+ return {names:[...names].filter(n=>!exported.size||exported.has(n)),inner:[...names],marks:[...marks.values()],gone,unknown};
+}
+function dataTests(file,text){
+ const p=parts(file,...text),out=new Set(),stop=p.unknown.map(u=>file+': cannot tell which part this is: '+u);
+ for(const name of p.names){
+  let hit=suites.filter(t=>uses.get(t).has(name));
+  if(!hit.length)hit=files.filter(f=>!DATA.includes(f)&&uses.get(f).has(name)).flatMap(f=>testsFor(f)||[]);
+  if(!hit.length)stop.push(file+': no check reads '+name);
+  for(const t of hit)out.add(t);
+ }
+ for(const [table,field] of p.marks){
+  const reads=f=>new RegExp('\\.'+field+'\\b').test(src.get(f));
+  let hit=suites.filter(t=>uses.get(t).has(table)&&reads(t));
+  if(!hit.length)hit=files.filter(f=>!DATA.includes(f)&&uses.get(f).has(table)&&reads(f)).flatMap(f=>testsFor(f)||[]);
+  for(const t of hit)out.add(t);      // a field nothing reads changes nothing
+ }
+ if(!p.names.length&&p.inner.length&&!stop.length)stop.push(file+': nothing shared reads '+p.inner.join(', '));
+ if(p.gone.length)out.add('tools/smoke-saves.mjs');      // a save may still hold what is gone
+ return {tests:[...out],stop};
+}
+// textOnly: files in which nothing but the words shown to the player changed. texts(file): [before, after] of a file of numbers.
 export const WORDS = ['tests/i18n.cjs','tests/daily.cjs','tests/codex.cjs','tests/version.cjs'];
 export const wordless = s => s.replace(/_t(?:\(\s*'(?:[^'\\\n]|\\.)*'\s*\)|`[^`$\\]*`)/g,'_t()');
-export function focused(diff,textOnly=new Set()){
- if(!diff.length)return null;
+export function select(diff,{textOnly=new Set(),texts}={}){
+ const why=new Map(),full=[],stop=[],add=(t,f)=>{if(!why.has(t))why.set(t,new Set());why.get(t).add(f);};
  const input=diff.filter(f=>f!=='app.js'&&!Object.hasOwn(pagesCache,f));
- if(!input.length)return diff.includes('app.js')?null:['tests/code.cjs','tests/impact.cjs'];
- if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')))return null;
- const out=new Set(['tests/code.cjs','tests/impact.cjs']);
+ if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')||DATA.includes(f)))stop.push('app.js changed but no part in src/app: edit the parts and run node tools/parts.mjs');
+ if(diff.length){add('tests/code.cjs','every change');add('tests/impact.cjs','every change');}
  for(const f of input){
-  const mapped=textOnly.has(f)?WORDS:dataSaveSet.has(f)?[...suites,...ART_TESTS,'tools/smoke-saves.mjs']:testsFor(f);
-  if(mapped===null)return null;
-  for(const t of mapped)out.add(t);
+  if(fullOnlySet.has(f)){full.push(f);continue;}
+  let mapped;
+  if(textOnly.has(f))mapped=WORDS;
+  else if(DATA.includes(f)){
+   if(!texts){stop.push(f+': its old and new text are needed to tell which part changed');continue;}
+   const d=dataTests(f,texts(f));stop.push(...d.stop);mapped=d.tests;
+  }
+  else mapped=testsFor(f);
+  if(mapped===null){stop.push(f+': not in the list of tools/impact.mjs');continue;}
+  for(const t of mapped)add(t,f);
  }
- return [...out].sort();
+ return {tests:[...why.keys()].sort(),why,full,stop};
+}
+// The plain list, or null when it takes everything or a person must look first.
+export function focused(diff,textOnly,texts){
+ if(!diff.length)return null;
+ const s=select(diff,{textOnly,texts});
+ return s.full.length||s.stop.length?null:s.tests;
 }
 const pagesCache=pages();
 export function plan(diff,stale=false){

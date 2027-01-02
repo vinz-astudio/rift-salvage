@@ -1,12 +1,14 @@
-// Checks before a change goes live. Every check runs on ONE side, once (the owner's rule, 2027-01-02):
-//   node tools/check.mjs tests/radar.cjs ...       while you work: only the checks you name. What passed on the very same files is not run again.
-//   node tools/check.mjs --focus                   here: prints the list for this change and runs nothing. GitHub runs that list on the pull request.
-//   node tools/check.mjs --focus --here            runs that list here, only when GitHub cannot
-//   node tools/check.mjs --full                    everything (cloud sync, the shared test tools, big releases)
+// Checks before a change goes live. GitHub runs the list of a change, once. The table: INDEX.md.
+//   node tools/check.mjs --focus                   here: prints the list and why, runs nothing
+//   node tools/check.mjs tests/radar.cjs           here: one check you are writing (changed in your branch), or one GitHub will not run
+//   node tools/check.mjs tests/radar.cjs --failed  here: run again the one check that failed on GitHub
+//   --here with --focus or --full                  only when GitHub cannot run
+//   node tools/check.mjs --full                    everything: cloud sync, the shared test tools, or the owner asks
+// A commit message of the branch may carry "Checks-many: why" (run a list over the limit) or "Checks-full: why" (the owner asked for everything).
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
-import { focused, wordless, DATA_SAVE } from './impact.mjs';
+import { select, wordless, DATA, SAVES, LIMIT } from './impact.mjs';
 
 const args = process.argv.slice(2);
 const quick = args.includes('--quick'), github = !!process.env.GITHUB_ACTIONS, named = args.filter(a => !a.startsWith('--'));
@@ -35,22 +37,48 @@ function wordsOnly(base) {
   return new Set(DATA_SAVE.filter(f => { try { return wordless(git('show', `${from}:${f}`).replaceAll('\r', '')) === wordless(fs.readFileSync(f, 'utf8').replaceAll('\r', '')); } catch { return false; } }));
 }
 
+const textAt = (rev, f) => { try { return git('show', `${rev}:${f}`).replaceAll('\r', ''); } catch { return ''; } };
+const now = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replaceAll('\r', '') : '';
+const choose = (diff, from) => select(diff, { textOnly: new Set([...DATA, SAVES].filter(f => diff.includes(f) && textAt(from, f) && wordless(textAt(from, f)) === wordless(now(f)))), texts: f => [textAt(from, f), now(f)] });
+const end = (text, code) => { console.log(text); process.exit(code); };
+
+let from = '', diff = [], chosen = null;
+try { from = git('merge-base', baseArg, 'HEAD').trim(); diff = diffFiles(baseArg); chosen = choose(diff, from); }
+catch (e) { if (useFocus) end('Stopped: no diff against ' + baseArg + ' (' + e.message.split('\n')[0] + ')', 1); }
+const asked = key => from && git('log', '--format=%B', `${from}..HEAD`).match(new RegExp(`^${key}:[ \\t]*\\S.*$`, 'mi'))?.[0];
+const everything = args.includes('--full') || quick || (useFocus && !named.length && (chosen.full.length || asked('Checks-full')));
+
 let selected = named.length ? named : null;
 if (useFocus && !named.length) {
-  try {
-    const diff = diffFiles(baseArg);
-    selected = focused(diff, wordsOnly(baseArg));
-    console.log(selected
-      ? `focus (${diff.length} changed file(s) vs ${baseArg}): ${selected.length} checks`
-      : `full fallback (${diff.length} changed file(s) vs ${baseArg} include shared/unknown paths)`);
-  } catch (e) {
-    console.log(`full fallback (could not diff vs ${baseArg}: ${e.message})`);
+  const because = chosen.full.length ? chosen.full.join(', ') : asked('Checks-full');
+  const list = chosen.tests.map(t => `${t}  <- ${[...chosen.why.get(t)].join(', ')}`).join('\n');
+  console.log(`${diff.length} changed file(s) vs ${baseArg}\n` + (everything ? 'EVERYTHING, because of: ' + because : `${chosen.tests.length} checks:\n${list}`));
+  if (!everything) {
+    if (chosen.stop.length) end('\nStopped, nothing was run. Look at these first (not a reason to run everything):\n- ' + chosen.stop.join('\n- '), 1);
+    if (chosen.tests.length > LIMIT && !asked('Checks-many')) end(`\nStopped, nothing was run: ${chosen.tests.length} checks is more than ${LIMIT}. The list above says what brought each in. Narrow the list in tools/impact.mjs, or write "Checks-many: why" in a commit message.`, 1);
+    selected = chosen.tests;
   }
 }
 
-if (useFocus && !named.length && !github && !args.includes('--here')) {
-  console.log((selected || ['everything']).join('\n') + '\n\nNothing was run: GitHub runs this list on the pull request. Here, run only what you are working on.');
-  process.exit(0);
+if (!github && !args.includes('--here')) {
+  if (useFocus && !named.length) end('\nNothing was run: GitHub runs this on the pull request.', 0);
+  if (args.includes('--full') || quick) end('Not run here: GitHub runs the checks. Only when it cannot: add --here.', 2);
+  const theirs = chosen && (chosen.full.length ? named : named.filter(f => chosen.tests.includes(f) && !diff.includes(f))) || [];
+  if (args.includes('--failed') ? named.length !== 1 : theirs.length) end(`Not run: GitHub runs ${theirs.join(', ') || 'the list'}. To run again one check that failed there: node tools/check.mjs <it> --failed`, 2);
+}
+
+// On GitHub: a check that passed on an earlier push of this pull request is not run again unless a file it belongs to changed since.
+const memoFile = github ? process.env.CHECKS_MEMO : '', head = process.env.HEAD_SHA;
+let earlier = {}; if (memoFile) try { earlier = JSON.parse(fs.readFileSync(memoFile, 'utf8')); } catch {}
+const since = {};
+function unchanged(file) {
+  const at = earlier[file];
+  if (!memoFile || !at || everything) return false;
+  try {
+    since[at] ??= (d => ({ d, s: choose(d, at) }))(git('diff', '--no-renames', '--name-only', '-z', at, 'HEAD').split('\0').filter(f => diff.includes(f)));
+    const { d, s } = since[at];
+    return !d.length || (!d.includes(file) && !s.full.length && !s.stop.length && !s.tests.includes(file)) || (!d.includes(file) && ['tests/code.cjs', 'tests/impact.cjs'].includes(file) && d.every(f => f.startsWith('docs/')));
+  } catch { return false; }
 }
 
 // What passed on exactly these files is remembered in .git, so a second run of the same thing does nothing.
@@ -69,15 +97,18 @@ const jobs = selected
 
 const failed = [], run = ([cmd, file]) => new Promise(done => {
   if (passed.ok.includes(file)) { console.log('same ' + file + ' (passed on these files before)'); return done(); }
+  if (unchanged(file)) { earlier[file] = head; console.log('same ' + file + ' (passed on an earlier push, nothing of it changed)'); return done(); }
   let text = ''; const job = spawn(cmd, [file], { env: { ...process.env, PYTHONUTF8: '1' } }), stop = setTimeout(() => { text += '\nstopped after 10 minutes'; job.kill(); }, 600000);
   job.stdout.on('data', d => { text += d; }); job.stderr.on('data', d => { text += d; }); job.on('error', e => { text += e.message; });
-  job.on('close', code => { clearTimeout(stop); if (code) { failed.push(file); console.log(`FAIL ${file}\n${text.trim().split('\n').slice(-25).join('\n')}\n`); } else { passed.ok.push(file); console.log('ok   ' + file); } done(); });
+  job.on('close', code => { clearTimeout(stop); if (code) { failed.push(file); console.log(`FAIL ${file}\n${text.trim().split('\n').slice(-25).join('\n')}\n`); } else { passed.ok.push(file); if (head) earlier[file] = head; console.log('ok   ' + file); } done(); });
 });
 
 // A browser check among them starts first: it takes the longest, and the unit tests run beside it.
 const queue = [...jobs].sort((a, b) => b[1].startsWith('tools/') - a[1].startsWith('tools/')); await Promise.all([1, 2, 3].map(async () => { while (queue.length) await run(queue.shift()); }));
 const played = (quick || selected) ? [] : ['tools/smoke.mjs', 'tools/screens/guide-play.mjs', 'tools/screens/stay-open.mjs', 'tools/screens/guest-check.mjs'];
 await Promise.all(played.map(file => run([process.execPath, file])));
+for (const f of failed) delete earlier[f];
+if (memoFile && head) fs.writeFileSync(memoFile, JSON.stringify(earlier));
 if (memo && state() === passed.state) fs.writeFileSync(memo, JSON.stringify(passed));
 const label = named.length ? 'READY (named)' : selected ? 'READY (focused)' : 'READY';
 console.log(failed.length ? `\nNOT READY: ${failed.join(', ')}` : `\n${label}: ${jobs.length + played.length} checks in ${Math.round((Date.now() - started) / 1000)} s`);
