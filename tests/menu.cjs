@@ -383,7 +383,8 @@ console.log('Chef-only patience, queue, walking, decor, deadline and delivery pa
   assert.equal(seated(1e5), 1, 'a famous diner fills the seat at once');
   // At checkout the guest goes into the rating (it is still paid for): 800 is a rating of 40, which a satisfied guest of a 1-star dish gives. tests/guests.cjs has the rest.
   const pay = (unhappy, tasteResult, edibleStars = 1, rep = 800) => {
-    Object.assign(state, { guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep, ratings: '', rateHold: 0, fameDay: null, vault: {},
+    state.walls.items = [];   // no decoration in the numbers: the counter alone is none
+    Object.assign(state, { layout: [{ id: 'f_counter', x: 5, y: 0 }], guests: [], seats: Array(8).fill(null), queue: [], dirtyTables: [], rep, ratings: '', rateHold: 0, fameDay: null, vault: {},
       checkoutQueue: [{ uid: 1, custName: 'g', dishName: 'd', price: 10, edibleStars, darkStars: 0, unhappy, tasteResult, patienceMax: 100, patienceLeft: 100, patienceSec: 60, elapsed: 0 }] });
     const gold = state.gold; tick(); return [state.rep - rep, state.gold - gold];
   };
