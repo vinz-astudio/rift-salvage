@@ -387,7 +387,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // The key for a challenge shows only at a diner that takes them.
   async function askDoor(shop) {
     try { shop.duel = !!await window.RiftCloud?.duel?.sign(shop.uid); } catch { return; }
-    if (visiting === shop && shop.duel && featureOn('duel') && $('visitDuel')) $('visitDuel').hidden = false;
+    if (visiting === shop && shop.duel && featureOn('duel') && $('visitDuel')) $('visitDuel').disabled = false;
   }
   function leave() {
     if (!visiting) return;
@@ -419,12 +419,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const line = window.RIFT_FUN?.lineOf(v.excuse), tag = line ? window.RIFT_FUN.excuseCard(line, { small: true, cls: 'bar-tag', attr: window.RIFT_FUN.tagKey(line) }) : '';
     bar.classList.toggle('tagged', !!line);
     const who = `<div class="visit-who"><button type="button" class="visit-open" data-pass aria-label="${_t('店长名片')}">${H.face(v.bossSprite, v.badge?.frame, 46)}<span class="visit-name">${_t`店长 ${raw(v.name)}`} <small><span class="nowrap"><i class="coin rep"></i>${v.rep}</span> · <span class="nowrap">ID ${esc(v.code)}</span></small></span></button>${medalRow(v.badge?.medals, line ? 22 : 26)}</div>`;
-    bar.innerHTML = `<div class="visit-top">${tag}${who}<div class="visit-line"><div class="visit-news" id="visitNews">${visitNews()}</div>${friend ? _t('<span class="visit-tag">好友</span>') : ''}</div></div>` + _t`<div class="visit-keys">
-        <button class="pill-btn ok" id="visitOrder">点餐</button>
-        ${friend ? '' : `<button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : _t('加好友')}</button>`}
-        <button class="pill-btn" id="visitDuel" ${v.duel && featureOn('duel') ? '' : 'hidden'}>踢馆</button>
-        ${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}
-        <button class="pill-btn amber" id="visitHome">回自己店</button>
+    // The friend mark, or the key that asks to be friends, sits on the top edge over the face. The keys are four fixed places, so a thumb that keeps pressing 下一家 never meets another key.
+    const mate = friend ? _t('<span class="visit-friend"><span class="visit-tag">好友</span></span>') : `<span class="visit-friend"><button class="pill-btn" id="visitAdd" ${asked ? 'disabled' : ''}>${asked ? _t('已申请') : '+ ' + _t('加好友')}</button></span>`;
+    bar.innerHTML = `${mate}<div class="visit-top">${tag}${who}<div class="visit-news" id="visitNews">${visitNews()}</div></div>` + _t`<div class="visit-keys">
+        <span><button class="pill-btn amber" id="visitHome">回店</button></span>
+        <span><button class="pill-btn ok" id="visitOrder">点餐</button></span>
+        <span><button class="pill-btn" id="visitDuel" ${featureOn('duel') ? v.duel ? '' : 'disabled' : 'hidden'}>踢馆</button></span>
+        <span>${v.fromStroll ? _t('<button class="pill-btn" id="visitNext">下一家</button>') : ''}</span>
       </div>`;
     document.querySelectorAll('[data-pass]').forEach(b => { b.onclick = () => openPass(passOfShop(v)); });
     $('visitOrder').onclick = () => openView('menu');
@@ -913,7 +914,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const list = S().mail.filter(m => m.tab === mailTab && shown(m));
     for (const m of list) [...(m.names || []), ...[...String(m.title).matchAll(/「([^」]+)」/g)].map(q => q[1])].forEach(n => _t.own?.(n));
-    const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
+    const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信件');
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
       <div class="mail-item ${m.read ? '' : 'unread'} ${m.open ? 'open' : ''}" data-mail="${esc(m.id)}">
         <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${m.tab === 'official' ? raw(m.title) : esc(m.title)}</span><small>${when(m.at)}</small></button>
