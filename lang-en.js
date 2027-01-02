@@ -2050,7 +2050,7 @@ window.RIFT_EN = {
   "📮 信息": "📮 Mail",
   "<div class=\"subtabs\">{0}</div>\n      <div class=\"mail-tools\"><button class=\"pill-btn\" id=\"mailOpenAll\">一键打开</button><button class=\"pill-btn danger\" id=\"mailClear\">一键清空</button></div>": "<div class=\"subtabs\">{0}</div>\n      <div class=\"mail-tools\"><button class=\"pill-btn\" id=\"mailOpenAll\">Open All</button><button class=\"pill-btn danger\" id=\"mailClear\">Clear All</button></div>",
   "登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。": "Sign in to a Google game account to receive player notices, logs, and reviews.",
-  "没有信息。": "No mail.",
+  "没有信件": "No mail",
   "（没有内容）": "(No content)",
   "\n      <div class=\"mail-item {0} {1}\" data-mail=\"{2}\">\n        <button class=\"mail-head\" data-mopen=\"{3}\"><span class=\"mail-dot\"></span><span class=\"mail-title\">{4}</span><small>{5}</small></button>\n        {6}\n        <button class=\"mail-x\" data-mdel=\"{7}\" aria-label=\"删除\">✕</button>\n      </div>": "\n      <div class=\"mail-item {0} {1}\" data-mail=\"{2}\">\n        <button class=\"mail-head\" data-mopen=\"{3}\"><span class=\"mail-dot\"></span><span class=\"mail-title\">{4}</span><small>{5}</small></button>\n        {6}\n        <button class=\"mail-x\" data-mdel=\"{7}\" aria-label=\"Delete\">✕</button>\n      </div>",
   "清空「{0}」里的 {1} 条信息？": "Clear {1} messages in \"{0}\"?",

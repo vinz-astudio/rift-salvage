@@ -914,7 +914,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const list = S().mail.filter(m => m.tab === mailTab && shown(m));
     for (const m of list) [...(m.names || []), ...[...String(m.title).matchAll(/「([^」]+)」/g)].map(q => q[1])].forEach(n => _t.own?.(n));
-    const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信息。');
+    const empty = mailTab === 'player' && !signedIn() ? _t('登录 Google 游戏账户后，可收到其他玩家的通知、记录和评价。') : _t('没有信件');
     $('socialBody').innerHTML = list.length ? list.map(m => _t`
       <div class="mail-item ${m.read ? '' : 'unread'} ${m.open ? 'open' : ''}" data-mail="${esc(m.id)}">
         <button class="mail-head" data-mopen="${esc(m.id)}"><span class="mail-dot"></span><span class="mail-title">${m.tab === 'official' ? raw(m.title) : esc(m.title)}</span><small>${when(m.at)}</small></button>

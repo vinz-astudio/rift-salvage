@@ -1433,6 +1433,9 @@ html.web body { background:#18141a url('./art/cover.jpg') center top/cover no-re
 .social-sub{font-size:13px;font-weight:900;color:#ffe7b8;margin-top:4px}
 .social-note,.social-empty{font-size:12px;color:var(--muted);padding:4px 2px}
 .social-empty{text-align:center;padding:18px 6px}
+/* The mailbox keeps its size on every tab; an empty one says so in the middle. */
+.merchant-sheet:has(#socialTabs[data-page="mail"]){height:min(720px,88%);max-height:none} .merchant-sheet:has(#socialTabs[data-page="mail"])>*{flex-shrink:0} .merchant-sheet:has(#socialTabs[data-page="mail"]) .merchant-scroll{flex:1;min-height:0;max-height:none}
+#socialTabs[data-page="mail"] + #socialBody > .social-empty{margin:auto;font-size:16px;font-weight:800} #socialTabs[data-page="mail"] + #socialBody > .social-empty + .pill-btn{margin-bottom:auto} #socialTabs[data-page="mail"] + #socialBody > .social-empty:has(+ .pill-btn){margin-bottom:0}
 .learned{color:#ffe066;font-weight:900}
 
 /* The player's card: face, frames and medals (honors.js draws them, --s is their size) */
