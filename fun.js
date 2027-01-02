@@ -10,10 +10,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const TURN = 2.5 * DAY - EAST, weekOf = ms => Math.floor((ms - TURN) / WEEK), startOf = week => week * WEEK + TURN;
   const SINCE = weekOf(Date.UTC(2027, 0, 2, 12) - EAST);                        // the first fun week: from Saturday 2027-01-02 12:00 UTC+8. Earlier weeks never.
   // A speed is in degrees a second, a time in seconds, span in degrees. Bosses take turns, one for each fun week since the first.
-  // plays: counted runs for the top prize: as many as a skilled player needs for one win (Vinz). tools/fun-sim.cjs: the puffer is beaten in 15.5 % of the runs, so 6.5, rounded up.
+  // plays: counted runs for the top prize: as many as a skilled player needs for one win (Vinz). tools/fun-sim.cjs: 12 to 15 % of the runs, so 7 to 8, since the span went from 8 to 20 degrees (Vinz, 2027-01-02).
   // rush: how long he holds his breath; slow: how slowly the pointer goes while he breathes, breath: for how long; ramp: seconds to speed up or slow down.
   const BOSSES = [
-    { id: 'puffer', name: _t('憋气河豚'), icon: ['fun', 0], need: 3, plays: 7, limit: 15, span: 8, lock: 1, top: 1800, ramp: .12, slow: [60, 160], breath: [.5, 1.1], rush: [.5, 1.6],
+    { id: 'puffer', name: _t('憋气河豚'), icon: ['fun', 0], need: 3, plays: 7, limit: 15, span: 20, lock: 1, top: 1800, ramp: .12, slow: [60, 160], breath: [.5, 1.1], rush: [.5, 1.6],
       card: 1,         // the cell of his bookmark in art/excuse-cards.webp (cell 0 is the back). The next bosses add cells to the right
       // What the vain fish says in the speech bubble of the fight, one line for each event, a variant picked by chance (say).
       says: { start: [_t('来打我呀，咕噜咕噜'), _t('我这么帅，你舍得打吗？'), _t('憋气比赛？我能憋到明天')], breath: [_t('呼——憋不住了'), _t('呼——就换一口，不算输'), _t('哈——空气真香')],

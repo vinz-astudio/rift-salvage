@@ -702,7 +702,6 @@
             <div class="foe-corner left">
               <div class="foe-title"><b>${target.enemy.name}</b><small id="enemyPhase"></small></div>
               <div class="foe-icons" id="foeBuffs"></div>
-              ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
             </div>
             <div class="foe-corner right">
               <div class="foe-tools">${target.boss ? `<div class="foe-clock" id="foeClock" role="timer">⏱ ${target.boss.limit ? Math.floor(target.boss.limit / 60) + ':' + String(target.boss.limit % 60).padStart(2, '0') : '2:00'}</div>` : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
@@ -712,6 +711,7 @@
           <div class="arena-foe-stage">
             <div class="arena-foe-shadow" aria-hidden="true"></div>
             <div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div>
+            ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
           </div>
           <div class="arena-vfx" id="arenaVfx"></div>
           ${ironHtml}
@@ -724,7 +724,7 @@
             <div class="ring-center">${target.boss?.fun ? '<div class="fun-dial" id="funDial" aria-hidden="true"></div>' : ''}<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
-        <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
+        <div class="cap-line"><span class="cap-pace" id="capPaceTxt">${target.boss?.fun ? target.boss.tip : ''}</span></div>
         <div class="arena-keys"><button class="trigger-pad" id="triggerPad">${attackLabel(false)}</button><button class="trigger-pad" id="rightPad">${attackLabel(true)}</button></div>
         <div class="pause-veil" id="pauseCard" hidden></div>
         <div class="end-show" id="endShow" role="img" hidden></div>
