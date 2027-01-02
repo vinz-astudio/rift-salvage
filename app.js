@@ -381,7 +381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!gold) return;
     save.gold = (Number(save.gold) || 0) + gold;
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
-    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'official', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
   // Up to v14.18 the pan of the five bosses could be unlocked and taken apart. Whoever lost it that way gets one back, once, with a letter. It works without an account.
   function returnPan(save) {
@@ -390,9 +390,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.panBack = true;
     window.RIFT_ADVENTURE.gainGear(a, id);
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
-    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'game', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'official', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
   }
-  // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
+  // What is new, once, in the official mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
     if (had === '14.17') return;
@@ -405,7 +405,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ['14.17', _t('🎉 v14.17 更新啦'), _t('📅 每周活动改成每周六中午 12:00（UTC+8）换新，首领、排行和奖励结算一起换。\n⏰ 这一周提早到 1 月 2 日中午结算，已有的成绩和奖励照算。')]
     ].forEach(([v, title, text]) => {
       if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
-      social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
+      social.mail.unshift({ id: 'news-' + v, tab: 'official', kind: 'notice', title, text, at: Date.now(), read: false });
     });
   }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
@@ -438,6 +438,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) { d.name = plainName(d.name) || _t('无名料理'); if (!d.isUR) _t.own?.(d.name); }
     // The report on the time away is only a card now. Older saves kept a copy of each one as mail.
     if (Array.isArray(save.social?.mail)) save.social.mail = save.social.mail.filter(m => !(m?.tab === 'game' && String(m.title).startsWith('🌙')));
+    // Up to v14.42 the news of a release lay under 游戏 and the letters of regulars had a tab of their own. News is 官方 now, whatever comes from inside the game is 游戏.
+    for (const m of save.social?.mail || []) {
+      if (m?.tab === 'letters') m.tab = 'game';
+      else if (m?.tab === 'game' && (/^(news-|belt-repaid$|pan-back$)/.test(m.id) || String(m.title).startsWith('🏆'))) m.tab = 'official';
+    }
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
@@ -880,27 +885,29 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cancelAnimationFrame(holeRaf);
     activeTarget = null;
     candidates = [];
+    stopDrive();
     riftHoles = [];
     lockedHoleId = null;
     if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
     if ($('btnExploreHole')) {
       $('btnExploreHole').disabled = true;
-      $('btnExploreHole').textContent = _t('🎯 瞄准裂隙');
+      $('btnExploreHole').textContent = holeKeyText();
       $('btnExploreHole').onclick = null;
     }
     mode = 'idle'; lockDock();
     if (state.ambush) return showAmbush();
     setScanPadVisible(true);
     updateLensHud();
-    $('stageBox').innerHTML = _t('<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>');
+    $('stageBox').innerHTML = radarOn() ? '' : _t('<div class="scan-hint">对准环境，点击下方「🔭 扫描」探测裂隙</div>');
   }
   function specialScan(level) {
-    if (state.exploreLv < 3 || state.ambush || mode === 'capture' || settleStaging()) return;
+    if (state.exploreLv < 3 || state.ambush || radarDrive || mode === 'capture' || settleStaging()) return;
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) { toast(_t('金币不足，Lv.') + level + _t(' 探索需要 ') + cost + _t(' 金币')); return; }
     if (state.feeAgreed === todayKey()) { runScan(level); toast(_t('花费 ') + cost + _t(' 金币')); return; }
     cancelAnimationFrame(holeRaf);
     if(mode==='holes') mode='fee';
+    updateLensHud();
     // A native confirm() suspends the page and freezes the live camera on iPhone.
     $('stageBox').innerHTML = _t`
       <div class="exp-event">
@@ -1162,7 +1169,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       app.appendChild(menu);
       el.setAttribute('aria-expanded', 'true');
       // Under its key, or above it where there is more room; never past the edge of the page.
-      const card = menu.firstElementChild, under = room.bottom - box.bottom - 14, over = box.top - room.top - 14, up = under < Math.min(card.scrollHeight, 220) && over > under;
+      const card = menu.firstElementChild, floor = el.closest('.ar-view')?.getBoundingClientRect().bottom ?? room.bottom, under = floor - box.bottom - 14, over = box.top - room.top - 14, up = el.dataset.drop === 'up' || under < Math.min(card.scrollHeight, 220) && over > under;   // data-drop="up": a key low on the screen
       card.style.minWidth = Math.round(box.width) + 'px';
       card.style.maxHeight = Math.round(Math.min(up ? over : under, 420)) + 'px';
       card.style.left = Math.round(Math.max(8, Math.min(box.left - room.left, room.width - card.offsetWidth - 8))) + 'px';
@@ -1670,7 +1677,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // Retain a healthy stream across app switches. A backgrounded player may keep its
   // dimensions even after playback freezes, so verify frame progress before showing it.
   let camPending = false, camEpoch = 0, opening = null, suspended = false;
-  const cameraWanted = () => mainMode === 'ar' && !!state.cruiseActive && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
+  const cameraWanted = () => mainMode === 'ar' && !radarOn() && !!state.cruiseActive && !document.hidden && !suspended && !activeMerchant && !openWindow && !$('accountModal').classList.contains('open');
   const usableStream = stream => stream?.getVideoTracks().some(t => t.readyState === 'live');
   let cameraFrame=0;
   function presentCamera(video,token) {
@@ -1941,7 +1948,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   let sensed = '';
   function paintSense() {
     const box = $('scanSense');
-    box.hidden = !preview || lessonScan();
+    box.hidden = !preview || lessonScan() || radarOn();
     if (box.hidden) return;
     const [main, other] = preview.cats, why = senseBonus(main), full = (state.arResonance || 0) >= 5;
     const name = cat => FILTER_CATS.find(x => x[0] === cat)[1], hot = state.arHotCat || 'meat';
@@ -1963,7 +1970,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function refreshPreview() {
     if (mainMode !== 'ar' || document.hidden || $('drawer').classList.contains('open') ||
         (mode !== 'idle' && mode !== 'holes' && !(mode === 'pick' && !candidates.length))) return;
-    if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
+    if (radarOn()) preview ||= radarSignal();
+    else if (!preview || camActive || preview.live) preview = stableSignal(preview, readSignal());
     paintSense();
     const hint=mode !== 'holes' && $('stageBox').querySelector?.('.scan-hint');
     if (hint) {
@@ -2095,22 +2103,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function updateLensHud() {
     const hud = $('arLensHud');
     if (hud) hud.classList.toggle('hidden', !(mainMode === 'ar' && !!state.cruiseActive && (mode === 'idle' || mode === 'holes')));
+    paintRadar();
   }
 
   function runScan(level = state.exploreLv) {
-    if (mode === 'capture' || state.ambush) return;
+    if (mode === 'capture' || state.ambush || radarDrive) return;
     if (level !== state.exploreLv && !(state.exploreLv === 3 && [4, 5].includes(level))) return;
     if (settleStaging()) return;
     const lvDef = D.getExploreLevelDef(level);
     const cost = D.getSpecialScanCost(level);
     if (state.gold < cost) return;
-    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+    const radar = radarOn();
+    if (!radar && typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       DeviceOrientationEvent.requestPermission().catch(() => {});
     }
-    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+    if (!radar && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
       DeviceMotionEvent.requestPermission().catch(() => {});
     }
-    const signal = preview || stableSignal(null, readSignal());
+    const signal = preview || (radar ? radarSignal() : stableSignal(null, readSignal()));
     preview = null;
     state.gold -= cost;
     updateHUD();
@@ -2198,6 +2208,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
 
     markQuestHoles(riftHoles, { overdrive: isOverdrive, lesson, level, picked });
+    if (radar) tuneEchoes();
     lockedHoleId = null;
     saveState();
     updateHUD();
@@ -2205,13 +2216,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     setScanPadVisible(true);
     updateLensHud();
     mountRiftHoles();
-    if (chestAt >= 0) { toast(_t('发现宝箱！转到金色裂隙')); cue('upgrade'); }
+    if (chestAt >= 0) { toast(radar ? _t('回音里有宝箱！') : _t('发现宝箱！转到金色裂隙')); cue('upgrade'); }
     renderHoleReadout(null);
     renderRiftHolesLoop();
   }
 
   function mountRiftHoles() {
     const layer = $('arHoleLayer');
+    if (radarOn()) return radarReadout(null);
     if (!layer) return;
     layer.innerHTML = riftHoles.map(h => {
       const cls = h.portalType === 'chest' ? ' portal-chest' : h.portalType === 'merchant' ? ' portal-merchant' : h.portalType === 'ruin' ? ' portal-ruin' : '';
@@ -2255,6 +2267,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderHoleReadout(hole, distMeters) {
     const box = $('stageBox');
     const expBtn = $('btnExploreHole');
+    if (radarOn()) return radarReadout(hole);
     if (!riftHoles.length) {
       if (expBtn) {
         expBtn.disabled = true;
@@ -2314,11 +2327,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const mLv = hole.merchantTarget.merchantLv;
     $('stageBox').innerHTML = _t`
       <div class="exp-event" style="--rc:#f0a84b;">
-        <div class="exp-alert" style="color:#ffd49d;">🧳 裂隙旅商出现 · Lv.${mLv}</div>
+        <div class="exp-alert" style="color:#ffd49d;">🧳 ${radarOn() ? _t('路边停着一位旅商') : _t('裂隙旅商出现')} · Lv.${mLv}</div>
         <div class="exp-icon">${D.bookPic('t_' + mType.id)}</div>
         <strong>${mType.name}</strong>
         <div>${mType.desc}</div>
-        <div class="exp-note">选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。</div>
+        <div class="exp-note">${radarOn() ? _t('交易完就离开这里；「暂不交易」会在附近再找找。') : _t('选择「进行交易」并在离开后，本批其余次元洞会随之坍缩；若「暂不交易」，将继续探索此裂隙。')}</div>
         <div class="exp-actions">
           <button class="pill-btn amber" id="btnAcceptTrade"><i class="coin"></i>进行交易</button>
           <button class="pill-btn" id="btnDeclineTrade">🚶 暂不交易，继续探索</button>
@@ -2442,7 +2455,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     cancelAnimationFrame(holeRaf);
     if ($('btnExploreHole')) {
       $('btnExploreHole').disabled = true;
-      $('btnExploreHole').textContent = _t('🎯 瞄准裂隙');
+      $('btnExploreHole').textContent = holeKeyText();
       $('btnExploreHole').onclick = null;
     }
     if ($('stageBox')) $('stageBox').classList.remove('ar-bottom-dock');
@@ -2472,7 +2485,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   function renderRiftHolesLoop() {
     cancelAnimationFrame(holeRaf);
-    if (mode !== 'holes' || mainMode !== 'ar' || openWindow) return;
+    if (mode !== 'holes' || mainMode !== 'ar' || openWindow || radarOn()) return;
     const layer = $('arHoleLayer');
     const reticle = $('arReticle');
     if (layer) {
@@ -2577,6 +2590,213 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     });
   }
 
+
+  // ---- Exploring by radar: the wagon drives, no camera (the other way to play the cruise) ----
+  // One radar scan is one scan of the cruise: the same batch of rifts (runScan), shown as echoes on a hand-held set. The player
+  // picks an echo by its clue, the set is put away, the wagon drives there and enterRiftHole() goes on as ever.
+  // It is the usual way everywhere; on a phone the card before departing can change to the camera. Kept on the device, not in the save.
+  const RADAR_STORE = 'rift_radar', RADAR_BONUS = 40;                       // the bonus an ordinary view gives a phone's camera
+  const RADAR_DRIVE = 1700, RADAR_AWAY = 260;
+  const radarSet = (() => { try { return JSON.parse(localStorage.getItem(RADAR_STORE) || 'null') || {}; } catch { return {}; } })();
+  const radarOn = () => !!window.RIFT_DESKTOP || radarSet.way !== 'ar';
+  function keepRadar(change) {
+    Object.assign(radarSet, change);
+    try { localStorage.setItem(RADAR_STORE, JSON.stringify(radarSet)); } catch {}
+  }
+  // A clue never lies: its colour and its wave belong to one kind, only the words change. Ten characters at most, or the line does not fit.
+  const ECHOES = {
+    meat: { color: '#ff8f7a', wave: 'M0 8h5l3-7 4 14 3-7h6l3-7 4 14 3-7h5', says: [_t('沉重的脚步，走走停停'), _t('有什么在大口喘气'), _t('地面一下一下地震'), _t('蹄子在刨土'), _t('低低的吼声'), _t('骨头被咬碎的声音'), _t('一大团热气在移动'), _t('毛皮蹭过铁栏杆')] },
+    sea: { color: '#58c8f0', wave: 'M0 8q4.5-10 9 0t9 0 9 0 9 0', says: [_t('水下有东西在游'), _t('潮气很重，有水花声'), _t('一串气泡冒上来'), _t('湿滑的东西拍着地'), _t('积水里有影子掠过'), _t('硬壳敲着石头'), _t('尾巴甩了一下水'), _t('闻得到海的味道')] },
+    plant: { color: '#8fd66b', wave: 'M0 12q5-9 9-4t9-2 9-2 9 2', says: [_t('孢子在飘，泥土是湿的'), _t('叶子沙沙响，没有风'), _t('根在土里慢慢伸长'), _t('一片绿油油的微光'), _t('有东西刚刚发芽'), _t('闻到雨后的草味'), _t('藤蔓缠住了信号'), _t('安安静静，在长大')] },
+    season: { color: '#f2d06b', wave: 'M0 8l3-5 3 10 3-9 3 8 3-9 3 10 3-9 3 8 3-9 3 10 3-5', says: [_t('风里有股呛鼻的咸味'), _t('细细的颗粒在滚动'), _t('鼻子一痒，想打喷嚏'), _t('又香又辣，越来越浓'), _t('瓶子里有东西在晃'), _t('结晶在阳光下发亮'), _t('一股发酵的酸香'), _t('粉末被风卷了起来')] },
+    junk: { color: '#c0b4ae', wave: 'M0 12h6V4h7v8h6V4h7v8h6V4h4', says: [_t('一堆不会动的金属'), _t('铁皮被风吹得哐哐响'), _t('齿轮卡住的声音'), _t('一闪一闪，快没电了'), _t('碎玻璃反着光'), _t('锈味很重，没有活物'), _t('螺丝滚了一地'), _t('旧电线滋滋作响')] },
+    ruin: { color: '#c99bff', wave: 'M0 13h8V3h6v10h8V3h6v10h8', says: [_t('一扇还通着电的旧门'), _t('空荡荡的走廊有回声'), _t('墙后面还有很大空间'), _t('广播还在自己播放')] },
+    merchant: { color: '#ff9a5c', wave: 'M0 8h4q3-9 6 0h6q3-9 6 0h6q3-9 6 0h2', says: [_t('有人在哼歌，还有铃铛声'), _t('算盘打得噼啪响'), _t('有人在吆喝：便宜卖'), _t('小推车吱呀吱呀')] },
+    chest: { color: '#ffd23f', wave: 'M0 8h14l4-7 4 14 4-7h10', says: [_t('很小，很密实，锁着'), _t('四四方方，闪着金光'), _t('锁扣轻轻响了一下'), _t('木箱里塞得满满的')] },
+    fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('要找的敌人在这')] }
+  };
+  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
+  // The land outside: four pictures, each also mirrored. The next one is fetched while the wagon still stands, so it is there on arrival.
+  const LANDS = ['scene', 'marsh', 'city', 'scrap'], landAt = spot => `./art/radar-${LANDS[spot % LANDS.length]}.webp`;
+  let landShown = -1;
+  function showLand() {
+    if (landShown === radarSpot) return;
+    landShown = radarSpot;
+    const el = $('radarLand');
+    if (el?.style) el.style.backgroundImage = `url("${landAt(radarSpot)}")`;
+    if (typeof Image !== 'undefined') { const img = new Image(); img.onload = () => {}; img.src = landAt(radarSpot + 1); }
+  }
+  const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
+  const radarWays = () => [['radar', _t('雷达探索（开餐车）')], ['ar', _t('AR 实景（用镜头）')]];
+  const radarKey = (id, up) => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want${up ? ' data-drop="up"' : ''}` });
+  const echoKind = h => h.quest && QU.stepOf(state, h.quest)?.do === 'fight' ? 'fight' : h.portalType === 'rift' ? h.cat : h.portalType;
+
+  // What 想找 says takes the place of pointing a camera at a colour. Without a wish half of the scans stay with the last main kind.
+  function radarSignal() {
+    const kinds = Object.keys(sceneIcons), any = list => list[Math.floor(Math.random() * list.length)];
+    const main = kinds.includes(radarSet.want) ? radarSet.want : kinds.includes(state.arLastCat) && Math.random() < .5 ? state.arLastCat : any(kinds);
+    return { feat: null, live: true, cats: [main, any(kinds.filter(k => k !== main))], bonus: RADAR_BONUS };
+  }
+  const radarScanText = () => radarScans ? _t('换个扫描范围') : _t('📡 扫描附近');
+  const holeKeyText = () => radarOn() ? _t('开过去') : _t('🎯 瞄准裂隙');
+
+  // A fresh batch gets its clues and its places on the dial. No sentence comes twice in one batch, nor twice running for a kind.
+  function tuneEchoes() {
+    const used = new Set(), turn0 = Math.random() * 360;
+    riftHoles.sort(() => Math.random() - .5).sort((a, b) => !!b.quest - !!a.quest);      // what a quest asks for stands first
+    riftHoles.forEach((h, i) => {
+      const kind = echoKind(h), { says } = ECHOES[kind], fresh = says.filter(s => !used.has(s) && s !== radarLast[kind]), list = fresh.length ? fresh : says;
+      const clue = list[Math.floor(Math.random() * list.length)], a = (turn0 + i * 360 / riftHoles.length + Math.random() * 30) * Math.PI / 180, r = 18 + Math.random() * 20;
+      used.add(clue); radarLast[kind] = clue;
+      h.echo = { kind, clue, x: 50 + Math.cos(a) * r, y: 50 + Math.sin(a) * r };
+    });
+    radarScans++;
+  }
+  // The batch without a pick, or with the one that is picked: the big key says where it goes.
+  function radarReadout(hole) {
+    const key = $('btnExploreHole'), box = $('stageBox');
+    box.classList.remove('ar-bottom-dock'); box.innerHTML = '';
+    lockedHoleId = hole?.id || null;
+    key.disabled = !hole; key.dataset.kind = hole?.portalType || '';
+    key.textContent = holeKeyText();
+    key.onclick = hole ? () => driveTo(hole.id) : null;
+    paintRadar();
+  }
+  function pickEcho(id) {
+    const hole = riftHoles.find(h => h.id === id);
+    if (!hole || radarDrive || mode !== 'holes') return;
+    if (id === lockedHoleId) return driveTo(id);                            // a second tap on the same echo goes there
+    cue('tap');
+    radarReadout(hole);
+  }
+  function driveTo(id) {
+    const hole = riftHoles.find(h => h.id === id);
+    if (!hole || radarDrive || mode !== 'holes') return;
+    cue('scan'); impact([20, 20, 35]);
+    const arrive = () => {
+      if (radarDrive?.id !== id) return;
+      stopDrive();
+      radarSpot++;
+      if (mode === 'holes' && mainMode === 'ar' && !windowUp()) enterRiftHole(id);
+      else if (mode === 'holes') radarReadout(hole);                        // the player went elsewhere meanwhile: the set waits with the pick
+      paintRadar();
+    };
+    radarDrive = { id, timer: setTimeout(arrive, RADAR_AWAY + RADAR_DRIVE) };
+    const key = $('btnExploreHole'), step = hole.quest && QU.stepOf(state, hole.quest);
+    key.textContent = _t('跳过'); key.onclick = arrive;
+    $('stageBox').classList.add('ar-bottom-dock');
+    $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${step ? `${questFace(questGiver(hole.quest), 24)}${_t('委托')} · ${questTitle(hole.quest)}` : _t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
+    paintRadar();
+  }
+  // The way is changed on the card before departing and in the settings, also in the middle of a trip: the batch at hand stays.
+  function changeWay(way) {
+    keepRadar({ way }); preview = null;
+    const cruising = mainMode === 'ar' && ['idle', 'holes'].includes(mode);
+    if (cruising) stopDrive();
+    if (mode === 'holes' && radarOn() && riftHoles.some(h => !h.echo)) tuneEchoes();
+    updateHUD();
+    if (cruising) { $('stageBox').innerHTML = ''; $('arHoleLayer').innerHTML = ''; setMainMode('ar'); }
+    else paintRadar();
+  }
+  function waySettings(card) {
+    const row = document.createElement('div');
+    row.className = 'gm-row way-row';
+    row.innerHTML = `<strong>${_t('探索方式')}</strong>${PICK.key({ list: radarWays(), value: radarOn() ? 'radar' : 'ar', name: _t('探索方式'), attr: 'id="wayKey"' })}`;
+    row.onchange = e => changeWay(e.target.value);
+    card.prepend(row);
+  }
+  function stopDrive() { clearTimeout(radarDrive?.timer); radarDrive = null; }
+
+  // The picture of the set is fetched and decoded before the first scan, and the set itself always stands ready below the dash:
+  // otherwise its clues come up first and the picture a beat later.
+  function readyRadar() {
+    if (radarArt || typeof Image === 'undefined') return;
+    radarSpot = Math.floor(Math.random() * 8);                              // not at the start of the game: its luck is counted in tests/ledger.cjs
+    const done = () => { if (radarReady) return; radarReady = true; paintRadar(); };
+    radarArt = ['device', 'plate', 'cockpit'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
+    Promise.all(radarArt.slice(0, 2).map(img => img.decode?.())).then(done, done);
+    setTimeout(done, 2500);                                                 // a bad connection does not hold the scan for ever
+    $('radarKit').innerHTML = '<div class="radar-hold"><div class="radar-set" id="radarBody"></div></div>';
+  }
+  // An event is over: the next scan starts by itself. Only the first one of a trip waits for the key.
+  const canScanAgain = () => radarOn() && mainMode === 'ar' && !!state.cruiseActive && mode === 'idle' && radarScans > 0 && !state.ambush && !document.hidden
+    && !windowUp() && !activeMerchant && $('cruiseReturnDock').hidden && !document.querySelector('.ask-modal.open,.merchant-modal.open') && !$('accountModal').classList.contains('open');
+  function scanAgain() {
+    if (radarAgain || !canScanAgain()) return;
+    radarAgain = setTimeout(() => { radarAgain = 0; if (canScanAgain()) { runScan(); radarAt = Date.now(); } }, 60);
+  }
+
+  // Everything that shows which way is played. Called with every change of the cruise screen (updateLensHud).
+  function paintRadar() {
+    const view = $('arView'), on = radarOn(), out = on && mainMode === 'ar' && !!state.cruiseActive, echoes = out && mode === 'holes' && riftHoles.length > 0;
+    view.classList.toggle('radar', on);
+    if ($('cruiseWay')) {
+      $('cruiseWay').hidden = !!window.RIFT_DESKTOP;
+      $('cruiseText').hidden = $('cruiseCamNote').hidden = on;
+      $('cruiseRadarText').hidden = !on;
+      PICK.fill($('cruiseWayKey'), radarWays(), on ? 'radar' : 'ar', _t('探索方式'));
+    }
+    $('btnExploreHole').hidden = on && !echoes;
+    $('mainScanPad').hidden = echoes && !!radarDrive;
+    if (on) { $('btnRetryCam').classList.add('hidden'); $('btnRetryCam').style.display = 'none'; }
+    if (!on) return;
+    readyRadar();
+    scanAgain();
+    view.classList.toggle('echoes', echoes && !radarDrive && radarReady);
+    view.classList.toggle('driving', echoes && !!radarDrive);
+    view.classList.toggle('turned', Math.floor(radarSpot / LANDS.length) % 2 === 1);
+    showLand();
+    const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
+    tune.hidden = !(out && mode === 'idle') || lessonScan();
+    const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
+    const odds = (state.exploreLv === 3 ? [3, 4, 5] : [state.exploreLv]).map(lv => { const { probs, top } = scanOdds(lv, { bonus: RADAR_BONUS }); return `<b>Lv.${lv}<i>${D.rarity(top)} ${Number(probs[top].toFixed(2))}%</i></b>`; }).join('');
+    const quest = QU && !full && !lessonScan() && QU.target(state), asks = quest && QU.stepOf(state, quest);
+    const line = (asks ? `<div class="radar-quest">${questFace(questGiver(quest), 34)}<span><b>${_t('委托')} · ${questTitle(quest)}</b>${asks.do === 'chest' ? _t('扫到宝箱时，会带着这个头像') : _t('这次扫描，有一道回音带着这个头像')}</span></div>` : '') + `<label>${_t('想找')}${radarKey('radarWant', true)}</label><div>${odds}</div><span>${words}</span>`;
+    if (!tune.hidden && tune.madeOf !== line) tune.innerHTML = tune.madeOf = line;
+    const batch = echoes ? riftHoles.map(h => h.id).join() : '';
+    if (batch !== radarBatch) {
+      radarBatch = batch;
+      if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%">${h.quest ? '!' : ''}</i>`).join('')}</div>
+        <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em><i>${_t('委托')} · </i>${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
+      radarUp = !!batch;
+    }
+    if (radarUp && view.classList.contains('echoes')) {                      // each new batch comes up with the set, as one piece
+      radarUp = false;
+      $('radarBody').animate?.([{ transform: 'translateY(75%)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.9,.3,1.05)' });
+    }
+    $('radarKit').querySelectorAll('[data-echo]').forEach(el => {
+      const mine = el.dataset.echo === lockedHoleId;
+      el.classList.toggle('on', mine);
+      if (el.matches('button')) el.setAttribute('aria-selected', String(mine));
+    });
+  }
+  $('radarKit')?.addEventListener?.('click', e => { const el = e.target.closest?.('[data-echo]'); if (el) pickEcho(el.dataset.echo); });
+  $('arView')?.addEventListener?.('change', e => {
+    if (e.target.id === 'cruiseWayKey') return changeWay(e.target.value);
+    if (!e.target.closest?.('[data-radar-want]')) return;
+    keepRadar({ want: e.target.value }); preview = null;
+    const plate = $('radarPlateWant');
+    if (plate) PICK.fill(plate, radarKinds(), radarSet.want);
+    paintRadar();
+  });
+  // Up and down pick an echo, Enter goes (and ends the drive), Space scans.
+  window.addEventListener('keydown', e => {
+    if (!radarOn() || mainMode !== 'ar' || !state.cruiseActive || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !['idle', 'holes'].includes(mode) || windowUp()) return;
+    if (/^(INPUT|TEXTAREA)$/.test(e.target?.tagName || '') || !$('cruiseReturnDock').hidden || document.querySelector('.merchant-modal.open,.ask-modal.open,.drop-veil,.talk-veil')) return;
+    if ($('guideModal')?.classList.contains('open') || $('accountModal').classList.contains('open')) return;
+    const other = e.target?.closest?.('button'), ours = !other || other.closest('#radarKit,.ar-action-row') && !other.matches('.drop-key');
+    if (!ours && other.matches(':focus-visible') && ['Enter', 'Space'].includes(e.code)) return;   // another key reached with Tab keeps its press
+    if (Date.now() - radarAt < 500 && ['Enter', 'Space'].includes(e.code)) return e.preventDefault();   // the last press of the fight or of its card
+    const step = { ArrowDown: 1, ArrowUp: -1 }[e.code];
+    if (step && mode === 'holes' && !radarDrive) {
+      const at = riftHoles.findIndex(h => h.id === lockedHoleId), n = riftHoles.length;
+      cue('tap'); radarReadout(riftHoles[at < 0 ? (step > 0 ? 0 : n - 1) : (at + step + n) % n]);
+    } else if (/^(Numpad)?Enter$/.test(e.code) && mode === 'holes') $('btnExploreHole').onclick?.();
+    else if (e.code === 'Space' && !radarDrive) runScan();
+    else return;
+    e.preventDefault();
+  });
   // ---- Separated-Thumb Resonance Capture ----
   function arcPath(cx, cy, r, startDeg, spanDeg) {
     const s = (startDeg - 90) * Math.PI / 180;
@@ -3815,7 +4035,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (activeTarget.isChest) { restoreExploration(); toast(_t('撬锁失败，宝箱锁死坍缩')); return; }
             mode = 'idle'; setScanPadVisible(true);
             $('stageBox').innerHTML = _t`<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
-            toast(_t('捕获失稳，信号逃逸'));
+            toast(_t('捕获失稳，信号逃逸')); updateLensHud();
             return;
           }
           paintRing();
@@ -4435,7 +4655,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       lockedHoleId = null;
       if ($('arHoleLayer')) $('arHoleLayer').innerHTML = '';
       restoreExploration();
-      toast(_t('旅商已离开，本批其余次元洞随之坍缩'));
+      toast(radarOn() ? _t('和旅商道别，换个地方再扫描') : _t('旅商已离开，本批其余次元洞随之坍缩'));
     }
     activeMerchant = null;
     if(cameraWanted()) startCamera();
@@ -8294,8 +8514,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
           <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv - 1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack * 100)}</td></tr>`).join('')}</tbody>
         </table></div></details>
-      <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
-      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('宝箱在金色裂隙里，扫描时就看得见，平均每 100 次探索约 30 个。连续五次没有，下次扫描必有。重新扫描不会换出宝箱。')}</p></details>
+      <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${radarOn() ? _t`餐车雷达让最高档的机会固定多 ${RADAR_BONUS}%，从占比最高的一档扣除。` : _t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
+      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('扫描时就看得出哪里有宝箱，平均每 100 次探索约 30 个。连续五次没有，下次扫描必有。重新扫描不会换出宝箱。')}</p></details>
       <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('宝箱固定按 3 次。三次都按在亮心里、中途没有按空，才会进入连点；否则直接打开。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
       <details class="rule-fold" data-fold="raid"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
     `));
@@ -9619,7 +9839,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if ($('scan' + lv).textContent !== label) $('scan' + lv).textContent = label;
     }
     const res = Math.min(5, state.arResonance || 0);
-    const scanLabel = res >= 5 ? _t('⚡ 过载扫描') : _t('🔭 扫描 Lv.') + state.exploreLv;
+    const scanLabel = res >= 5 ? _t('⚡ 过载扫描') : radarOn() ? radarScanText() : _t('🔭 扫描 Lv.') + state.exploreLv;
     if ($('mainScanPad').textContent !== scanLabel) $('mainScanPad').textContent = scanLabel;
     $('mainScanPad').classList.toggle('overdrive', res >= 5);
     if ($('arResPill')) {
@@ -9729,6 +9949,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function questGuide(id) {
     const s = QU.stepOf(state, id);
     if (!s) return _t`回到餐厅店内，等${questName(QU.byId[id].thanks.who)}上门道谢，也可以直接叫来。`;
+    if (radarOn()) {
+      if (s.do === 'catch') return s.cat ? _t`开车去巡航，扫描附近，挑带头像的那道${QUEST_CATS[s.cat]}回音，抓到它。` : _t('开车去巡航，扫描附近，挑带头像的那道回音，抓到它。');
+      return { trader: _t('开车去巡航，扫描附近，挑带头像的那道回音，找到旅商并进店交易。'), fight: _t('开车去巡航，扫描附近，挑带头像的那道回音，打赢那里的敌人。'), chest: _t('开车去巡航扫描，宝箱的回音会带着头像，开过去撬开它。'), ruin: _t('开车去巡航，扫描附近，挑带头像的那道回音，走完那处遗迹。') }[s.do];
+    }
     if (s.do === 'catch') return s.cat ? _t`前往巡航扫描裂隙，找到带头像标记的${QUEST_CATS[s.cat]}裂隙并捕获。` : _t('前往巡航扫描裂隙，找到带头像标记的裂隙并捕获。');
     return { trader: _t('前往巡航扫描裂隙，找到带头像标记的旅商并进店交易。'), fight: _t('前往巡航扫描裂隙，进入带头像标记的遇袭裂隙并打赢。'), chest: _t('前往巡航扫描裂隙，找到带头像标记的金色宝箱并撬开。'), ruin: _t('前往巡航扫描裂隙，进入带头像标记的遗迹并走完。') }[s.do];
   }
@@ -9741,7 +9965,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!state.quests.on[id]) return;
     state.quests.track = id; state.quests.barOff = false;
     delete state.lessons.on;                                               // one place on the bar: the later pick takes it
-    saveState(); paintQuests(true);
+    saveState(); paintQuests(true); paintRadar();
     if (QU.stepOf(state, id)) toast(mainMode === 'ar' ? _t`下一次扫描会出现${questMarkName(id)}` : _t`已追踪：去巡航扫描会出现${questMarkName(id)}`);
   }
   function questMarkName(id) {
@@ -9935,6 +10159,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function questTick() {
     if (!QU || document.hidden || !$('coverScreen').classList.contains('hidden')) return;
     if (QU.check(state, Date.now())) saveState();
+    // Whoever asks for something also writes, so that it is not missed: once for each quest (social.js keeps the ids).
+    for (const id of Object.keys(state.quests.ask)) if (QU.byId[id] && window.RIFT_SOCIAL?.questLetter?.(id, _t`📜 ${questName(questGiver(id))}：${questTitle(id)}`, QU.byId[id].ask.lines.map(QU.t).join('\n') + '\n\n' + _t('在店里答应下来，就能出门去办。'))) saveState();
     paintQuests();
     offerQuest();
   }
@@ -10968,12 +11194,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A paused attack of a cruise waits in the cruise, every other fight on the map.
   $('btnModeMap').onclick = () => { closeDrawer(false); setMainMode(mode === 'capture' && activeTarget?.prep && !activeTarget.finish ? 'ar' : 'hub'); };
   if ($('btnDepartCruise')) $('btnDepartCruise').onclick = () => {
-    state.cruiseActive = true;
+    state.cruiseActive = true; radarScans = 0;
     questTrip();
     saveState(); updateHUD();
     setMainMode('ar');
     cue('upgrade');
-    toast(_t('已出发巡航！扫描裂隙，找到金色的宝箱'));
+    toast(radarOn() ? _t('餐车出发了！扫描附近，挑一道回音开过去') : _t('已出发巡航！扫描裂隙，找到金色的宝箱'));
   };
   const isSupply = it => boxDef(it.id)?.kind === 'sup';
   function finishReturnCruise() {
@@ -11162,7 +11388,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') {
       window.BistroAudio.settings(body, activeAccountTab);
-      if (activeAccountTab === 'screen' && window.RIFT_DESKTOP) keySettings(body.firstElementChild);
+      if (activeAccountTab === 'screen') (window.RIFT_DESKTOP ? keySettings : waySettings)(body.firstElementChild);
       return;
     }
     if (activeAccountTab === 'gm') return renderGM(body);
@@ -11900,6 +12126,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       openList: openQuestList }, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut, labStep,
     get state() { return state; },
     get mainMode() { return mainMode; },
+    get radar() { return radarOn(); },                      // the cruise is played with the radar, not with the camera
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),
     get window() { return openWindow; },
     get covered() { return windowUp(); },                    // a window the player has to close before the diner is in front

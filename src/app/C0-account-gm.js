@@ -115,7 +115,7 @@
     pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') {
       window.BistroAudio.settings(body, activeAccountTab);
-      if (activeAccountTab === 'screen' && window.RIFT_DESKTOP) keySettings(body.firstElementChild);
+      if (activeAccountTab === 'screen') (window.RIFT_DESKTOP ? keySettings : waySettings)(body.firstElementChild);
       return;
     }
     if (activeAccountTab === 'gm') return renderGM(body);

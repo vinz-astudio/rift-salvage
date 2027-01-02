@@ -116,6 +116,7 @@
       openList: openQuestList }, showDishPic, closeDishPic, starCorner, codexBook, fameForNew, fameForRecipe, recipeWait, featureOpen, featureNeed, featureShut, labStep,
     get state() { return state; },
     get mainMode() { return mainMode; },
+    get radar() { return radarOn(); },                      // the cruise is played with the radar, not with the camera
     get editMode() { return editMode; }, liftBuild: () => liftSheet(true),
     get window() { return openWindow; },
     get covered() { return windowUp(); },                    // a window the player has to close before the diner is in front

@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {execFileSync}=require('node:child_process');
 (async()=>{
- const {verify,plan,conflicts,focused,FULL_ONLY,DATA_SAVE}=await import('../tools/impact.mjs');
+ const {verify,plan,conflicts,focused,FULL_ONLY,DATA_SAVE,wordless}=await import('../tools/impact.mjs');
  assert.deepEqual(verify(),[]);
  const subset=focused(['app.js','src/app/A7-quests.js']);
  assert(subset.includes('tests/quests.cjs') && subset.includes('tests/cloud.cjs') && subset.length<30);
@@ -24,6 +24,11 @@ const {execFileSync}=require('node:child_process');
  assert.deepEqual(focused(['README.md','docs/impact/任务与故事.md']),['tests/code.cjs','tests/impact.cjs']);
  // Exhaustive Class-A check: every tracked file must be scoped EXCEPT app.js and FULL_ONLY.
  const all=execFileSync('git',['ls-files','-z'],{encoding:'utf8'}).split('\0').filter(Boolean);
+ // The list itself and its runner never bring in unrelated checks, and new words in a file of numbers bring in only those that read words.
+ for(const f of ['tools/impact.mjs','tools/check.mjs'])assert.deepEqual(focused([f]),['tests/code.cjs','tests/impact.cjs'],f);
+ assert(!focused(['data.js','app.js','src/app/32-radar.js'],new Set(['data.js'])).includes('tests/duel.cjs'));
+ assert.equal(wordless("a(_t('一'), 3)"),wordless("a(_t('二'), 3)"));
+ assert.notEqual(wordless("a(_t('一'), 3)"),wordless("a(_t('一'), 4)"));
  const fullSet=new Set(['app.js',...FULL_ONLY]);
  const unexpectedFull=[], unexpectedScoped=[], missingTest=[];
  for(const f of all){

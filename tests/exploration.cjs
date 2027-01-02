@@ -14,7 +14,7 @@ function boot(openings = false) {
   const c = vm.createContext({
     window: { addEventListener: noop }, navigator: { userAgent: '' },
     document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: noop },
-    localStorage: { getItem: k => db[k], setItem: (k,v) => db[k] = v },
+    localStorage: { getItem: k => k === 'rift_radar' ? '{"way":"ar"}' : db[k], setItem: (k,v) => db[k] = v },
     setTimeout: noop, clearTimeout: noop, setInterval: noop, requestAnimationFrame: fn => { c.frame=fn; return 1; },
     cancelAnimationFrame: noop, performance, confirm: () => { throw Error('native dialog freezes the camera'); }, console
   });

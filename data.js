@@ -352,7 +352,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // Only tasks that can be done again every day, for ever: nothing that ends at a top level, such as upgrades.
   const DAILY_QUEST_TEMPLATES = [
-    { id: 'dq_scan',    type: 'explore_scan',    title: _t('废土巡逻扫描'),   desc: _t('完成 3 次 AR 探索扫描'), target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
+    { id: 'dq_scan',    type: 'explore_scan',    title: _t('废土巡逻扫描'),   desc: _t('巡航时扫描 3 次'), target: 3, rewardGold: 90,  rewardXp: 35, rewardEnergy: 2 },
     { id: 'dq_capture', type: 'capture',         title: _t('裂隙物资回收'),   desc: _t('成功捕获 4 件物资'),     target: 4, rewardGold: 130, rewardXp: 50, rewardEnergy: 2 },
     { id: 'dq_cook',    type: 'cook_dish',       title: _t('末日料理研发'),   desc: _t('在实验室出菜 1 道'),     target: 1, rewardGold: 150, rewardXp: 45, rewardEnergy: 1 },
     { id: 'dq_serve',   type: 'serve_customer',  title: _t('废土餐厅接待'),   desc: _t('成功接待 5 位顾客用餐'), target: 5, rewardGold: 160, rewardXp: 40, rewardEnergy: 2 },

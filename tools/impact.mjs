@@ -66,9 +66,8 @@ export const DATA_SAVE = [
 const dataSaveSet = new Set(DATA_SAVE);
 export const FULL_ONLY = [
  'cloud-sync.js','src/app/C5-cloud-sync.js',
- 'tools/check.mjs','tools/impact.mjs','tools/parts.mjs','tools/smoke.mjs','tools/smoke-saves.mjs',
+ 'tools/parts.mjs','tools/smoke.mjs','tools/smoke-saves.mjs',
  'tools/screens/cdp.mjs','tools/screens/serve.mjs','tools/screens/mock-cloud.js','tools/screens/drive-all.mjs',
- '.github/workflows/check.yml',
  'tests/saves/older.cjs'
 ];
 const fullOnlySet = new Set(FULL_ONLY);
@@ -78,6 +77,7 @@ const focus = {
  'src/app/20-helpers-daily.js':['daily','quests','codex','i18n'],
  'src/app/25-camera.js':['camera','controls','exploration','screen'],
  'src/app/30-scan-rift.js':['exploration','adventure','rarity','rares'],
+ 'src/app/32-radar.js':['radar','exploration','guide','controls'],
  'src/app/35-ring-effects.js':['adventure','bossgifts','exploration'],
  'src/app/40-ring-fight.js':['adventure','bossgifts','exploration'],
  'src/app/45-grid-loot-merchant.js':['exploration','economy','rares','rarity'],
@@ -144,6 +144,7 @@ const isArtFile = f => f.startsWith('art/') || f === 'art-sums.json' || f === 'i
  || /^tools\/(cut-sheets|harmonize-art|level-tones|lower-tables|plating_.*|split-feet|story-thumbs)\.py$/.test(f);
 function testsFor(f){
  if(fullOnlySet.has(f))return null;
+ if(['tools/check.mjs','tools/impact.mjs','.github/workflows/check.yml'].includes(f))return [];      // the list and its runner: code and impact, which always run, read all of it. A new module on the list tests nothing else (the owner, 2027-01-02)
  if(Object.hasOwn(focus,f))return focus[f].map(n=>'tests/'+n+'.cjs');
  if(DOC_FILES.has(f) || f.startsWith('docs/'))return [];
  if(isArtFile(f))return ART_TESTS;
@@ -155,14 +156,17 @@ function testsFor(f){
  if(f.startsWith('tools/screens/') || STANDALONE_TOOLS.has(f))return [];
  return null;
 }
-export function focused(diff){
+// textOnly: files of DATA_SAVE in which nothing but the words shown to the player changed.
+export const WORDS = ['tests/i18n.cjs','tests/daily.cjs','tests/codex.cjs','tests/version.cjs'];
+export const wordless = s => s.replace(/_t(?:\(\s*'(?:[^'\\\n]|\\.)*'\s*\)|`[^`$\\]*`)/g,'_t()');
+export function focused(diff,textOnly=new Set()){
  if(!diff.length)return null;
  const input=diff.filter(f=>f!=='app.js'&&!Object.hasOwn(pagesCache,f));
  if(!input.length)return diff.includes('app.js')?null:['tests/code.cjs','tests/impact.cjs'];
  if(diff.includes('app.js')&&!input.some(f=>f.startsWith('src/app/')))return null;
  const out=new Set(['tests/code.cjs','tests/impact.cjs']);
  for(const f of input){
-  const mapped=dataSaveSet.has(f)?[...suites,...ART_TESTS,'tools/smoke-saves.mjs']:testsFor(f);
+  const mapped=textOnly.has(f)?WORDS:dataSaveSet.has(f)?[...suites,...ART_TESTS,'tools/smoke-saves.mjs']:testsFor(f);
   if(mapped===null)return null;
   for(const t of mapped)out.add(t);
  }
@@ -199,15 +203,6 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
   const outside=allow?diff.filter(f=>!allow.includes(f)):diff;
   const collision=conflicts(diff,other), result=plan(diff,stale.length);
   console.log(JSON.stringify({base:git('rev-parse',base),diff,stale,outside,collision,...result},null,2));
-  if(stale.length||outside.length||collision.length||!allow)process.exitCode=1;
-  else if(args.includes('--focus') && !args.includes('--run') && focused(diff)){
-   const tests=focused(diff), py=process.platform==='win32'?'python':'python3';
-   for(const file of tests)execFileSync(file.endsWith('.py')?py:process.execPath,[file],{stdio:'inherit'});
-   console.log('READY (focused): '+tests.length+' checks.');
-  }
-  else if(args.includes('--run') || args.includes('--focus')) {
-   execFileSync(process.execPath,['tools/parts.mjs','--check'],{stdio:'inherit'});
-   execFileSync(process.execPath,[result.mode==='docs'?'tests/impact.cjs':'tools/check.mjs'],{stdio:'inherit'});
-  }
+  if(stale.length||outside.length||collision.length||!allow)process.exitCode=1;      // it only reports; tools/check.mjs runs the checks
  }
 }

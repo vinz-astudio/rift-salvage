@@ -10,7 +10,7 @@ function make(save){
   return boot(save,null,{ files, before:{data:c=>{c.wall=()=>now;}},
     expose: 'life:dinerLife, setAway:n=>{away=n;}, mail:window, setMerchant:m=>{activeMerchant=m;}, meetAgain, generateMerchantOffer, openMerchant, merchant:()=>activeMerchant, setClock:v=>{clockAt=v;}, say:id=>window.RIFT_TALK.say({id,role:"think"}, {}, {talk:()=>({dishes:[]})}).text, ' });
 }
-const letters=g=>g.state.social?.mail?.filter(m=>m.tab==='letters')||[];
+const letters=g=>g.state.social?.mail?.filter(m=>m.kind==='diner')||[];
 const food={id:9001,name:'矿工的午饭',materials:{mutant_rat:1},edibleStars:3,steps:3};
 const meal=(spriteId,price=20)=>({spriteId,dishId:food.id,dishName:food.name,price,tasteResult:'love'});
 const seat={spriteId:1,wish:'meat'};
@@ -46,7 +46,7 @@ letters(g)[0].text+='<矿工的午饭>';
 letters(g)[0].open=true;
 mail.openView('mail');
 assert(g.get('socialBody').innerHTML.includes('&lt;矿工的午饭&gt;'));
-assert(g.get('socialTabs').innerHTML.includes('来信'));
+assert(!g.get('socialTabs').innerHTML.includes('来信'), 'letters of regulars lie under 游戏');
 assert(!g.get('socialBody').innerHTML.includes('postDraft'));
 assert(!g.get('socialBody').innerHTML.includes('<矿工的午饭>'));
 letters(g)[0].text=originalText;
