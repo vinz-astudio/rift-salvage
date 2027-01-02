@@ -37,7 +37,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
   // ---- The boss is exactly the one of the order.
   {
     const b = F.BOSSES[0];
-    same([b.id, b.need, b.limit, b.span, b.lock, b.top, b.ramp, b.slow, b.breath, b.rush, b.icon], ['puffer', 3, 15, 8, 1, 1800, .12, [60, 160], [.5, 1.1], [.5, 1.6], ['fun', 0]]);
+    same([b.id, b.need, b.limit, b.span, b.lock, b.top, b.ramp, b.slow, b.breath, b.rush, b.icon], ['puffer', 3, 15, 20, 1, 1800, .12, [60, 160], [.5, 1.1], [.5, 1.6], ['fun', 0]]);
     assert(b.name && b.line && b.rule && b.board);
     assert.equal(F.BOSSES[0].plays, 7); assert(F.BOSSES.every(b => b.plays > 0)); assert.equal(F.PRESSES, 3);
   }
@@ -64,7 +64,7 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     assert.equal(lo(0), 1440); assert.equal(lo(.5), 1440); assert(Math.abs(lo(.56) - 750) < 1e-6); assert(Math.abs(lo(.62) - 60) < 1e-6); assert.equal(lo(1.1), 60); assert(Math.abs(lo(1.24) - 1440) < 1e-6);
     assert(Math.abs(hi(1.6 + .12 + .5) - 160) < 1e-9); assert(Math.abs(hi(1.6 + .12 + 1.1 + .12) - 1440) < 1e-6);
     assert(Math.abs(F.tide(boss, () => 0)(.1745) - 1800 * (.8 + .2 * Math.sin(9 * .1745))) < 1e-6);   // a fresh pointer: time only goes forward
-    const f = F.foe(boss, () => 0); assert(f.fun && f.arc === 8 && f.key === 'fun' && typeof f.at === 'function' && f.goals.length === 0);
+    const f = F.foe(boss, () => 0); assert(f.fun && f.arc === 20 && f.key === 'fun' && typeof f.at === 'function' && f.goals.length === 0);
     const { boss: b2, battle } = E.setUpFun(boss, () => 0); assert(b2.fun && battle.funHits === 0 && battle.funPresses === 0 && battle.total === 0);
   }
   // ---- The score there and back, what is refused, and the order.

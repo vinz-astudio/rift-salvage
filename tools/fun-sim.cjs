@@ -1,5 +1,5 @@
 // The puffer as the game plays him: the real pointer of fun.js, pictures 60 times a second, the arc put 60-300 degrees ahead, a press judged on the picture shown, 1 s lock after a miss.
-// A player: sees the pointer go slow (below thr) for `see` s, decides `motor` s before pressing, error of the finger sig s. Checked against the real fight in the page on 2027-01-02: the same players won 8 of 100, 15 of 114 and 2 of 99 runs. No person was measured.
+// A player: sees the pointer go slow (below thr) for `see` s, decides `motor` s before pressing, error of the finger sig s. Checked against the real fight in the page on 2027-01-02: with the span of 20 degrees the expert won 15 of 109 runs and the keen one 10 of 111. No person was measured.
 // node tools/fun-sim.cjs [runs]
 const path=require('path');globalThis.window=globalThis;require(path.join(__dirname,'../fun.js'));const F=globalThis.RIFT_FUN,B=F.BOSSES[0];
 const R=Math.random,G=()=>Math.sqrt(-2*Math.log(1-R()))*Math.cos(6.2832*R()),N=+process.argv[2]||20000,FR=1/60;
@@ -17,3 +17,6 @@ T('expert, notices later (.12+.20, 22 ms)',{sig:.022,lapse:.005,see:.12,motor:.2
 T('expert, steadier (.06+.15, 15 ms)',{sig:.015,lapse:.005,see:.06,motor:.15,thr:600});
 T('keen (.12+.20, 32 ms)',{sig:.032,lapse:.02,see:.12,motor:.2,thr:450});
 T('ordinary (.20+.20, 40 ms)',{sig:.04,lapse:.05,see:.2,motor:.2,thr:320});
+// The same players when they also dare to press at a higher speed (a wide target allows it), and one who only hammers: a press every time the keys are free.
+for(const thr of[900,1200])for(const[n,P]of[['expert',{sig:.022,lapse:.005,see:.06,motor:.2}],['steadier',{sig:.015,lapse:.005,see:.06,motor:.15}],['keen',{sig:.032,lapse:.02,see:.12,motor:.2}]])T(n+', presses up to '+thr+' degrees a second',{...P,thr});
+{let w=0;for(let k=0;k<N;k++){const at=F.tide(B);let x=0,edge=60+R()*240,free=R()*.2,h=0;for(let t=FR;t<B.limit&&h<B.need;t+=FR){x+=at(t)*FR;if(t>=free){const d=((x-edge)%360+360)%360;if(d<=B.span){h++;edge=x+60+R()*240;free=t+.15;}else free=t+B.lock+.05+R()*.1;}}if(h>=B.need)w++;}console.log('hammering blindly'.padEnd(46),'win',(w/N*100).toFixed(1)+'%','average',(N/w).toFixed(1));}
