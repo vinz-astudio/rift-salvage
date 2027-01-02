@@ -2631,9 +2631,13 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const span = captureSpan(), [near, far] = window.RIFT_FUN.AHEAD, gap = between(near, far);
     capTargetDeg = (capAngle + (capDir > 0 ? gap : -gap - span) + 720) % 360;
   }
-  // His speech bubble (under his name tag) changes on events only, never on a timer: the start, a breath, a miss, a hit (fun.js say).
-  const funSay = (t, kind) => changeText($('foeSay'), window.RIFT_FUN.say(t.boss, kind));
-  // Both keys grey out while he chokes on the water, and a word says so. The goldfish in the porthole is dizzy (cell 2 of art/fun-dial.webp: a class, no layout).
+  // His speech bubble (beside his head, the tail at his mouth) changes on events only, never on a timer: the start, a breath, a miss, a hit (fun.js say). It pops out of the tail.
+  function funSay(t, kind) {
+    const el = $('foeSay');
+    changeText(el, window.RIFT_FUN.say(t.boss, kind));
+    if (!stillness()) el?.animate?.([{ transform: 'scale(.55)' }, { transform: 'scale(1.1)', offset: .6 }, { transform: 'none' }], { duration: 240, easing: 'ease-out' });
+  }
+  // Both keys grey out while he chokes on the water, and the line under the ring says so; else it holds the rule, so its height never changes. The goldfish in the porthole is dizzy (cell 2 of art/fun-dial.webp: a class, no layout).
   function funKeys(t) {
     const shut = t.lock > 0;
     if (t.keysShut === shut) return;
@@ -2641,7 +2645,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const id of ['triggerPad', 'rightPad']) { const key = $(id); key.classList.toggle('choked', shut); key.setAttribute('aria-disabled', String(shut)); }
     $('funDial')?.classList.toggle('choke', shut);
     $('funPress')?.classList.toggle('choke', shut);       // the head in the pressure tube wobbles while the keys are shut
-    changeText($('capPaceTxt'), shut ? _t('呛到水') : '');
+    changeText($('capPaceTxt'), shut ? _t('呛到水') : t.boss.tip); $('capPaceTxt').classList.toggle('choke', shut);
   }
   // He swells while he rushes and sinks while he breathes: the CSS `scale` of the foe, which no press and no frame has to lay out. The track takes the shade of `slack`.
   // The goldfish in the porthole is relieved while he breathes (cell 1) and panics while he rushes (cell 0); his bubble speaks at every second breath. This is what is
@@ -3700,7 +3704,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="foe-corner left">
               <div class="foe-title"><b>${target.enemy.name}</b><small id="enemyPhase"></small></div>
               <div class="foe-icons" id="foeBuffs"></div>
-              ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
             </div>
             <div class="foe-corner right">
               <div class="foe-tools">${target.boss ? `<div class="foe-clock" id="foeClock" role="timer">⏱ ${target.boss.limit ? Math.floor(target.boss.limit / 60) + ':' + String(target.boss.limit % 60).padStart(2, '0') : '2:00'}</div>` : ''}<button class="pause-key" id="btnPause" aria-label="${_t('暂停')}"><i></i></button></div>
@@ -3710,6 +3713,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <div class="arena-foe-stage">
             <div class="arena-foe-shadow" aria-hidden="true"></div>
             <div id="arenaFoe" class="exp-icon">${target.enemy.icon}</div>
+            ${target.boss?.fun ? `<div class="foe-say" id="foeSay" aria-hidden="true">${window.RIFT_FUN.say(target.boss, 'start')}</div>` : ''}
           </div>
           <div class="arena-vfx" id="arenaVfx"></div>
           ${ironHtml}
@@ -3722,7 +3726,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             <div class="ring-center">${target.boss?.fun ? '<div class="fun-dial" id="funDial" aria-hidden="true"></div>' : ''}<div class="arena-meter"><span class="center-hp" id="enemyLife"></span><strong id="arenaCombo"></strong></div></div>${chips('red', 10)}${hands}${tipHtml}<div class="ring-intro" id="ringIntro" role="status" hidden></div>
           </div>
         </div>
-        <div class="cap-line"><span class="cap-pace" id="capPaceTxt"></span></div>
+        <div class="cap-line"><span class="cap-pace" id="capPaceTxt">${target.boss?.fun ? target.boss.tip : ''}</span></div>
         <div class="arena-keys"><button class="trigger-pad" id="triggerPad">${attackLabel(false)}</button><button class="trigger-pad" id="rightPad">${attackLabel(true)}</button></div>
         <div class="pause-veil" id="pauseCard" hidden></div>
         <div class="end-show" id="endShow" role="img" hidden></div>

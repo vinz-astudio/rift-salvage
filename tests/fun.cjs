@@ -282,10 +282,10 @@ const EAST = 8 * 3600000, mk = () => ({ honors: H.normalize({}) });
     assert(read('src/app/A5-clock-hud.js').includes("class=\"me-ribbon\" aria-hidden=\"true\"") && read('src/app/A5-clock-hud.js').includes("'|' + marked"), 'the ribbon is part of what paintMe compares, so it appears when the first excuse is won');
     assert(/\.me-ribbon \{[^}]*pointer-events:none/.test(css) && /\.me-ribbon \{[^}]*width:13px/.test(css) && /\.me-key > \.face \{[^}]*z-index:1/.test(css));
     assert(read('social.js').includes('data-book') && read('social.js').includes('me-pass-wrap') && !read('social.js').includes('me-excuse') && read('social.js').includes('🦆 娱乐周'));
-    // The fight: one porthole, picked by class (no layout), three ducks that replace the words, the bubble at the left under the name tag; and the same in app.js.
+    // The fight: one porthole, picked by class (no layout), three ducks that replace the words, the bubble at his mouth, the line under the ring never without its height; and the same in app.js.
     for (const f of ['src/app/40-ring-fight.js', 'app.js']) assert(read(f).includes('id="funDial"') && read(f).includes('id="foeSay"') && read(f).includes("funSay(t, 'miss')") && read(f).includes("b.funHits === 1 ? 'hit' : 'hit2'"), f);
     for (const f of ['src/app/35-ring-effects.js', 'app.js']) assert(read(f).includes("$('funDial')?.classList.toggle('breath', breath)") && read(f).includes("$('funDial')?.classList.toggle('choke', shut)") && read(f).includes("press.classList.toggle('rush', !breath)") && read(f).includes("$('funPress')?.classList.toggle('choke', shut)"), f);
-    assert(/\.fun-dial \{[^}]*width:52%[^}]*animation:ring-bob/.test(css) && /\.fun-duck \{[^}]*filter:brightness\(0\) invert\(\.8\) sepia\(\.5\)/.test(css) && !/\.fun-duck \{[^}]*grayscale\(1\) brightness\(\.22\)/.test(css) && /\.foe-say \{[^}]*max-width:40cqw/.test(css));
+    assert(/\.fun-dial \{[^}]*width:52%[^}]*animation:ring-bob/.test(css) && /\.fun-duck \{[^}]*filter:brightness\(0\) invert\(\.8\) sepia\(\.5\)/.test(css) && !/\.fun-duck \{[^}]*grayscale\(1\) brightness\(\.22\)/.test(css) && /\.foe-say \{[^}]*bottom:calc\(var\(--giant\)\*\.215\)[^}]*font-size:18px/.test(css) && /\.arena \.cap-pace:empty::before \{ content:/.test(css));
     // The two tubes stand in the place of the vitals (which stay in the markup, hidden, and are untouched for the other fights); the ducks left the porthole for the left tube.
     for (const f of ['src/app/40-ring-fight.js', 'app.js']) {
       const s = read(f);
