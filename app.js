@@ -2612,6 +2612,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   };
   let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
   const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
+  const radarWays = () => [['radar', _t('雷达探索（开餐车）')], ['ar', _t('AR 实景（用镜头）')]];
   const radarKey = (id, up) => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want${up ? ' data-drop="up"' : ''}` });
   const echoKind = h => h.quest && QU.stepOf(state, h.quest)?.do === 'fight' ? 'fight' : h.portalType === 'rift' ? h.cat : h.portalType;
 
@@ -2627,7 +2628,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // A fresh batch gets its clues and its places on the dial. No sentence comes twice in one batch, nor twice running for a kind.
   function tuneEchoes() {
     const used = new Set(), turn0 = Math.random() * 360;
-    riftHoles.sort(() => Math.random() - .5);
+    riftHoles.sort(() => Math.random() - .5).sort((a, b) => !!b.quest - !!a.quest);      // what a quest asks for stands first
     riftHoles.forEach((h, i) => {
       const kind = echoKind(h), { says } = ECHOES[kind], fresh = says.filter(s => !used.has(s) && s !== radarLast[kind]), list = fresh.length ? fresh : says;
       const clue = list[Math.floor(Math.random() * list.length)], a = (turn0 + i * 360 / riftHoles.length + Math.random() * 30) * Math.PI / 180, r = 18 + Math.random() * 20;
@@ -2669,8 +2670,25 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const key = $('btnExploreHole'), step = hole.quest && QU.stepOf(state, hole.quest);
     key.textContent = _t('跳过'); key.onclick = arrive;
     $('stageBox').classList.add('ar-bottom-dock');
-    $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${_t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
+    $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${step ? `${questFace(questGiver(hole.quest), 24)}${_t('委托')} · ${questTitle(hole.quest)}` : _t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
     paintRadar();
+  }
+  // The way is changed on the card before departing and in the settings, also in the middle of a trip: the batch at hand stays.
+  function changeWay(way) {
+    keepRadar({ way }); preview = null;
+    const cruising = mainMode === 'ar' && ['idle', 'holes'].includes(mode);
+    if (cruising) stopDrive();
+    if (mode === 'holes' && radarOn() && riftHoles.some(h => !h.echo)) tuneEchoes();
+    updateHUD();
+    if (cruising) { $('stageBox').innerHTML = ''; $('arHoleLayer').innerHTML = ''; setMainMode('ar'); }
+    else paintRadar();
+  }
+  function waySettings(card) {
+    const row = document.createElement('div');
+    row.className = 'gm-row way-row';
+    row.innerHTML = `<strong>${_t('探索方式')}</strong>${PICK.key({ list: radarWays(), value: radarOn() ? 'radar' : 'ar', name: _t('探索方式'), attr: 'id="wayKey"' })}`;
+    row.onchange = e => changeWay(e.target.value);
+    card.prepend(row);
   }
   function stopDrive() { clearTimeout(radarDrive?.timer); radarDrive = null; }
 
@@ -2700,7 +2718,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('cruiseWay').hidden = !!window.RIFT_DESKTOP;
       $('cruiseText').hidden = $('cruiseCamNote').hidden = on;
       $('cruiseRadarText').hidden = !on;
-      PICK.fill($('cruiseWayKey'), [['radar', _t('雷达探索（开餐车）')], ['ar', _t('实景扫描（用镜头）')]], on ? 'radar' : 'ar', _t('探索方式'));
+      PICK.fill($('cruiseWayKey'), radarWays(), on ? 'radar' : 'ar', _t('探索方式'));
     }
     $('btnExploreHole').hidden = on && !echoes;
     $('mainScanPad').hidden = echoes && !!radarDrive;
@@ -2715,14 +2733,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     tune.hidden = !(out && mode === 'idle') || lessonScan();
     const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
     const odds = (state.exploreLv === 3 ? [3, 4, 5] : [state.exploreLv]).map(lv => { const { probs, top } = scanOdds(lv, { bonus: RADAR_BONUS }); return `<b>Lv.${lv}<i>${D.rarity(top)} ${Number(probs[top].toFixed(2))}%</i></b>`; }).join('');
-    const line = `<label>${_t('想找')}${radarKey('radarWant', true)}</label><div>${odds}</div><span>${words}</span>`;
+    const quest = QU && !full && !lessonScan() && QU.target(state), asks = quest && QU.stepOf(state, quest);
+    const line = (asks ? `<div class="radar-quest">${questFace(questGiver(quest), 34)}<span><b>${_t('委托')} · ${questTitle(quest)}</b>${asks.do === 'chest' ? _t('扫到宝箱时，会带着这个头像') : _t('这次扫描，有一道回音带着这个头像')}</span></div>` : '') + `<label>${_t('想找')}${radarKey('radarWant', true)}</label><div>${odds}</div><span>${words}</span>`;
     if (!tune.hidden && tune.madeOf !== line) tune.innerHTML = tune.madeOf = line;
     const batch = echoes ? riftHoles.map(h => h.id).join() : '';
     if (batch !== radarBatch) {
       radarBatch = batch;
-      if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%"></i>`).join('')}</div>
+      if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%">${h.quest ? '!' : ''}</i>`).join('')}</div>
         <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
-        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 20) : ''}<span>${h.echo.clue}</span></button>`).join('')}</div>`;
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em>${_t('委托')} · ${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
       radarUp = !!batch;
     }
     if (radarUp && view.classList.contains('echoes')) {                      // each new batch comes up with the set, as one piece
@@ -2737,7 +2756,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   $('radarKit')?.addEventListener?.('click', e => { const el = e.target.closest?.('[data-echo]'); if (el) pickEcho(el.dataset.echo); });
   $('arView')?.addEventListener?.('change', e => {
-    if (e.target.id === 'cruiseWayKey') { keepRadar({ way: e.target.value }); preview = null; updateHUD(); setMainMode('ar'); return; }
+    if (e.target.id === 'cruiseWayKey') return changeWay(e.target.value);
     if (!e.target.closest?.('[data-radar-want]')) return;
     keepRadar({ want: e.target.value }); preview = null;
     const plate = $('radarPlateWant');
@@ -4275,7 +4294,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   // What a trader carries besides furniture. The codex reads this too.
   const TRADER_TOP = 3, tradersOf = id => D.ITEMS[id].tier > TRADER_TOP ? [] : D.MERCHANT_TYPES.filter(m => m.specialty === 'all' || m.specialty === D.ITEMS[id].cat);
-  function generateMerchantOffer(merchantType, merchantLv) {
+  function generateMerchantOffer(merchantType, merchantLv, home = false) {
     const mType = merchantType || D.MERCHANT_TYPES[Math.floor(Math.random() * D.MERCHANT_TYPES.length)];
     const mLv = Math.max(1, Math.min(5, merchantLv || 1));
     const lvDef = D.MERCHANT_LEVELS[mLv - 1];
@@ -4288,6 +4307,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       const j = Math.floor(Math.random() * (i + 1));
       [pool[i], pool[j]] = [pool[j], pool[i]];
     }
+    const reserved = home ? dinerLife.pack(mType, pool) : null;
     const offer = pool.slice(0, count).map(id => ({
       id,
       price: D.getMerchantSellPrice(id, mLv),
@@ -4305,7 +4325,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         furnOffer.push({ id: f.id, price: Math.round(f.goldCost * 1.15), stock: 1 });
       });
     }
-    return { type: mType, lv: mLv, offer, furnOffer };
+    return { type: mType, lv: mLv, offer, furnOffer, reserved };
   }
 
   function captureQuantity(id, level) {
@@ -4428,7 +4448,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     // A trader out on a cruise: going in is the step of a quest, or what brings one.
     const questRow = source === 'rift' ? questDone('trader', target?.quest) : '';
     if (target) delete target.quest;
-    activeMerchant = { ...generateMerchantOffer(mType, mLv), candIdx, source, questRow };
+    activeMerchant = { ...generateMerchantOffer(mType, mLv, source === 'diner'), candIdx, source, questRow };
+    if (activeMerchant.reserved) dinerLife.invoice(activeMerchant);
     if (source === 'diner' && $('traderCall')) $('traderCall').hidden = true;
     if (!state.discoveredMerchants.includes(mType.id)) state.discoveredMerchants.push(mType.id);
     activeMerchantTab = 'buy';
@@ -4443,7 +4464,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!activeMerchant) return;
     const { type, lv, offer, furnOffer } = activeMerchant;
     if ($('merchantTitle')) $('merchantTitle').innerHTML = `${D.bookPic('t_' + type.id)} <span>${type.name} Lv.${lv}</span>`;
-    if ($('merchantDesc')) { $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`; if (activeMerchant.questRow) $('merchantDesc').insertAdjacentHTML?.('beforeend', activeMerchant.questRow); }
+    if ($('merchantDesc')) {
+      $('merchantDesc').textContent = _t`${type.desc} · 货品 ${offer.length} 种`;
+      if (activeMerchant.reserved) {
+        const product = D.ITEMS[activeMerchant.reserved.id].name;
+        $('merchantDesc').textContent += ' · ' + (activeMerchant.reserved.times > 2 ? _t`你常买的「${product}」这回也带了。` : _t`我给你把「${product}」放在货单最前面了。`);
+      }
+      if (activeMerchant.questRow) $('merchantDesc').insertAdjacentHTML?.('beforeend', activeMerchant.questRow);
+    }
     $('merchantGoldBar').textContent = _t`金币：${D.money(state.gold)}`;
     for (const [id, tab] of [['btnBuyAll', 'buy'], ['btnSellAll', 'sell']]) if ($(id)) { $(id).style.display = activeMerchantTab === tab ? 'inline-flex' : 'none'; $(id).classList.toggle('hidden', activeMerchantTab !== tab); }
 
@@ -4504,6 +4532,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           if (want <= 0) { toast(_t('金币或库存不足')); return; }
           state.gold -= want * item.price;
           item.stock -= want;
+          dinerLife.bought(activeMerchant, item.id, want);
           const home = activeMerchant.source === 'diner', res = home ? null : addLoot(item.id, want);
           if (home) { state.vault[item.id] = (state.vault[item.id] || 0) + want; book('food', want * item.price); }
           markDiscoveredItem(item.id);
@@ -4564,6 +4593,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (canQty <= 0) continue;
       state.gold -= canQty * m.price;
       m.stock -= canQty;
+      dinerLife.bought(activeMerchant, m.id, canQty);
       if (activeMerchant.source === 'diner') { state.vault[m.id] = (state.vault[m.id] || 0) + canQty; book('food', canQty * m.price); }
       else addLoot(m.id, canQty);
       markDiscoveredItem(m.id);
@@ -5904,13 +5934,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     }
     const wished = s.wish ? ready.filter(d => hasFood(d, s.wish)) : ready;
     if (!wished.length && Math.random() < D.GUESTS.leave) {
+      dinerLife.missed(s);
       loseOrder(dishes.filter(d => hasFood(d, s.wish)));
       const name = D.GUESTS.names[s.wish];
       pushSeatPopup(i, _t`想吃${name}…`, '#d9c39a'); displease(_t`😞 ${s.custName} 想吃${name}，但现在点不到，不满意地离开了`, s, 'none');
       return false;
     }
     if (!wished.length) slip(s, 'wish');
-    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || pickWeighted(pick);
+    const pick = wished.length ? wished : ready, sp = s.special && specialOrder(s, pick, lb), dish = sp?.dish || dinerLife.preference(s,pick) || pickWeighted(pick);
     if (sp) s.spOk = sp.ok;
     if (s.special === 'swap' && s.spOk) { const foods = swapFood(dish); s.swap = foods[Math.floor(Math.random() * foods.length)]; }   // paid in food, not in gold
     if (s.special === 'rush') s.rushLeft = D.SPECIAL_GUEST_RULE.rushSec;
@@ -6277,6 +6308,388 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   const SLIPS = { seat: _t('等位太久'), food: _t('上菜太慢'), bill: _t('结账太慢'), taste: _t('菜不好吃'), wish: _t('没有想吃的菜') };
   const SLIP_WHY = { seat: 'wait', food: 'wait', bill: 'wait', taste: 'poor', wish: 'none' };   // the reason it gets in the books of the reputation
   const pickGuestSprite = (isDark, uid) => isDark ? 4 : [1, 2, 3, 14][Math.abs(uid || 0) % 4];
+  // Diner life. Only read the ledger at a decision, never on a timer.
+  const dinerLife = (() => {
+    const people = [1, 2, 3, 14];
+    const signatures = {
+      1: [_t('老矿工'), 'meat', _t('老板，我下工了。'), _t('工帽里夹了张纸条。')],
+      2: [_t('粉发姑娘'), 'sea', _t('我给你留了张明信片。'), _t('今天从海边绕了点路。')],
+      3: [_t('白机器人'), 'plant', _t('用餐日志，手写副本。'), _t('这封信没用自动填字。')],
+      14: [_t('披肩奶奶'), 'plant', _t('孩子，听我唠叨两句。'), _t('写完家书，还有半页纸。')]
+    };
+    const hour = () => Math.floor(dinerNow() / 3600000);
+    const ledger = () => state.streetLife ||= { guests: {}, trade: {}, recent: [], sent: {} };
+    const visitor = id => ledger().guests[id] ||= { meals: [], misses: {}, pulls: 0 };
+    const current = (x, age) => x && hour() >= x.day && hour() - x.day < age;
+    // Variants advance only when a player can see them. Independent cursors survive reload.
+    const bank = window.RIFT_LIFE_LINES || {};
+    function line(id,slot,kind='word',args=[]) {
+      const rows=bank[id+'.'+slot] || bank['*.'+slot];
+      if (!rows) return '';
+      const seq=ledger().sequence ||= {}, key=id+'/'+kind+'/'+slot;
+      const i=seq[key] || 0;
+      seq[key]=(i+1)%rows.length;
+      return rows[i].replace(/\{(\d+)\}/g,(_,n)=>args[n]??'');
+    }
+    function write(from,author,topic,subject,lines,names=[],closing=topic) {
+      const l=ledger(), day=hour(), key=from+'/'+topic;
+      if (away || day!==Math.floor(Date.now()/3600000) || !window.RIFT_SOCIAL?.postLocal) return false;
+      l.recent=l.recent.filter(x=>current(x,12));
+      const today=l.recent.filter(x=>x.day===day);
+      const follow=['shiftBell','coast','ink','table','oil','portions','detour','retry','sample','echo','won','pass','back','tip','recover','sea','route','saving','rise','smooth'].includes(topic);
+      if (today.length && !follow) return false;
+      if (today.length>=2 ||
+          l.recent.some(x=>(x.from===from && x.day===day) || x.key===key || (x.topic===topic && current(x,topic==='smooth'?5:2)))) return false;
+      const count=l.sent[from]||0, intro=signatures[from];
+      const heading=bank[from+'.'+closing] ? line(from,closing) : '';
+      const title=bank['*.'+topic] ? line('*',topic,'subject') : subject;
+      const opening=intro && count%3!==1 && (line(from,'open','intro') || intro[2+count%2]);
+      const details=typeof lines==='function'?lines():lines;
+      const body=[opening,...details,heading].filter(Boolean).join('\n');
+      if (!window.RIFT_SOCIAL.postLocal(author+' · '+title,body,names)) return false;
+      l.recent.push({day,from,key,topic}); l.sent[from]=count+1;
+      return true;
+    }
+    function thought(id,topic,text) {
+      const p=visitor(id);
+      if (away || p.spoke===hour() || current(p.thought,1)) return;
+      if (p.heard?.[topic]!=null && hour()-p.heard[topic]<3) return;
+      p.thought={topic,text,day:hour()};
+    }
+    function note(id,topic,title,text,spoken,names) {
+      thought(id,topic,spoken);
+      return write(id,signatures[id][0],topic,title,text,names);
+    }
+    // One-off links from completed quests. People know only what was passed along.
+    function relay(id,d,day) {
+      const done=state.quests?.done;
+      if (!done || away || !window.RIFT_LIFE_LINES) return;
+      const l=ledger(), links=l.links ||= {};
+      if (id===2 && !links.sea && done.includes('sea') && hasFood(d,'sea')) {
+        if (write(5,_t('草帽爷爷'),'sea','',[_t`她在纸条上写的是「${d.name}」。`],[d.name])) {
+          links.sea=true; thought(5,'word','');
+        }
+      }
+      if (!done.includes('blank') || links.flight || links.lastCheck===day) return;
+      links.lastCheck=day;
+      if (links.mapDay!=null) {
+        if (day>links.mapDay && write(8,_t('飞行员'),'route','',[])) {
+          links.flight=true; thought(8,'word','');
+        }
+      } else {
+        const mentions=people.filter(k=>current(l.guests[k]?.mention,6));
+        if (mentions.length>=2 && write(17,_t('地图机器人'),'route','',()=>[line(17,'routeSource','fact',mentions.slice(0,2).map(k=>signatures[k][0]))])) {
+          links.mapDay=day; thought(17,'word','');
+        }
+      }
+    }
+    // A wish counts only when a real diner leaves for this reason, never when service closes.
+    function missed(s) {
+      if (s.special || !people.includes(s.spriteId) || !D.GUESTS.wishes.includes(s.wish)) return;
+      const p = visitor(s.spriteId), cat = s.wish, name = D.GUESTS.names[cat];
+      if(cat===signatures[s.spriteId][1] && state.quests?.done?.includes("blank")) vote(p,hour(),false);
+      const old = p.misses[cat];
+      const days=(old?.days||[]).filter(d=>d>hour()-8 && d<hour());
+      const m = p.misses[cat] = { n: current(old, 6) ? old.n + 1 : 1, day: hour(), days:[...days,hour()] };
+      if (m.n < 2) return;
+      p.pulls = Math.max(-2, (current(p,8) ? p.pulls : 0) - 1);
+      p.day = hour();
+      if (!old?.told || !current(old, 6)) {
+        m.told = note(s.spriteId, 'miss', _t('没点到的那道菜'),
+          ()=>[m.days.length>1 ? line(s.spriteId,'days','fact',[m.days.length,name]) : m.n>2 ? line(s.spriteId,'longMiss','fact',[name]) : _t`我有 ${m.n} 回想吃点${name}，最后都空着肚子走了。`,
+           _t('再有这类菜时，我想回来试试。')],
+          _t('今天还有我上回没点到的菜吗？'));
+      } else m.told = true;
+    }
+    // One vote per business day. A fulfilled preference supersedes an earlier miss.
+    function vote(p,day,ok) {
+      p.days=(p.days||[]).filter(x=>current(x,5));
+      if(p.days[0]?.day!==day)p.days.unshift({day,ok});
+      else if(ok)p.days[0].ok=true;
+    }
+    // A promise survives menu changes, but only a real, satisfactory meal fulfils it.
+    function purpose(id,p,d,day,name) {
+      const done=state.quests?.done;
+      if(away || !bank['*.knocks'] || !done)return;
+      const plan=p.plan;
+      if(current(plan,7)) {
+        if(day===plan.day || plan.id!==d.id || p.meals[0].slow)return;
+        const topic=plan.end, slot=(plan.again?'again_':'')+topic;
+        plan.tried=day;
+        if(!write(id,signatures[id][0],topic,'',()=>[line(id,slot+'Fact','fact',[plan.first,name,p.meals[0].price,5*p.meals[0].price])],[plan.first,name],slot))return;
+        delete p.plan;
+        thought(id,slot,'');
+        if(topic==='oil')visitor(3).finished='draft';
+        else if(topic!=='ink' && topic!=='table')p.finished=plan.start;
+        if(topic==='shiftBell')p.crew={day,id:d.id};
+        if(topic==='coast'){
+          const grandpa=visitor(5);
+          grandpa.thought={day,topic:'shore',text:''};
+        }
+        if(topic==='ink')visitor(14).plan={day,id:d.id,first:name,again:plan.again,end:'table'};
+        if(topic==='table')visitor(3).plan={day,id:d.id,first:name,again:plan.again,end:'oil'};
+        return;
+      }
+      if(current(p.promise,14) || !state.menu[d.id]?.active || p.meals[0].slow)return;
+      let topic,end,target=d;
+      if(id===1 && hasFood(d,'meat') && p.days?.filter(x=>current(x,5)&&x.ok).length>=3){
+        topic='knocks';end='shiftBell';
+      }else if(id===2 && done.includes('sea') && hasFood(d,'sea')){
+        const alternatives=state.dishes.filter(x=>x.id!==d.id && state.menu[x.id]?.active && hasFood(x,'sea'));
+        target=alternatives.find(x=>!p.meals.some(m=>m.id===x.id))||alternatives[0];
+        if(!target)return;
+        topic='sketch';end='coast';
+      }else if(id===3 && done.includes('penman') && hasFood(d,'plant') && !current(visitor(14).plan,7)){
+        topic='draft';end='ink';
+      }else if(id===14 && done.includes('penman') && !hasFood(d,'plant') && !current(visitor(3).plan,7)){
+        target=state.dishes.filter(x=>x.id!==d.id && state.menu[x.id]?.active && priceOf(x)<=p.meals[0].price)
+          .sort((a,b)=>priceOf(a)-priceOf(b))[0];
+        if(!target)return;
+        topic='supper';end='portions';
+      }else return;
+      const again=p.finished===topic, slot=(again?'again_':'')+topic;
+      if(write(id,signatures[id][0],topic,'',()=>[line(id,slot+'Fact','fact',[name,target.name,priceOf(target)])],[name,target.name],slot)){
+        p.promise={day};p.plan={day,id:target.id,first:name,start:topic,end,again};
+        thought(id,slot,'');
+      }
+    }
+    function circle(id,p,d,day,name) {
+      if(away || !bank['*.invite'] || !state.quests?.done?.includes('blank'))return;
+      const other=({1:2,2:1,3:14,14:3})[id];
+      const friend=visitor(other);
+      const slip=p.invite;
+      if(current(slip,7) && day>slip.day && !slip.detour && !state.menu[slip.id]?.active && slip.id!==d.id) {
+        const off=state.dishes.find(x=>x.id===slip.id);
+        if(off && write(id,signatures[id][0],'detour','',()=>[line(id,'detourFact','fact',[off.name,name,signatures[other][0]])],[off.name,name])) {
+          slip.detour=d.id;
+          thought(id,'detour','');
+          return;
+        }
+      }
+      if(current(slip,7) && day>slip.day && slip.id===d.id) {
+        delete p.invite;
+        friend.echo={day,id:d.id,by:id};
+        const alt=slip.detour && state.dishes.find(x=>x.id===slip.detour);
+        const topic=alt?'retry':'sample';
+        thought(id,topic,'');
+        write(id,signatures[id][0],topic,'',()=>[line(id,topic+'Fact','fact',[signatures[other][0],name,alt?.name])],alt?[name,alt.name]:[name]);
+        return;
+      }
+      if(current(p.echo,6) && day>p.echo.day && p.echo.id===d.id) {
+        if(write(id,signatures[id][0],'echo','',()=>[line(id,'echoFact','fact',[signatures[other][0],name])],[name])) {
+          delete p.echo; thought(id,'echo','');
+        }
+        return;
+      }
+      const cat=signatures[id][1];
+      if(!hasFood(d,cat))return;
+      vote(p,day,true);
+      if(current(p.plan,7) || current(friend.plan,7))return;
+      if(p.days.filter(x=>x.ok).length<3)return;
+      if(!current(friend.invite,7) && !current(friend.tip,6) && !current(p.echo,6) &&
+          !current(p.invite,7) && !current(friend.echo,6) && !current(p.sentInvite,12) &&
+          write(id,signatures[id][0],'invite','',()=>[line(id,'inviteFact','fact',[name,signatures[other][0]])],[name])) {
+        friend.invite={day,by:id,id:d.id}; p.sentInvite={day}; thought(id,'invite','');
+      }
+    }
+    function paid(g, result) {
+      const id = g.spriteId;
+      if (g.special || !people.includes(id)) return;
+      const d = state.dishes.find(x => x.id === g.dishId);
+      if (!d) return;
+      const p = visitor(id), day = hour(), bad = result === 'ill' || g.tasteResult === 'broken';
+      const name = g.dishName || d.name, amount = g.price;
+      const prev = p.meals.find(x => x.id === d.id && current(x, 10));
+      const happy = !bad && (result === 'good' || g.tasteResult === 'love');
+      const same = p.meals.filter(x => x.id === d.id && x.happy && current(x, 10));
+      const addressed = Object.keys(p.misses).find(k => current(p.misses[k], 8) && hasFood(d,k));
+      const last = p.meals[0];
+      const slow = g.slips?.includes('food') || result==='food';
+      p.meals = [{id:d.id,day,happy,bad,slow,price:amount},...p.meals].slice(0,6);
+      const delta=bad || slow ? -1 : happy ? 1 : 0;
+      p.pulls = Math.max(-2,Math.min(2,(current(p,8)?p.pulls:0)+delta));
+      p.day=day;
+      const sign=()=>line(id,'receipt','fact',[name,amount]) || _t`今天点了「${name}」，花了 ${amount} 金。`;
+      const report=(topic,extra)=>note(id,topic,'',()=>[extra ? sign() : line(id,'served','fact',[name]),extra?.()],'',[name]);
+      if (bad) {
+        if (last?.bad && current(last,4)) report('rest');
+        else thought(id,'rest',_t('上次那份不太合胃口，今天换一道吧。'));
+        return;
+      }
+      if (happy) { relay(id,d,day); purpose(id,p,d,day,name); circle(id,p,d,day,name); }
+      if (addressed) {
+        const m = p.misses[addressed];
+        delete p.misses[addressed];
+        if (m.n >= 2) {
+          const food = D.GUESTS.names[addressed];
+          note(id,'back',_t('这次吃上了'), ()=>[
+            m.told && _t('我写信提过的那件事，有下文了。'),
+            m.days?.length>1 ? line(id,'afterDays','fact',[m.days.length,food]) : m.n>2 ? line(id,'longBack','fact',[food]) : _t`还记得我没点到的${food}吗？前头扑空了 ${m.n} 回，今天总算没白跑。`,sign(),
+            happy && _t('能把它留在菜单上吗？')],
+            _t('上回空着肚子走的，这次吃上了。'),[name]);
+          return;
+        }
+      }
+      if (p.tip && current(p.tip, 6) && p.tip.id === d.id) {
+        const fromRobot = p.tip.by === 3;
+        delete p.tip;
+        note(id,'tip',_t('有人推荐了这道菜'),()=>[
+          fromRobot ? _t('他把菜名挤在信纸边上，字小得我拿了放大镜。今天我也尝到了。')
+            : _t('她在信末写了个菜名。我照着那行字，来你这里点了一份。'),sign(),
+          happy && _t('现在轮到我写信夸它了。')],
+          _t('原来这就是信里说的那道菜。'),[name]);
+        return;
+      }
+      if (slow) {
+        if (last?.slow && current(last,4)) report('slow');
+        else thought(id,'slow','');
+        return;
+      }
+      if (!happy) return;
+      const recent = p.meals.filter(x=>current(x,6));
+      const labels = new Map(state.dishes.map(x=>[x.id,x.name]));
+      const variety = [...new Set(recent.filter(x=>x.happy && labels.has(x.id)).map(x=>x.id))];
+      const streak = recent.findIndex(x=>!x.happy || x.id!==d.id);
+      const run = streak<0 ? recent.length : streak;
+      const old = p.star && labels.get(p.star);
+      if (last?.slow && current(last,4) && !g.slips?.length) report('smooth');
+      else if (prev?.bad) report('recover');
+      else if (prev && prev.price!==amount) {
+        report(prev.price>amount?'saving':'rise',()=>line(id,'previous','fact',[prev.price]));
+      } else if (old && p.star!==d.id && same.length>=2 && recent.filter(x=>x.id===p.star).length<2) {
+        if(note(id,'switch','',()=>[line(id,'instead','fact',[old,name])],'',[old,name]))p.star=d.id;
+      } else if (run>=4 && p.star===d.id) {
+        note(id,'streak','',()=>[line(id,'run','fact',[run,name])],'',[name]);
+      } else if (variety.length>=3 && !prev && recent.some(x=>x.day<day)) {
+        const trio=variety.slice(0,3).map(k=>labels.get(k));
+        note(id,'breadth','',()=>[line(id,'several','fact',trio)],'',trio);
+      } else if (same.length>=2 && same.some(x=>x.day!==day)) {
+        const other=id===3?14:id===14?3:0;
+        const share=other && state.quests?.done?.includes('penman') && !current(visitor(other).tip,6);
+        const posted=note(id,'favorite',_t('老样子'),()=>[
+          same.length>=4 ? line(id,'usual','fact',[name]) : line(id,'like','fact',[name,same.length+1]),
+          share && (id===3 ? _t('我打算把菜名写在信纸的空白处。字小一点，就能挤下。') : _t('下回写信，我也有道菜可以说给他听了。'))],
+          _t('今天还点老样子。'),[name]);
+        if(posted) { p.star=d.id; p.mention={day}; }
+        if(posted && share) visitor(other).tip={id:d.id,by:id,day};
+      } else if (last && last.id!==d.id && current(last,4) && !prev) {
+        const prior=state.dishes.find(x=>x.id===last.id);
+        if (prior) note(id,'try','',()=>[line(id,'new','fact',[prior.name]),line(id,'served','fact',[name])],'',[name,prior.name]);
+      }
+    }
+    function arrival(original, roll) {
+      const list = state.streetLife?.guests;
+      if (!list || !people.includes(original)) return original;
+      const weights = people.map(id => {
+        const p=list[id], tip=p?.tip;
+        const interested=current(tip,6) && state.menu[tip.id]?.active;
+        const ready=p && Object.keys(p.misses).some(k => p.misses[k].n>=2 && current(p.misses[k],8) &&
+          state.dishes.some(d=>state.menu[d.id]?.active && hasFood(d,k)));
+        const known = p?.meals.find(m => m.happy && current(m,8) && state.menu[m.id]?.active);
+        const dish = known && state.dishes.find(d => d.id===known.id);
+        const priceChange = dish ? Math.sign(known.price-priceOf(dish)) * (id===1 ? .32 : .12) : 0;
+        const loyalty=(p?.days||[]).filter(x=>current(x,5)).reduce((n,x)=>n+(x.ok ? .18:-.09),0);
+        const call=current(p?.invite,7) && hour()>p.invite.day && state.menu[p.invite.id]?.active;
+        const returnTrip=current(p?.plan,7) && p.plan.tried!==hour() && hour()>p.plan.day && state.menu[p.plan.id]?.active;
+        const crew=current(p?.crew,3) && hour()>p.crew.day && state.menu[p.crew.id]?.active;
+        return Math.max(.15,1+(crew ? .8:0)+(returnTrip ? .65:0)+loyalty+(call ? .9:0)+priceChange+(current(p,8)?p.pulls*.22:0)+(interested ? .8 : 0)+(ready ? .65 : 0));
+      });
+      if (weights.every(w=>w===weights[0])) return original;
+      let at=(roll??Math.random())*weights.reduce((a,b)=>a+b,0);
+      return people.find((_,i)=>(at-=weights[i])<0) || original;
+    }
+    function wish(id, randomCat) {
+      const p=state.streetLife?.guests[id];
+      const pending=p && Object.keys(p.misses).find(k=>p.misses[k].n>=2 && current(p.misses[k],8));
+      return pending || (signatures[id] && Math.random()<.45 ? signatures[id][1] : randomCat);
+    }
+    function preference(s,dishes) {
+      if (s.special || s.isDark) return null;
+      const p=state.streetLife?.guests[s.spriteId];
+      if (!p) return null;
+      if(current(p.plan,7) && p.plan.tried!==hour() && hour()>p.plan.day && !p.meals.some(m=>m.id===p.plan.id && m.bad && current(m,3))){
+        const target=dishes.find(d=>d.id===p.plan.id);
+        if(target)return target;
+      }
+      const a=p.meals.find(m=>current(m,8) && m.happy && dishes.some(d=>d.id===m.id));
+      const cue=current(p.invite,7) && hour()>p.invite.day && dishes.some(d=>d.id===p.invite.id) ? p.invite : current(p.tip,6) ? p.tip : a;
+      if (!cue || p.meals.some(m=>m.id===cue.id && m.bad && current(m,3))) return null;
+      return Math.random() < (cue!==a ? .8 : .48) ? dishes.find(d=>d.id===cue.id) : null;
+    }
+    function word(id) {
+      const p=state.streetLife?.guests[id];
+      if (!current(p?.thought,2)) return '';
+      const text=(p.thought.topic && line(id,p.thought.topic)) || p.thought.text;
+      p.spoke=hour();
+      (p.heard ||= {})[p.thought.topic]=p.spoke;
+      delete p.thought;
+      return text;
+    }
+    // Sales from the last four encounters, per merchant. Reserve at most one eligible slot.
+    function pack(type,pool) {
+      const l=ledger(), h=l.trade[type.id] ||= [];
+      const scores = new Map();
+      for (const trip of h) for (const [id,n] of Object.entries(trip)) {
+        if(!pool.includes(id))continue;
+        const x=scores.get(id)||{id,n:0,times:0}; x.n+=n; x.times++; scores.set(id,x);
+      }
+      let best=[...scores.values()].filter(x=>x.times>=2).sort((a,b)=>b.times-a.times||b.n-a.n)[0];
+      // Only compete for legal stock. A confirmed local regular keeps priority.
+      if(!best) {
+        const bids=[];
+        for(const [seller,trips] of Object.entries(l.trade)) {
+          if(seller===type.id)continue;
+          const totals=new Map();
+          for(const trip of trips)for(const [id,n] of Object.entries(trip)) {
+            if(!pool.includes(id))continue;
+            const bid=totals.get(id)||{id,n:0,times:0,seller};
+            bid.times++; bid.n+=n; totals.set(id,bid);
+          }
+          bids.push(...[...totals.values()].filter(x=>x.times>=2));
+        }
+        best=bids.sort((a,b)=>b.times-a.times||b.n-a.n)[0];
+      }
+      const contests=l.contests ||= {}, prior=contests[type.id];
+      delete contests[type.id];
+      if(prior && pool.includes(prior.id)) {
+        if(h[0]?.[prior.id]) best={...prior,won:true};
+        else if(best?.seller && best.id===prior.id) {
+          best=null;
+          if(pool.length>1 && pool[0]===prior.id)[pool[0],pool[1]]=[pool[1],pool[0]];
+          if(pool[0]!==prior.id) write(type.id,type.name,"pass","",()=>[line(type.id,"passFact","fact",[D.ITEMS[prior.id].name])]);
+        }
+      }
+      if(best?.seller && !best.won) contests[type.id]=best;
+      h.unshift({}); h.length=Math.min(4,h.length);
+      if (!best) return null;
+      const index=pool.indexOf(best.id);
+      [pool[0],pool[index]]=[pool[index],pool[0]];
+      return best;
+    }
+    function bought(merchant,id,n) {
+      if(merchant.source!=='diner' || n<=0)return;
+      const trip=state.streetLife?.trade[merchant.type.id]?.[0];
+      if (trip) trip[id]=(trip[id]||0)+n;
+    }
+    function invoice(merchant) {
+      const x=merchant.reserved;
+      if(!x)return;
+      const product=D.ITEMS[x.id].name;
+      if(x.seller) {
+        const rival=D.MERCHANT_TYPES.find(t=>t.id===x.seller);
+        if(rival)write(merchant.type.id,merchant.type.name,x.won?"won":"bid","",()=>[x.won?line(merchant.type.id,"wonFact","fact",[product]):line(merchant.type.id,"bidFact","fact",[rival.name,product])]);
+        return;
+      }
+      const marked=ledger().lastLoad ||= {}, previous=D.ITEMS[marked[merchant.type.id]]?.name;
+      const change=previous && previous!==product;
+      marked[merchant.type.id]=x.id;
+      write(merchant.type.id,merchant.type.name,change?'shift':'stock',_t('专门给你留了货'),()=>[
+        change && line(merchant.type.id,'restock','fact',[previous,product]),
+        line(merchant.type.id,'order','fact',[x.times,x.n,product]) || _t`最近有 ${x.times} 趟，你从我这里买走了 ${x.n} 份${product}。`,
+        !bank[merchant.type.id+'.stock'] && _t('这趟我给它留了个货位，货单第一样就是。')]);
+    }
+    return { missed, paid, arrival, wish, preference, word, pack, bought, invoice };
+  })();
   // ---- Guests on their feet ----
   // Nobody books a table. Guests walk to one that is empty now, and whoever touches it first sits down.
   // The others turn to another empty table, or wait where they stand while their patience runs.
@@ -6290,6 +6703,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!Number.isInteger(g?.spriteId)) return;
     const all = state.regulars, r = all[g.spriteId] ||= { days: 0, day: -1 }, day = Math.floor(dinerNow() / 3600000);
     if (ate && r.day !== day) { r.days++; r.day = day; }
+    if (ate) dinerLife.paid(g, last);
     r.last = last; r.dish = g.dishId || null;
   }
   // A fraction becomes the whole number below or above it, by chance.
@@ -6510,7 +6924,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     state.guests.splice(state.guests.indexOf(g), 1);
     state.seats[i] = {
       uid, spriteId: g.spriteId, arrivedSeq: uid, custName: g.custName, custIco: g.custIco, isDark: g.isDark, unhappy: !!g.unhappy, slips: g.slips || [], ...keepSpecial(g),
-      wish: !g.special && Math.random() < D.GUESTS.wish ? D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)] : null,
+      wish: !g.special && Math.random() < D.GUESTS.wish ? dinerLife.wish(g.spriteId, D.GUESTS.wishes[Math.floor(Math.random() * D.GUESTS.wishes.length)]) : null,
       phase: 'thinking', arrived: true, elapsed: 0, patienceLeft: 100, patienceMax: 100,
       thinkDuration: Math.random() < D.GUESTS.quick ? 0 : 2 + Math.floor(Math.random() * 5)
     };
@@ -6565,6 +6979,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const sits = !state.queue.length && (free() > 0 || vacantTables().length > reserved() && Math.random() < D.FOOTFALL.rival);
     if (!sits && state.queue.length >= D.FOOTFALL.queueMax(state.rep, tableCount())) return;
     if (kind) { makeSpecial(kind, g, { spriteId: kind.look, custName: kind.name }); pushEvent(_t`🌟 ${kind.name} 来了`); }
+    if (!kind && !g.isDark) g.spriteId = dinerLife.arrival(g.spriteId);
     if (sits) admitGuest(g); else state.queue.push(g);
   }
 
@@ -8076,8 +8491,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
           <thead><tr><th>${_t('等级')}</th>${D.TIERS.map(t => `<th>${D.rarity(t.id)}</th>`).join('')}<th>${_t('遇袭')}</th></tr></thead>
           <tbody>${D.EXPLORE_LEVELS.map(l => `<tr class="${l.lv === cur.lv ? 'cur' : ''}"><td>${l.lv}</td>${holeOdds[l.lv - 1].map(p => '<td>' + (p || '—') + '</td>').join('')}<td>${Math.round(l.attack * 100)}</td></tr>`).join('')}</tbody>
         </table></div></details>
-      <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与镜头加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${_t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
-      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('宝箱在金色裂隙里，扫描时就看得见，平均每 100 次探索约 30 个。连续五次没有，下次扫描必有。重新扫描不会换出宝箱。')}</p></details>
+      <details class="rule-fold" data-fold="loot"><summary>${_t('素材分布与加成')}</summary><p>${_t('等级越高，每样素材一次给得越多。器皿固定 1 件。')}</p><p>${_t('主要类别 55%，次要类别 25%，其余 20%。同级缺少该类时改选其他素材。')}</p><p>${_t('表中为洞等级基础概率。素材有 18% 降一档、6% 升一档，限本级范围。')}</p><p>${radarOn() ? _t`餐车雷达让最高档的机会固定多 ${RADAR_BONUS}%，从占比最高的一档扣除。` : _t('镜头纹理和明暗反差可让最高档概率翻倍，增量从占比最高的一档扣除。模拟侦测不加成。')}</p></details>
+      <details class="rule-fold" data-fold="luck"><summary>${_t('共鸣、宝箱与故事')}</summary><p>${_t('共鸣只选一洞，保底 IV 级。')}</p><p>${_t('扫描时就看得出哪里有宝箱，平均每 100 次探索约 30 个。连续五次没有，下次扫描必有。重新扫描不会换出宝箱。')}</p></details>
       <details class="rule-fold" data-fold="taps"><summary>${_t('连点奖励与完美采集')}</summary><p>${_t('执照或洞穴每高一级，抓素材和遗迹里的环都少按 1 次。减到 0 就直接连点，算完美。')}</p><p>${_t('宝箱固定按 3 次。三次都按在亮心里、中途没有按空，才会进入连点；否则直接打开。')}</p><p>${_t('抓到后连点 4、8、12 下，每次都会多得一些。')}</p><p>${_t('每次都在两圈内按中亮色核心即为完美。每次改为多得一整份基础数量，每下累加 4% 进化机会，最多升一级。')}</p></details>
       <details class="rule-fold" data-fold="raid"><summary>${_t('遇袭奖励与损失')}</summary><p>${_t('普通选洞时判定遇袭。战斗难度随等级变化，装备和技能都有效。')}</p><p>${_t('击退后按高一级的洞概率掉落 2 至 5 样战利品，数量看评级。五级击退概率为 IV 级 42%、V 级 23%、VI 级 8%。')}</p><p>${_t('落败会损失金币，或收纳箱里的 I 到 III 级素材。')}</p></details>
     `));
@@ -9511,6 +9926,10 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function questGuide(id) {
     const s = QU.stepOf(state, id);
     if (!s) return _t`回到餐厅店内，等${questName(QU.byId[id].thanks.who)}上门道谢，也可以直接叫来。`;
+    if (radarOn()) {
+      if (s.do === 'catch') return s.cat ? _t`开车去巡航，扫描附近，挑带头像的那道${QUEST_CATS[s.cat]}回音，抓到它。` : _t('开车去巡航，扫描附近，挑带头像的那道回音，抓到它。');
+      return { trader: _t('开车去巡航，扫描附近，挑带头像的那道回音，找到旅商并进店交易。'), fight: _t('开车去巡航，扫描附近，挑带头像的那道回音，打赢那里的敌人。'), chest: _t('开车去巡航扫描，宝箱的回音会带着头像，开过去撬开它。'), ruin: _t('开车去巡航，扫描附近，挑带头像的那道回音，走完那处遗迹。') }[s.do];
+    }
     if (s.do === 'catch') return s.cat ? _t`前往巡航扫描裂隙，找到带头像标记的${QUEST_CATS[s.cat]}裂隙并捕获。` : _t('前往巡航扫描裂隙，找到带头像标记的裂隙并捕获。');
     return { trader: _t('前往巡航扫描裂隙，找到带头像标记的旅商并进店交易。'), fight: _t('前往巡航扫描裂隙，进入带头像标记的遇袭裂隙并打赢。'), chest: _t('前往巡航扫描裂隙，找到带头像标记的金色宝箱并撬开。'), ruin: _t('前往巡航扫描裂隙，进入带头像标记的遗迹并走完。') }[s.do];
   }
@@ -9523,7 +9942,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!state.quests.on[id]) return;
     state.quests.track = id; state.quests.barOff = false;
     delete state.lessons.on;                                               // one place on the bar: the later pick takes it
-    saveState(); paintQuests(true);
+    saveState(); paintQuests(true); paintRadar();
     if (QU.stepOf(state, id)) toast(mainMode === 'ar' ? _t`下一次扫描会出现${questMarkName(id)}` : _t`已追踪：去巡航扫描会出现${questMarkName(id)}`);
   }
   function questMarkName(id) {
@@ -10944,7 +11363,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     pageTop(body, activeAccountTab);
     if (activeAccountTab === 'feedback' || activeAccountTab === 'screen') {
       window.BistroAudio.settings(body, activeAccountTab);
-      if (activeAccountTab === 'screen' && window.RIFT_DESKTOP) keySettings(body.firstElementChild);
+      if (activeAccountTab === 'screen') (window.RIFT_DESKTOP ? keySettings : waySettings)(body.firstElementChild);
       return;
     }
     if (activeAccountTab === 'gm') return renderGM(body);
@@ -11673,7 +12092,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     D, COIN, toast, cue, book, pageTop, floorLeft, version: VERSION,
     rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
-    questHeard, questSaid, questTold,
+    dinerWord: dinerLife.word, questHeard, questSaid, questTold,
     quests: QU && { page: questPage, record: questRecord, header: questHeader, status: questStatus, go: questGo, goLabel: questGoLabel, summon: summonVisitor, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
       get news() { return state.quests.news.length; },
       picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,

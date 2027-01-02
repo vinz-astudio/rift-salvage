@@ -308,7 +308,7 @@
       _t('一边存金币，一边去探险和培育，用更好的食材做菜。')], pack: { gold: 500, items: { titan_bone: 3, velvet_ear: 3, mutant_squid: 3 } } },
     { id: 'catch', ch: 2, title: _t('抓一份素材带回家'), gold: 100, done: () => n('teleport'), next: toHome, why: [
       _t('温室种不出来的食材，要出门去抓。'),
-      _t('点「扫描」找裂隙，看准亮色区按「抓住！」，再「传送」回仓库。')] },
+      _t('扫描附近，开过去，看准亮色区按「抓住！」，再「传送」回仓库。')] },
     { id: 'spend', ch: 2, title: _t('用赚到的金币加大收纳箱'), gold: 60, done: () => n('bigger_box'), next: toBox, why: [
       _t('餐厅赚的金币，投回探险和培育，食材就会更多更好。'),
       _t('先给收纳箱加 1 列，下次探险能带更多回家。')] },

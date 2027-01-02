@@ -25,6 +25,7 @@
   };
   let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
   const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
+  const radarWays = () => [['radar', _t('雷达探索（开餐车）')], ['ar', _t('AR 实景（用镜头）')]];
   const radarKey = (id, up) => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want${up ? ' data-drop="up"' : ''}` });
   const echoKind = h => h.quest && QU.stepOf(state, h.quest)?.do === 'fight' ? 'fight' : h.portalType === 'rift' ? h.cat : h.portalType;
 
@@ -40,7 +41,7 @@
   // A fresh batch gets its clues and its places on the dial. No sentence comes twice in one batch, nor twice running for a kind.
   function tuneEchoes() {
     const used = new Set(), turn0 = Math.random() * 360;
-    riftHoles.sort(() => Math.random() - .5);
+    riftHoles.sort(() => Math.random() - .5).sort((a, b) => !!b.quest - !!a.quest);      // what a quest asks for stands first
     riftHoles.forEach((h, i) => {
       const kind = echoKind(h), { says } = ECHOES[kind], fresh = says.filter(s => !used.has(s) && s !== radarLast[kind]), list = fresh.length ? fresh : says;
       const clue = list[Math.floor(Math.random() * list.length)], a = (turn0 + i * 360 / riftHoles.length + Math.random() * 30) * Math.PI / 180, r = 18 + Math.random() * 20;
@@ -82,8 +83,25 @@
     const key = $('btnExploreHole'), step = hole.quest && QU.stepOf(state, hole.quest);
     key.textContent = _t('跳过'); key.onclick = arrive;
     $('stageBox').classList.add('ar-bottom-dock');
-    $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${_t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
+    $('stageBox').innerHTML = `<div class="hole-readout" style="--rc:${ECHOES[hole.echo.kind].color}"><div class="echo-way">${step ? `${questFace(questGiver(hole.quest), 24)}${_t('委托')} · ${questTitle(hole.quest)}` : _t('正在开过去')}</div><div class="echo-say">${step ? QU.t(step.see) : hole.echo.clue}</div></div>`;
     paintRadar();
+  }
+  // The way is changed on the card before departing and in the settings, also in the middle of a trip: the batch at hand stays.
+  function changeWay(way) {
+    keepRadar({ way }); preview = null;
+    const cruising = mainMode === 'ar' && ['idle', 'holes'].includes(mode);
+    if (cruising) stopDrive();
+    if (mode === 'holes' && radarOn() && riftHoles.some(h => !h.echo)) tuneEchoes();
+    updateHUD();
+    if (cruising) { $('stageBox').innerHTML = ''; $('arHoleLayer').innerHTML = ''; setMainMode('ar'); }
+    else paintRadar();
+  }
+  function waySettings(card) {
+    const row = document.createElement('div');
+    row.className = 'gm-row way-row';
+    row.innerHTML = `<strong>${_t('探索方式')}</strong>${PICK.key({ list: radarWays(), value: radarOn() ? 'radar' : 'ar', name: _t('探索方式'), attr: 'id="wayKey"' })}`;
+    row.onchange = e => changeWay(e.target.value);
+    card.prepend(row);
   }
   function stopDrive() { clearTimeout(radarDrive?.timer); radarDrive = null; }
 
@@ -113,7 +131,7 @@
       $('cruiseWay').hidden = !!window.RIFT_DESKTOP;
       $('cruiseText').hidden = $('cruiseCamNote').hidden = on;
       $('cruiseRadarText').hidden = !on;
-      PICK.fill($('cruiseWayKey'), [['radar', _t('雷达探索（开餐车）')], ['ar', _t('实景扫描（用镜头）')]], on ? 'radar' : 'ar', _t('探索方式'));
+      PICK.fill($('cruiseWayKey'), radarWays(), on ? 'radar' : 'ar', _t('探索方式'));
     }
     $('btnExploreHole').hidden = on && !echoes;
     $('mainScanPad').hidden = echoes && !!radarDrive;
@@ -128,14 +146,15 @@
     tune.hidden = !(out && mode === 'idle') || lessonScan();
     const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
     const odds = (state.exploreLv === 3 ? [3, 4, 5] : [state.exploreLv]).map(lv => { const { probs, top } = scanOdds(lv, { bonus: RADAR_BONUS }); return `<b>Lv.${lv}<i>${D.rarity(top)} ${Number(probs[top].toFixed(2))}%</i></b>`; }).join('');
-    const line = `<label>${_t('想找')}${radarKey('radarWant', true)}</label><div>${odds}</div><span>${words}</span>`;
+    const quest = QU && !full && !lessonScan() && QU.target(state), asks = quest && QU.stepOf(state, quest);
+    const line = (asks ? `<div class="radar-quest">${questFace(questGiver(quest), 34)}<span><b>${_t('委托')} · ${questTitle(quest)}</b>${asks.do === 'chest' ? _t('扫到宝箱时，会带着这个头像') : _t('这次扫描，有一道回音带着这个头像')}</span></div>` : '') + `<label>${_t('想找')}${radarKey('radarWant', true)}</label><div>${odds}</div><span>${words}</span>`;
     if (!tune.hidden && tune.madeOf !== line) tune.innerHTML = tune.madeOf = line;
     const batch = echoes ? riftHoles.map(h => h.id).join() : '';
     if (batch !== radarBatch) {
       radarBatch = batch;
-      if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%"></i>`).join('')}</div>
+      if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%">${h.quest ? '!' : ''}</i>`).join('')}</div>
         <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
-        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 20) : ''}<span>${h.echo.clue}</span></button>`).join('')}</div>`;
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em>${_t('委托')} · ${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
       radarUp = !!batch;
     }
     if (radarUp && view.classList.contains('echoes')) {                      // each new batch comes up with the set, as one piece
@@ -150,7 +169,7 @@
   }
   $('radarKit')?.addEventListener?.('click', e => { const el = e.target.closest?.('[data-echo]'); if (el) pickEcho(el.dataset.echo); });
   $('arView')?.addEventListener?.('change', e => {
-    if (e.target.id === 'cruiseWayKey') { keepRadar({ way: e.target.value }); preview = null; updateHUD(); setMainMode('ar'); return; }
+    if (e.target.id === 'cruiseWayKey') return changeWay(e.target.value);
     if (!e.target.closest?.('[data-radar-want]')) return;
     keepRadar({ want: e.target.value }); preview = null;
     const plate = $('radarPlateWant');

@@ -107,7 +107,7 @@
     D, COIN, toast, cue, book, pageTop, floorLeft, version: VERSION,
     rareStories: () => D.RARES.filter(r => r.tab !== 'recipe' && state.rares.includes(r.id)).map(rareText),
     // Cruise quests: talk.js says what was heard and remembered, lessons.js and guide.js draw the task page and the bar.
-    questHeard, questSaid, questTold,
+    dinerWord: dinerLife.word, questHeard, questSaid, questTold,
     quests: QU && { page: questPage, record: questRecord, header: questHeader, status: questStatus, go: questGo, goLabel: questGoLabel, summon: summonVisitor, seen: seeQuestNews, title: questTitle, pick: pickQuest, unpick() { if (state.quests.track) state.quests.track = ''; state.quests.barOff = true; saveState(); paintQuests(true); },
       get news() { return state.quests.news.length; },
       picked: () => !state.quests.barOff && state.quests.on[state.quests.track] ? questBar(state.quests.track) : null,

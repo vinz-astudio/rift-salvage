@@ -26,6 +26,10 @@
   function questGuide(id) {
     const s = QU.stepOf(state, id);
     if (!s) return _t`回到餐厅店内，等${questName(QU.byId[id].thanks.who)}上门道谢，也可以直接叫来。`;
+    if (radarOn()) {
+      if (s.do === 'catch') return s.cat ? _t`开车去巡航，扫描附近，挑带头像的那道${QUEST_CATS[s.cat]}回音，抓到它。` : _t('开车去巡航，扫描附近，挑带头像的那道回音，抓到它。');
+      return { trader: _t('开车去巡航，扫描附近，挑带头像的那道回音，找到旅商并进店交易。'), fight: _t('开车去巡航，扫描附近，挑带头像的那道回音，打赢那里的敌人。'), chest: _t('开车去巡航扫描，宝箱的回音会带着头像，开过去撬开它。'), ruin: _t('开车去巡航，扫描附近，挑带头像的那道回音，走完那处遗迹。') }[s.do];
+    }
     if (s.do === 'catch') return s.cat ? _t`前往巡航扫描裂隙，找到带头像标记的${QUEST_CATS[s.cat]}裂隙并捕获。` : _t('前往巡航扫描裂隙，找到带头像标记的裂隙并捕获。');
     return { trader: _t('前往巡航扫描裂隙，找到带头像标记的旅商并进店交易。'), fight: _t('前往巡航扫描裂隙，进入带头像标记的遇袭裂隙并打赢。'), chest: _t('前往巡航扫描裂隙，找到带头像标记的金色宝箱并撬开。'), ruin: _t('前往巡航扫描裂隙，进入带头像标记的遗迹并走完。') }[s.do];
   }
@@ -38,7 +42,7 @@
     if (!state.quests.on[id]) return;
     state.quests.track = id; state.quests.barOff = false;
     delete state.lessons.on;                                               // one place on the bar: the later pick takes it
-    saveState(); paintQuests(true);
+    saveState(); paintQuests(true); paintRadar();
     if (QU.stepOf(state, id)) toast(mainMode === 'ar' ? _t`下一次扫描会出现${questMarkName(id)}` : _t`已追踪：去巡航扫描会出现${questMarkName(id)}`);
   }
   function questMarkName(id) {

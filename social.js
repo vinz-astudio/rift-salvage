@@ -603,7 +603,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function openWindow(name) {
     events.leave(); if (view === 'duel' && name !== 'duel') duel.gone();
     view = name;
-    if (name === 'mail') mailTab = Object.keys(TABS)[0];
+    if (name === 'mail') mailTab = unread('letters') ? 'letters' : 'official';
     $('socialTabs').dataset.page = view;
     $('socialModal').classList.add('open');
   }
@@ -862,7 +862,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function renderMail() {
     $('socialTitle').textContent = _t('📮 信息');
-    const gm = isGM(), tabs = gm ? { ...TABS, feedback: _t('反馈') } : TABS;
+    const gm = isGM(), tabs = gm ? { ...TABS, feedback: _t('反馈') } : { ...TABS };
+    if (S().mail.some(m => m.tab === 'letters')) tabs.letters = _t('来信');
+    else if (mailTab === 'letters') mailTab = 'official';
     if (mailTab === 'feedback' && !gm) mailTab = 'official';
     G.pageTop($('socialBody'), mailTab);
     const fbMode = mailTab === 'feedback' && gm;
@@ -922,7 +924,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>`).join('') : `<div class="social-empty">${empty}</div>${mailTab === 'player' && !signedIn() ? `<button class="pill-btn ok" id="mailSign">${_t('使用 Google 登录')}</button>` : ''}`;
     if ($('mailSign')) $('mailSign').onclick = () => connect('mail');
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
-    $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
+    $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${tabs[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
     document.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => {
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
@@ -1119,7 +1121,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     { id: 'duel-open', go: 'duel', title: _t('🔪 踢馆正式开放，来比刀工吧！'), text: _t('三回合互切豆腐，切得越接近两半，分越高。总分高的，赢走押上的名声。\n\n· 登录 Google 后，点餐厅左下角的「踢馆」。\n· 先按「练习」，一步步教你，名声不变。\n· 正式踢馆每天 3 次，押多少自己选。\n· 第一次打开「踢馆」后，你的店会自动守馆，别人也能来踢，输了会扣名声。想自己来，可以亲手设。\n· 教程任务多了「踢馆」一套，每日任务也会出现，都有奖励。') },
     { id: 'stock-open', go: 'stock', known: 'stock_look', title: _t('📦 后厨多了一页「素材库存」'), text: _t('不知道该收集什么？打开「后厨管理」的「素材库存」：\n\n· 每样素材还剩多少、菜单每小时用多少、还能撑多久，一眼看完。\n· 最上面的卡片写着哪一类最先用完，点一下就只看那一类。\n· 点一样素材，看哪些菜要用、去哪里找。\n· 标着「厨师会补」的，厨师会自己进货，不用操心。\n\n「后厨管理」的教程任务多了三项，都有奖励。') },
     { id: 'zoom-open', go: 'build', known: 'zoom', title: _t('🔍 布置餐厅，可以放大画面了'), text: _t('格子太小、摆不准？布置时试试看：\n\n· 双指张开放大，捏合缩小，单指拖动看别的地方。\n· 放大后按住家具拖到画面边上，画面会跟着走。\n· 用电脑时，滚动鼠标滚轮。\n· 点「完成」，画面自动恢复原样。\n\n「布置餐厅」的教程任务多了两项，都有奖励。') },
-    { id: 'chest-sharp', go: 'cruise', known: 'chest_sharp', title: _t('🎁 裂隙宝箱：打出全精准！'), text: _t('巡航时看到金色裂隙，里面就是宝箱。\n\n· 按中 3 次，宝箱就打开。指针很慢，看准再按。\n· 目标中间有一条细细的亮心。三次都按在亮心里，就是「全精准」，可以连点多拿素材。\n· 没有全精准，宝箱照样打开。\n· 小心，有的宝箱会咬人。\n· 另外，准星外圈现在会实时显示这里多半是哪一类素材。\n· 教程任务多了「裂隙宝箱」一套，每日任务也会出现，都有奖励。') },
+    { id: 'chest-sharp', go: 'cruise', known: 'chest_sharp', title: _t('🎁 裂隙宝箱：打出全精准！'), text: _t('巡航时扫到金色的回音，那里就是宝箱。\n\n· 按中 3 次，宝箱就打开。指针很慢，看准再按。\n· 目标中间有一条细细的亮心。三次都按在亮心里，就是「全精准」，可以连点多拿素材。\n· 没有全精准，宝箱照样打开。\n· 小心，有的宝箱会咬人。\n· 教程任务多了「裂隙宝箱」一套，每日任务也会出现，都有奖励。') },
     { id: 'name-open', go: 'name', known: 'name_diner', title: _t('🏪 给你的餐馆起个名字吧！'), text: _t('从现在起，餐馆可以有自己的名字了。\n\n· 点餐厅画面左上方的招牌，写上名字。\n· 最多 9 个汉字或 18 个字母，免费，随时能改。\n· 逛街、踢馆、好友和排行里，别人都会看到。\n\n「餐厅」的教程任务多了三项，入门、进阶、精通各一项，都有奖励。') },
     { id: 'gear-room', go: 'gear', title: _t('🛡️ 装备仓库变大了，制作搬到新的一页'), text: _t('「装备属性」现在有四页：\n\n· 「装备仓库」最多放 99 件，身上穿的不算。\n· 「装备制作」是新的一页，做装备到这里。\n· 仓库满了，不会再自动拆掉你的装备。新掉的先放在「待整理」，整理好才能继续打首领。\n· 想清得快：先筛选，再点「拆解筛出的」；或者点「多选」，一次挑好几件。') },
     { id: 'furn-values', go: 'build', title: _t('🛋️ 家具重新调整：喜欢哪件就摆哪件'), text: _t('同一级的家具，现在有 2 到 3 件可以选，主要数值一样，各有各的特点。\n\n· 你已有的家具，数值只升不降。\n· 桌子、炉灶、摆设都可以混着摆。订单会自动分给空着的炉灶。\n· 门面也一样，同样招客的有两种。墙面、地面和挂饰不影响数值，随你喜欢。\n· 打开「布置」，下面写着全店合计。看到「已到顶」，剩下的就照你喜欢的样子摆。') }
@@ -1184,6 +1186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, get returning() { return !!back; }, leave, dropped, renamed, lostForGood,
+    postLocal: (title, text, names) => addMail('letters', 'diner', title, text, { names }),
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderPass, openPass, passOfShop, passOfFriend, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, renderFeedback, submitFeedback, pollFeedback, isGM, get fbDraft() { return fbDraft; }, set fbImage(v) { fbImage = v; }, set fbSentAt(v) { fbSentAt = v; }, set gmFeedback(v) { gmFeedback = v; }, set mailTab(v) { mailTab = v; }, get visiting() { return visiting; }, get life() { return life; } }
   };

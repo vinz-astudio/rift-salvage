@@ -165,6 +165,10 @@
       remember(line.id); save();
       return answer(line.text);
     }
+    if (st.talk && !block && (['queue','inside','think','cook','eat'].includes(who.role) || (who.role==='pass' && [5,8,17].includes(who.id)))) {
+      const line = asGame()?.dinerWord?.(who.id);
+      if (line) return answer(line);
+    }
     // The owner's character, tapped in the own diner (st.excuse) or in the diner of another player (st.hostExcuse, from social.js): about one time in three the excuse on the lips (fun.js, 借口录) is what comes out.
     const lips = who.role === 'boss' && ((st.talk && st.excuse) || st.hostExcuse);
     if (lips && Math.random() < 1 / 3) { const line = lips(); if (line) return answer(line); }
