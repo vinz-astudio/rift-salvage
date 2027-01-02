@@ -247,7 +247,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   m.T.openAll('player');      // the window opens on a tab with something new, else on 官方
   m.T.clearTab('official'); m.el('btnMail').onclick(); await flush(); await flush();
   assert.equal(m.T.S().mail.filter(x => x.tab === 'official').length, 0);
-  assert(m.el('socialBody').innerHTML.includes('没有信息'));
+  assert(m.el('socialBody').innerHTML.includes('没有信件'));
   // The friends window renders, with our own ID.
   m.el('btnFriends').onclick(); assert(m.el('socialBody').innerHTML.includes(m.T.codeOf(m.uid)));
 
