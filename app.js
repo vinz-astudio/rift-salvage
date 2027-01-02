@@ -3995,7 +3995,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
             if (activeTarget.isChest) { restoreExploration(); toast(_t('撬锁失败，宝箱锁死坍缩')); return; }
             mode = 'idle'; setScanPadVisible(true);
             $('stageBox').innerHTML = _t`<div class="scan-hint">信号消散了……点下方 SCAN 重新扫描</div>`;
-            toast(_t('捕获失稳，信号逃逸'));
+            toast(_t('捕获失稳，信号逃逸')); updateLensHud();
             return;
           }
           paintRing();
