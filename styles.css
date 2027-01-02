@@ -4272,10 +4272,10 @@ html.wide #app.visiting .drawer { filter:brightness(.4); pointer-events:none; }
 .radar-kit { z-index:8; } .radar-hold { position:absolute; inset:0; clip-path:inset(0 0 17cqw 0); }   /* the grip goes down behind the dash */
 /* As large as the room between the corner keys and the keys at the foot allows; 1.19: down to the end of its list. */
 .radar-set { --top:clamp(94px, 16cqh, 150px); --w:min(88cqw, 520px, (100cqh - var(--top) - var(--bar,64px)) / 1.19); position:absolute; left:50%; top:var(--top); width:var(--w); aspect-ratio:2/3; margin-left:calc(var(--w) / -2); container-type:inline-size;
-  background:url('./art/radar-device.webp') 0 0 / 100% 100%; filter:drop-shadow(0 10px 10px #0008); transform:translateY(110cqh); transition:transform .26s ease-in; }
-.echoes .radar-set { transform:none; transition:transform .34s cubic-bezier(.2,.9,.3,1.08); animation:radarUp .34s cubic-bezier(.2,.9,.3,1.08); }
+  background:url('./art/radar-device.webp') 0 0 / 100% 100%; filter:drop-shadow(0 10px 10px #0008); transform:translateY(110cqh); will-change:transform; transition:transform .26s ease-in; }
+.echoes .radar-set { transform:none; transition:none; }
 .echoes .radar-list, .echoes .radar-plate { pointer-events:auto; }
-@keyframes radarUp { from { transform:translateY(90cqh); } }
+
 .radar-dial { position:absolute; left:27.5%; top:18.35%; width:36%; aspect-ratio:1; border-radius:50%; overflow:hidden;
   background:repeating-radial-gradient(closest-side, #0000 0 31%, #7fd6bd80 32% 33%); }
 .radar-sweep { position:absolute; inset:0; background:conic-gradient(#0000 0 290deg, #8ff0c866 359deg, #0000); animation:radarSweep 3.2s linear infinite; }

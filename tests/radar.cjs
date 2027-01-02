@@ -3,7 +3,7 @@ const assert = require('node:assert/strict'), fs = require('node:fs'), vm = requ
 const src = fs.readFileSync('src/app/32-radar.js', 'utf8').replace(/\r\n/g, '\n');
 const cut = (from, to) => src.slice(src.indexOf(from), src.indexOf(to));
 const box = { _t: s => s, state: {}, radarSet: {}, RADAR_BONUS: 40, sceneIcons: { meat: 1, sea: 1, plant: 1, season: 1, junk: 1 }, Math };
-vm.runInNewContext(cut('  const ECHOES = {', '  let radarBatch') + cut('  function radarSignal()', '  const radarScanText') + 'this.ECHOES = ECHOES; this.radarSignal = radarSignal;', box);
+vm.runInNewContext(cut('  const ECHOES = {', '  let radarArt') + cut('  function radarSignal()', '  const radarScanText') + 'this.ECHOES = ECHOES; this.radarSignal = radarSignal;', box);
 const seen = new Map();
 for (const [kind, e] of Object.entries(box.ECHOES)) for (const say of e.says) {
   assert([...say].length <= 12, say + ' is too long for the set');

@@ -2589,11 +2589,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   // ---- Exploring by radar: the wagon drives, no camera (the other way to play the cruise) ----
   // One radar scan is one scan of the cruise: the same batch of rifts (runScan), shown as echoes on a hand-held set. The player
   // picks an echo by its clue, the set is put away, the wagon drives there and enterRiftHole() goes on as ever.
-  // Computers always play this way, on a phone the card before departing asks. Kept on the device, not in the save.
+  // It is the usual way everywhere; on a phone the card before departing can change to the camera. Kept on the device, not in the save.
   const RADAR_STORE = 'rift_radar', RADAR_BONUS = 40;                       // the bonus an ordinary view gives a phone's camera
   const RADAR_DRIVE = 1700, RADAR_AWAY = 260;
   const radarSet = (() => { try { return JSON.parse(localStorage.getItem(RADAR_STORE) || 'null') || {}; } catch { return {}; } })();
-  const radarOn = () => !!window.RIFT_DESKTOP || radarSet.way === 'radar';
+  const radarOn = () => !!window.RIFT_DESKTOP || radarSet.way !== 'ar';
   function keepRadar(change) {
     Object.assign(radarSet, change);
     try { localStorage.setItem(RADAR_STORE, JSON.stringify(radarSet)); } catch {}
@@ -2610,7 +2610,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     chest: { color: '#ffd23f', wave: 'M0 8h14l4-7 4 14 4-7h10', says: [_t('很小，很密实，锁着'), _t('四四方方，闪着金光'), _t('锁扣轻轻响了一下'), _t('木箱里塞得满满的')] },
     fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('委托里的敌人就在这里')] }
   };
-  let radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarLast = {};
+  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
   const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
   const radarKey = id => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want` });
   const echoKind = h => h.quest && QU.stepOf(state, h.quest)?.do === 'fight' ? 'fight' : h.portalType === 'rift' ? h.cat : h.portalType;
@@ -2674,6 +2674,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function stopDrive() { clearTimeout(radarDrive?.timer); radarDrive = null; }
 
+  // The picture of the set is fetched and decoded before the first scan, and the set itself always stands ready below the dash:
+  // otherwise its clues come up first and the picture a beat later.
+  function readyRadar() {
+    if (radarArt || typeof Image === 'undefined') return;
+    const done = () => { if (radarReady) return; radarReady = true; paintRadar(); };
+    radarArt = ['device', 'cockpit', 'scene'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
+    Promise.resolve(radarArt[0].decode?.()).then(done, done);
+    setTimeout(done, 2500);                                                 // a bad connection does not hold the scan for ever
+    $('radarKit').innerHTML = '<div class="radar-hold"><div class="radar-set" id="radarBody"></div></div>';
+  }
+  // An event is over: the next scan starts by itself. Only the first one of a trip waits for the key.
+  const canScanAgain = () => radarOn() && mainMode === 'ar' && !!state.cruiseActive && mode === 'idle' && radarScans > 0 && !state.ambush && !document.hidden
+    && !windowUp() && !activeMerchant && $('cruiseReturnDock').hidden && !document.querySelector('.ask-modal.open,.merchant-modal.open') && !$('accountModal').classList.contains('open');
+  function scanAgain() {
+    if (radarAgain || !canScanAgain()) return;
+    radarAgain = setTimeout(() => { radarAgain = 0; if (canScanAgain()) { runScan(); radarAt = Date.now(); } }, 60);
+  }
+
   // Everything that shows which way is played. Called with every change of the cruise screen (updateLensHud).
   function paintRadar() {
     const view = $('arView'), on = radarOn(), out = on && mainMode === 'ar' && !!state.cruiseActive, echoes = out && mode === 'holes' && riftHoles.length > 0;
@@ -2682,13 +2700,15 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       $('cruiseWay').hidden = !!window.RIFT_DESKTOP;
       $('cruiseText').hidden = $('cruiseCamNote').hidden = on;
       $('cruiseRadarText').hidden = !on;
-      PICK.fill($('cruiseWayKey'), [['ar', _t('实景扫描（用镜头）')], ['radar', _t('雷达探索（开餐车）')]], on ? 'radar' : 'ar', _t('探索方式'));
+      PICK.fill($('cruiseWayKey'), [['radar', _t('雷达探索（开餐车）')], ['ar', _t('实景扫描（用镜头）')]], on ? 'radar' : 'ar', _t('探索方式'));
     }
     $('btnExploreHole').hidden = on && !echoes;
     $('mainScanPad').hidden = echoes && !!radarDrive;
     if (on) { $('btnRetryCam').classList.add('hidden'); $('btnRetryCam').style.display = 'none'; }
     if (!on) return;
-    view.classList.toggle('echoes', echoes && !radarDrive);
+    readyRadar();
+    scanAgain();
+    view.classList.toggle('echoes', echoes && !radarDrive && radarReady);
     view.classList.toggle('driving', echoes && !!radarDrive);
     view.classList.toggle('turned', radarSpot % 2 === 1);
     const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
@@ -2700,9 +2720,14 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const batch = echoes ? riftHoles.map(h => h.id).join() : '';
     if (batch !== radarBatch) {
       radarBatch = batch;
-      if (batch) $('radarKit').innerHTML = `<div class="radar-hold"><div class="radar-set"><div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%"></i>`).join('')}</div>
+      if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%"></i>`).join('')}</div>
         <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
-        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 20) : ''}<span>${h.echo.clue}</span></button>`).join('')}</div></div></div>`;
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 20) : ''}<span>${h.echo.clue}</span></button>`).join('')}</div>`;
+      radarUp = !!batch;
+    }
+    if (radarUp && view.classList.contains('echoes')) {                      // each new batch comes up with the set, as one piece
+      radarUp = false;
+      $('radarBody').animate?.([{ transform: 'translateY(75%)' }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.9,.3,1.05)' });
     }
     $('radarKit').querySelectorAll('[data-echo]').forEach(el => {
       const mine = el.dataset.echo === lockedHoleId;
@@ -2726,6 +2751,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if ($('guideModal')?.classList.contains('open') || $('accountModal').classList.contains('open')) return;
     const other = e.target?.closest?.('button'), ours = !other || other.closest('#radarKit,.ar-action-row') && !other.matches('.drop-key');
     if (!ours && other.matches(':focus-visible') && ['Enter', 'Space'].includes(e.code)) return;   // another key reached with Tab keeps its press
+    if (Date.now() - radarAt < 500 && ['Enter', 'Space'].includes(e.code)) return e.preventDefault();   // the last press of the fight or of its card
     const step = { ArrowDown: 1, ArrowUp: -1 }[e.code];
     if (step && mode === 'holes' && !radarDrive) {
       const at = riftHoles.findIndex(h => h.id === lockedHoleId), n = riftHoles.length;

@@ -23,7 +23,7 @@ const c = vm.createContext({
   window: { addEventListener: listen }, console, performance: { now: () => now },
   navigator: { userAgent: '', mediaDevices: { getUserMedia: async () => { asked++; stalled = false; if (deny) throw Error('denied'); track.readyState = 'live'; return { getVideoTracks: () => [track], getTracks: () => [track] }; } } },
   document: { getElementById: get, createElement: get, querySelectorAll: () => [], addEventListener: listen, activeElement: null },
-  localStorage: { getItem: noop, setItem: noop }, setTimeout: f => timers.push(f), clearTimeout: noop, setInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop
+  localStorage: { getItem: k => k === 'rift_radar' ? '{"way":"ar"}' : undefined, setItem: noop }, setTimeout: f => timers.push(f), clearTimeout: noop, setInterval: noop, requestAnimationFrame: noop, cancelAnimationFrame: noop
 });
 for (const f of ['data', 'items-extra', 'recipes-ur', 'feedback','adventure', 'honors', 'boards', 'fun', 'events', 'duel', 'app']) vm.runInContext(fs.readFileSync(f + '.js', 'utf8').replace(/\}\)\(\);\s*$/, f === 'app' ? 'globalThis.setMode = setMainMode; globalThis.game = { state, D }; })();' : '$&'), c, { filename: f + '.js' });
 require('./saves/older.cjs')(c.game.state, c.game.D);
