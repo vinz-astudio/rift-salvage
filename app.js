@@ -6347,7 +6347,12 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       seq[key]=(i+1)%rows.length;
       return rows[i].replace(/\{(\d+)\}/g,(_,n)=>args[n]??'');
     }
-    function write(from,author,topic,subject,lines,names=[],closing=topic) {
+    // Keep tap dialogue independent. Each story supplies its own context and ending.
+    function storyParts(id,slot,args) {
+      const ending=bank[id+'.'+slot+'End'] ? slot+'End' : slot.replace(/^again_/,'')+'End';
+      return [line(id,slot+'Fact','fact',args),line(id,ending,'letter',args)];
+    }
+    function write(from,author,topic,subject,lines,names=[]) {
       const l=ledger(), day=hour(), key=from+'/'+topic;
       if (away || day!==Math.floor(Date.now()/3600000) || !window.RIFT_SOCIAL?.postLocal) return false;
       l.recent=l.recent.filter(x=>current(x,12));
@@ -6356,13 +6361,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (today.length && !follow) return false;
       if (today.length>=2 ||
           l.recent.some(x=>(x.from===from && x.day===day) || x.key===key || (x.topic===topic && current(x,topic==='smooth'?5:2)))) return false;
-      const count=l.sent[from]||0, intro=signatures[from];
-      const heading=bank[from+'.'+closing] ? line(from,closing) : '';
-      const title=bank['*.'+topic] ? line('*',topic,'subject') : subject;
-      const opening=intro && count%3!==1 && (line(from,'open','intro') || intro[2+count%2]);
+      const count=l.sent[from]||0;
+      const title=bank[from+'.'+topic+'Title'] ? line(from,topic+'Title','subject') : bank['*.'+topic] ? line('*',topic,'subject') : subject;
       const details=typeof lines==='function'?lines():lines;
-      const body=[opening,...details,heading].filter(Boolean).join('\n');
-      if (!window.RIFT_SOCIAL.postLocal(author+' · '+title,body,names)) return false;
+      const body=details.filter(Boolean).join('\n');
+      if (!body || !window.RIFT_SOCIAL.postLocal(author+' · '+title,body,names)) return false;
       l.recent.push({day,from,key,topic}); l.sent[from]=count+1;
       return true;
     }
@@ -6382,19 +6385,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       if (!done || away || !window.RIFT_LIFE_LINES) return;
       const l=ledger(), links=l.links ||= {};
       if (id===2 && !links.sea && done.includes('sea') && hasFood(d,'sea')) {
-        if (write(5,_t('草帽爷爷'),'sea','',[_t`她在纸条上写的是「${d.name}」。`],[d.name])) {
+        if (write(5,_t('草帽爷爷'),'sea','',()=>[line(5,'sea','letter',[d.name]),line(5,'seaThanks','letter')],[d.name])) {
           links.sea=true; thought(5,'word','');
         }
       }
       if (!done.includes('blank') || links.flight || links.lastCheck===day) return;
       links.lastCheck=day;
       if (links.mapDay!=null) {
-        if (day>links.mapDay && write(8,_t('飞行员'),'route','',[])) {
+        if (day>links.mapDay && write(8,_t('飞行员'),'route','',()=>[line(8,'route','letter'),line(8,'routeEnd','letter')])) {
           links.flight=true; thought(8,'word','');
         }
       } else {
         const mentions=people.filter(k=>current(l.guests[k]?.mention,6));
-        if (mentions.length>=2 && write(17,_t('地图机器人'),'route','',()=>[line(17,'routeSource','fact',mentions.slice(0,2).map(k=>signatures[k][0]))])) {
+        if (mentions.length>=2 && write(17,_t('地图机器人'),'route','',()=>[line(17,'route','letter',mentions.slice(0,2).map(k=>signatures[k][0])),line(17,'routeSend','letter')])) {
           links.mapDay=day; thought(17,'word','');
         }
       }
@@ -6432,7 +6435,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         if(day===plan.day || plan.id!==d.id || p.meals[0].slow)return;
         const topic=plan.end, slot=(plan.again?'again_':'')+topic;
         plan.tried=day;
-        if(!write(id,signatures[id][0],topic,'',()=>[line(id,slot+'Fact','fact',[plan.first,name,p.meals[0].price,5*p.meals[0].price])],[plan.first,name],slot))return;
+        if(!write(id,signatures[id][0],topic,'',()=>storyParts(id,slot,[plan.first,name,p.meals[0].price,5*p.meals[0].price]),[plan.first,name]))return;
         delete p.plan;
         thought(id,slot,'');
         if(topic==='oil')visitor(3).finished='draft';
@@ -6464,7 +6467,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         topic='supper';end='portions';
       }else return;
       const again=p.finished===topic, slot=(again?'again_':'')+topic;
-      if(write(id,signatures[id][0],topic,'',()=>[line(id,slot+'Fact','fact',[name,target.name,priceOf(target)])],[name,target.name],slot)){
+      if(write(id,signatures[id][0],topic,'',()=>storyParts(id,slot,[name,target.name,priceOf(target)]),[name,target.name])){
         p.promise={day};p.plan={day,id:target.id,first:name,start:topic,end,again};
         thought(id,slot,'');
       }
@@ -6526,7 +6529,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       p.pulls = Math.max(-2,Math.min(2,(current(p,8)?p.pulls:0)+delta));
       p.day=day;
       const sign=()=>line(id,'receipt','fact',[name,amount]) || _t`今天点了「${name}」，花了 ${amount} 金。`;
-      const report=(topic,extra)=>note(id,topic,'',()=>[extra ? sign() : line(id,'served','fact',[name]),extra?.()],'',[name]);
+      const report=(topic,extra)=>note(id,topic,'',()=>[extra ? sign() : line(id,topic+'Fact','fact',[name]),extra?.(),extra && line(id,topic+'End','letter')],'',[name]);
       if (bad) {
         if (last?.bad && current(last,4)) report('rest');
         else thought(id,'rest',_t('上次那份不太合胃口，今天换一道吧。'));
@@ -6550,8 +6553,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
         const fromRobot = p.tip.by === 3;
         delete p.tip;
         note(id,'tip',_t('有人推荐了这道菜'),()=>[
-          fromRobot ? _t('他把菜名挤在信纸边上，字小得我拿了放大镜。今天我也尝到了。')
-            : _t('她在信末写了个菜名。我照着那行字，来你这里点了一份。'),sign(),
+          line(id,fromRobot?'fromRobot':'fromGranny','letter'),sign(),
           happy && _t('现在轮到我写信夸它了。')],
           _t('原来这就是信里说的那道菜。'),[name]);
         return;
@@ -6573,24 +6575,24 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       else if (prev && prev.price!==amount) {
         report(prev.price>amount?'saving':'rise',()=>line(id,'previous','fact',[prev.price]));
       } else if (old && p.star!==d.id && same.length>=2 && recent.filter(x=>x.id===p.star).length<2) {
-        if(note(id,'switch','',()=>[line(id,'instead','fact',[old,name])],'',[old,name]))p.star=d.id;
+        if(note(id,'switch','',()=>[line(id,'instead','fact',[old,name]),line(id,'switchEnd','letter',[name])],'',[old,name]))p.star=d.id;
       } else if (run>=4 && p.star===d.id) {
-        note(id,'streak','',()=>[line(id,'run','fact',[run,name])],'',[name]);
+        note(id,'streak','',()=>[line(id,'run','fact',[run,name]),line(id,'streakEnd','letter')],'',[name]);
       } else if (variety.length>=3 && !prev && recent.some(x=>x.day<day)) {
         const trio=variety.slice(0,3).map(k=>labels.get(k));
-        note(id,'breadth','',()=>[line(id,'several','fact',trio)],'',trio);
+        note(id,'breadth','',()=>[line(id,'several','fact',trio),line(id,'breadthEnd','letter')],'',trio);
       } else if (same.length>=2 && same.some(x=>x.day!==day)) {
         const other=id===3?14:id===14?3:0;
         const share=other && state.quests?.done?.includes('penman') && !current(visitor(other).tip,6);
         const posted=note(id,'favorite',_t('老样子'),()=>[
           same.length>=4 ? line(id,'usual','fact',[name]) : line(id,'like','fact',[name,same.length+1]),
-          share && (id===3 ? _t('我打算把菜名写在信纸的空白处。字小一点，就能挤下。') : _t('下回写信，我也有道菜可以说给他听了。'))],
+          !share && line(id,'favoriteEnd','letter'),share && line(id,id===3?'shareRobot':'shareGranny','letter')],
           _t('今天还点老样子。'),[name]);
         if(posted) { p.star=d.id; p.mention={day}; }
         if(posted && share) visitor(other).tip={id:d.id,by:id,day};
       } else if (last && last.id!==d.id && current(last,4) && !prev) {
         const prior=state.dishes.find(x=>x.id===last.id);
-        if (prior) note(id,'try','',()=>[line(id,'new','fact',[prior.name]),line(id,'served','fact',[name])],'',[name,prior.name]);
+        if (prior) note(id,'try','',()=>[line(id,'tryFact','letter',[prior.name,name])],'',[name,prior.name]);
       }
     }
     function arrival(original, roll) {
@@ -6702,7 +6704,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       write(merchant.type.id,merchant.type.name,change?'shift':'stock',_t('专门给你留了货'),()=>[
         change && line(merchant.type.id,'restock','fact',[previous,product]),
         line(merchant.type.id,'order','fact',[x.times,x.n,product]) || _t`最近有 ${x.times} 趟，你从我这里买走了 ${x.n} 份${product}。`,
-        !bank[merchant.type.id+'.stock'] && _t('这趟我给它留了个货位，货单第一样就是。')]);
+        !change && line(merchant.type.id,'stockEnd','letter')]);
     }
     return { missed, paid, arrival, wish, preference, word, pack, bought, invoice };
   })();

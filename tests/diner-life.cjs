@@ -283,3 +283,58 @@ for(const [actor,ingredient,quest,steps] of [
     const group=slots();delete life.guests[1].crew;assert(group>slots());
   }
 }
+
+// Read these in isolation, including the first letter in a fresh English save.
+function sampleLetters(lang){
+  const en=lang==='en';
+  const start=()=>boot(null,null,{files:['lang-en','i18n',...files],db:{rift_lang_v1:lang},
+    before:{data:c=>{c.wall=()=>now;c._t=c.window._t;}},
+    expose:'meetAgain, life:dinerLife, '});
+  const results=[];
+  const save=(c,topic)=>{
+    const last=letters(c)[0];
+    assert(last && c.state.streetLife.recent.at(-1).topic===topic,topic);
+    assert(!/undefined|NaN|\{\d+\}/.test(last.text));
+    if(en)assert(!/[\u3400-\u9fff]/.test(last.text+last.title),last.text);
+    results.push({title:last.title,text:last.text});
+  };
+  const dish=(name,key,id=9001)=>({...food,id,name,materials:{[key]:1}});
+  const serve=(c,id,d,price=36)=>{
+    if(!c.state.dishes.includes(d))c.state.dishes.push(d);
+    c.state.menu[d.id]={active:true,price};
+    c.meetAgain({...meal(id,price),dishId:d.id,dishName:d.name},'good',true);
+  };
+  const lobster=dish(en?'Boston Crystal Lobster Stew':'波士顿水晶龙虾炖汤','rad_fish');
+  const coast=start();coast.state.quests.done.push('sea');
+  serve(coast,2,lobster);save(coast,'sea');
+  assert(results[0].text.includes(lobster.name));
+  assert.match(results[0].text,en?/pink-haired girl.*diner.*\n.*Thank you/:/粉发姑娘.*店里.*\n.*谢谢/);
+  assert(!/眼镜|glasses|scale/i.test(results[0].text));
+  const moss=dish(en?'Moss Roll':'苔藓卷','mold_moss');
+  const pen=start();pen.state.quests.done.push('penman');
+  for(const [id,topic] of [[3,'draft'],[3,'ink'],[14,'table'],[3,'oil']]){
+    now+=HOUR;serve(pen,id,moss);save(pen,topic);
+    assert.match(results.at(-1).text,en?/Granny|white robot/:/披肩奶奶|白机器人/);
+  }
+  const family=start();family.state.quests.done.push('penman');
+  const stew=dish(en?'Miners’ Stew':'矿口炖肉','mutant_rat',9002);
+  family.state.dishes.push(stew);family.state.menu[stew.id]={active:true,price:36};
+  now+=HOUR;serve(family,14,lobster,45);save(family,'supper');
+  now+=HOUR;serve(family,14,stew);save(family,'portions');
+  assert(results.at(-1).text.includes('180'));
+  const miner=start();
+  for(let i=0;i<4;i++){
+    now+=HOUR;
+    miner.state.quests.done=['blank'];
+    serve(miner,1,stew);
+  }
+  save(miner,'knocks');now+=HOUR;serve(miner,1,stew);save(miner,'shiftBell');
+  const route=start();route.state.quests.done.push('blank');
+  serve(route,1,moss);serve(route,2,moss);
+  for(const id of [1,2])route.state.streetLife.guests[id].mention={day:Math.floor(now/HOUR)};
+  now+=HOUR;serve(route,3,moss);save(route,'route');
+  now+=HOUR*2;serve(route,14,moss);save(route,'route');
+  return results;
+}
+const samples={en:sampleLetters('en'),zh:sampleLetters('zh')};
+if(process.argv.includes('--samples'))console.log(JSON.stringify(samples));
