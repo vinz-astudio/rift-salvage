@@ -135,11 +135,11 @@ assert.equal(QU.byId.blank.thanks.lines.length, 4); assert.equal(QU.byId.sea.tha
     assert(rec.includes(QU.byId.sea.ask.lines[0][0]) && rec.includes('当前目标') && rec.includes('quest-place-tag') && rec.includes('店内') && rec.includes('回到餐厅店内') && !rec.includes(QU.byId.sea.thanks.lines[0][0]), 'ongoing thanks record shows diner place badge and guide without thanks');
     g.state.quests.on.penman = { step: 1, n: 0, at: 1 };
     const penRec = g.questRecord('penman');
-    assert(penRec.includes('已查到的线索') && penRec.includes('巡航') && penRec.includes('前往巡航扫描裂隙') && penRec.includes(QU.t(QU.byId.penman.steps[0].done)) && penRec.includes(QU.t(QU.byId.penman.steps[1].see)), 'ongoing record shows completed step clue and next clue');
+    assert(penRec.includes('已查到的线索') && penRec.includes('巡航') && penRec.includes('开车去巡航') && penRec.includes(QU.t(QU.byId.penman.steps[0].done)) && penRec.includes(QU.t(QU.byId.penman.steps[1].see)), 'ongoing record shows completed step clue and next clue');
     delete g.state.quests.on.penman;
     g.state.quests.on.blank = { step: 2, n: 0, at: 2 };
     const ruinRec = g.questRecord('blank');
-    assert(ruinRec.includes('巡航 › 遗迹') && ruinRec.includes('遗迹并走完'), 'ruin step shows ruin location badge');
+    assert(ruinRec.includes('巡航 › 遗迹') && ruinRec.includes('走完那处遗迹'), 'ruin step shows ruin location badge');
     assert.equal(g.questGoLabel('blank'), '去巡航');
     assert.equal(g.questGoLabel('sea'), '回店内叫来');
     g.questGo('blank');

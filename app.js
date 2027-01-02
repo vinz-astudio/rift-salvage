@@ -381,7 +381,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     if (!gold) return;
     save.gold = (Number(save.gold) || 0) + gold;
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
-    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'official', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
   // Up to v14.18 the pan of the five bosses could be unlocked and taken apart. Whoever lost it that way gets one back, once, with a letter. It works without an account.
   function returnPan(save) {
@@ -390,9 +390,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     save.panBack = true;
     window.RIFT_ADVENTURE.gainGear(a, id);
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
-    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'game', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'official', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
   }
-  // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
+  // What is new, once, in the official mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
     if (had === '14.17') return;
@@ -405,7 +405,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       ['14.17', _t('🎉 v14.17 更新啦'), _t('📅 每周活动改成每周六中午 12:00（UTC+8）换新，首领、排行和奖励结算一起换。\n⏰ 这一周提早到 1 月 2 日中午结算，已有的成绩和奖励照算。')]
     ].forEach(([v, title, text]) => {
       if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
-      social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
+      social.mail.unshift({ id: 'news-' + v, tab: 'official', kind: 'notice', title, text, at: Date.now(), read: false });
     });
   }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
@@ -438,6 +438,11 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) { d.name = plainName(d.name) || _t('无名料理'); if (!d.isUR) _t.own?.(d.name); }
     // The report on the time away is only a card now. Older saves kept a copy of each one as mail.
     if (Array.isArray(save.social?.mail)) save.social.mail = save.social.mail.filter(m => !(m?.tab === 'game' && String(m.title).startsWith('🌙')));
+    // Up to v14.42 the news of a release lay under 游戏 and the letters of regulars had a tab of their own. News is 官方 now, whatever comes from inside the game is 游戏.
+    for (const m of save.social?.mail || []) {
+      if (m?.tab === 'letters') m.tab = 'game';
+      else if (m?.tab === 'game' && (/^(news-|belt-repaid$|pan-back$)/.test(m.id) || String(m.title).startsWith('🏆'))) m.tab = 'official';
+    }
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);
@@ -2608,9 +2613,19 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     ruin: { color: '#c99bff', wave: 'M0 13h8V3h6v10h8V3h6v10h8', says: [_t('一扇还通着电的旧门'), _t('空荡荡的走廊有回声'), _t('墙后面还有很大空间'), _t('广播还在自己播放')] },
     merchant: { color: '#ff9a5c', wave: 'M0 8h4q3-9 6 0h6q3-9 6 0h6q3-9 6 0h2', says: [_t('有人在哼歌，还有铃铛声'), _t('算盘打得噼啪响'), _t('有人在吆喝：便宜卖'), _t('小推车吱呀吱呀')] },
     chest: { color: '#ffd23f', wave: 'M0 8h14l4-7 4 14 4-7h10', says: [_t('很小，很密实，锁着'), _t('四四方方，闪着金光'), _t('锁扣轻轻响了一下'), _t('木箱里塞得满满的')] },
-    fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('委托里的敌人就在这里')] }
+    fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('要找的敌人在这')] }
   };
-  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
+  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = Math.floor(Math.random() * 8), radarAt = 0, radarLast = {};
+  // The land outside: four pictures, each also mirrored. The next one is fetched while the wagon still stands, so it is there on arrival.
+  const LANDS = ['scene', 'marsh', 'city', 'scrap'], landAt = spot => `./art/radar-${LANDS[spot % LANDS.length]}.webp`;
+  let landShown = -1;
+  function showLand() {
+    if (landShown === radarSpot) return;
+    landShown = radarSpot;
+    const el = $('radarLand');
+    if (el?.style) el.style.backgroundImage = `url("${landAt(radarSpot)}")`;
+    if (typeof Image !== 'undefined') { const img = new Image(); img.onload = () => {}; img.src = landAt(radarSpot + 1); }
+  }
   const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
   const radarWays = () => [['radar', _t('雷达探索（开餐车）')], ['ar', _t('AR 实景（用镜头）')]];
   const radarKey = (id, up) => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want${up ? ' data-drop="up"' : ''}` });
@@ -2697,7 +2712,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function readyRadar() {
     if (radarArt || typeof Image === 'undefined') return;
     const done = () => { if (radarReady) return; radarReady = true; paintRadar(); };
-    radarArt = ['device', 'plate', 'cockpit', 'scene'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
+    radarArt = ['device', 'plate', 'cockpit'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
     Promise.all(radarArt.slice(0, 2).map(img => img.decode?.())).then(done, done);
     setTimeout(done, 2500);                                                 // a bad connection does not hold the scan for ever
     $('radarKit').innerHTML = '<div class="radar-hold"><div class="radar-set" id="radarBody"></div></div>';
@@ -2728,7 +2743,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     scanAgain();
     view.classList.toggle('echoes', echoes && !radarDrive && radarReady);
     view.classList.toggle('driving', echoes && !!radarDrive);
-    view.classList.toggle('turned', radarSpot % 2 === 1);
+    view.classList.toggle('turned', Math.floor(radarSpot / LANDS.length) % 2 === 1);
+    showLand();
     const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
     tune.hidden = !(out && mode === 'idle') || lessonScan();
     const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
@@ -2741,7 +2757,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       radarBatch = batch;
       if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%">${h.quest ? '!' : ''}</i>`).join('')}</div>
         <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
-        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em>${_t('委托')} · ${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em><i>${_t('委托')} · </i>${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
       radarUp = !!batch;
     }
     if (radarUp && view.classList.contains('echoes')) {                      // each new batch comes up with the set, as one piece
@@ -10136,6 +10152,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function questTick() {
     if (!QU || document.hidden || !$('coverScreen').classList.contains('hidden')) return;
     if (QU.check(state, Date.now())) saveState();
+    // Whoever asks for something also writes, so that it is not missed: once for each quest (social.js keeps the ids).
+    for (const id of Object.keys(state.quests.ask)) if (QU.byId[id] && window.RIFT_SOCIAL?.questLetter?.(id, _t`📜 ${questName(questGiver(id))}：${questTitle(id)}`, QU.byId[id].ask.lines.map(QU.t).join('\n') + '\n\n' + _t('在店里答应下来，就能出门去办。'))) saveState();
     paintQuests();
     offerQuest();
   }

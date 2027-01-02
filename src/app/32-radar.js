@@ -21,9 +21,19 @@
     ruin: { color: '#c99bff', wave: 'M0 13h8V3h6v10h8V3h6v10h8', says: [_t('一扇还通着电的旧门'), _t('空荡荡的走廊有回声'), _t('墙后面还有很大空间'), _t('广播还在自己播放')] },
     merchant: { color: '#ff9a5c', wave: 'M0 8h4q3-9 6 0h6q3-9 6 0h6q3-9 6 0h2', says: [_t('有人在哼歌，还有铃铛声'), _t('算盘打得噼啪响'), _t('有人在吆喝：便宜卖'), _t('小推车吱呀吱呀')] },
     chest: { color: '#ffd23f', wave: 'M0 8h14l4-7 4 14 4-7h10', says: [_t('很小，很密实，锁着'), _t('四四方方，闪着金光'), _t('锁扣轻轻响了一下'), _t('木箱里塞得满满的')] },
-    fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('委托里的敌人就在这里')] }
+    fight: { color: '#ff5d5d', wave: 'M0 8l4-7 4 14 4-14 4 14 4-14 4 14 4-14 4 14 4-7', says: [_t('要找的敌人在这')] }
   };
-  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = 0, radarAt = 0, radarLast = {};
+  let radarArt = null, radarReady = false, radarAgain = 0, radarUp = false, radarBatch = '', radarDrive = null, radarScans = 0, radarSpot = Math.floor(Math.random() * 8), radarAt = 0, radarLast = {};
+  // The land outside: four pictures, each also mirrored. The next one is fetched while the wagon still stands, so it is there on arrival.
+  const LANDS = ['scene', 'marsh', 'city', 'scrap'], landAt = spot => `./art/radar-${LANDS[spot % LANDS.length]}.webp`;
+  let landShown = -1;
+  function showLand() {
+    if (landShown === radarSpot) return;
+    landShown = radarSpot;
+    const el = $('radarLand');
+    if (el?.style) el.style.backgroundImage = `url("${landAt(radarSpot)}")`;
+    if (typeof Image !== 'undefined') { const img = new Image(); img.onload = () => {}; img.src = landAt(radarSpot + 1); }
+  }
   const radarKinds = () => [['', _t('不限')], ...FILTER_CATS.slice(1)];
   const radarWays = () => [['radar', _t('雷达探索（开餐车）')], ['ar', _t('AR 实景（用镜头）')]];
   const radarKey = (id, up) => PICK.key({ list: radarKinds(), value: radarSet.want || '', name: _t('想找'), attr: `id="${id}" data-radar-want${up ? ' data-drop="up"' : ''}` });
@@ -110,7 +120,7 @@
   function readyRadar() {
     if (radarArt || typeof Image === 'undefined') return;
     const done = () => { if (radarReady) return; radarReady = true; paintRadar(); };
-    radarArt = ['device', 'plate', 'cockpit', 'scene'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
+    radarArt = ['device', 'plate', 'cockpit'].map(name => { const img = new Image(); img.onload = () => {}; img.src = `./art/radar-${name}.webp`; return img; });
     Promise.all(radarArt.slice(0, 2).map(img => img.decode?.())).then(done, done);
     setTimeout(done, 2500);                                                 // a bad connection does not hold the scan for ever
     $('radarKit').innerHTML = '<div class="radar-hold"><div class="radar-set" id="radarBody"></div></div>';
@@ -141,7 +151,8 @@
     scanAgain();
     view.classList.toggle('echoes', echoes && !radarDrive && radarReady);
     view.classList.toggle('driving', echoes && !!radarDrive);
-    view.classList.toggle('turned', radarSpot % 2 === 1);
+    view.classList.toggle('turned', Math.floor(radarSpot / LANDS.length) % 2 === 1);
+    showLand();
     const tune = $('radarTune'), hot = state.arHotCat || 'meat', full = (state.arResonance || 0) >= 5;
     tune.hidden = !(out && mode === 'idle') || lessonScan();
     const words = full ? _t('⚡ 共鸣已满，这次必出 IV 级以上') : _t`📡 ${FILTER_CATS.find(x => x[0] === hot)[1]}回音最强，共鸣 +2 · 剩 ${state.arHotLeft || 5} 次`;
@@ -154,7 +165,7 @@
       radarBatch = batch;
       if (batch) $('radarBody').innerHTML = `<div class="radar-dial"><i class="radar-sweep"></i>${riftHoles.map(h => `<i class="echo-dot${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color};left:${h.echo.x.toFixed(1)}%;top:${h.echo.y.toFixed(1)}%">${h.quest ? '!' : ''}</i>`).join('')}</div>
         <div class="radar-plate">${lessonScan() ? '' : `<small>${_t('下次想找')}</small>${radarKey('radarPlateWant')}`}</div>
-        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em>${_t('委托')} · ${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
+        <div class="radar-list" role="listbox" aria-label="${_t('回音')}">${riftHoles.map(h => `<button type="button" role="option" class="echo echo-${h.portalType}${h.quest ? ' asked' : ''}" data-echo="${h.id}" style="--ec:${ECHOES[h.echo.kind].color}"><svg viewBox="0 0 36 16" aria-hidden="true"><path d="${ECHOES[h.echo.kind].wave}"/></svg>${h.quest ? questFace(questGiver(h.quest), 30) : ''}<span>${h.quest ? `<em><i>${_t('委托')} · </i>${questTitle(h.quest)}</em>` : ''}${h.echo.clue}</span></button>`).join('')}</div>`;
       radarUp = !!batch;
     }
     if (radarUp && view.classList.contains('echoes')) {                      // each new batch comes up with the set, as one piece

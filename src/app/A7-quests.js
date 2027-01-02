@@ -236,6 +236,8 @@
   function questTick() {
     if (!QU || document.hidden || !$('coverScreen').classList.contains('hidden')) return;
     if (QU.check(state, Date.now())) saveState();
+    // Whoever asks for something also writes, so that it is not missed: once for each quest (social.js keeps the ids).
+    for (const id of Object.keys(state.quests.ask)) if (QU.byId[id] && window.RIFT_SOCIAL?.questLetter?.(id, _t`📜 ${questName(questGiver(id))}：${questTitle(id)}`, QU.byId[id].ask.lines.map(QU.t).join('\n') + '\n\n' + _t('在店里答应下来，就能出门去办。'))) saveState();
     paintQuests();
     offerQuest();
   }

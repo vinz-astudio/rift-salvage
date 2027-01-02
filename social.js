@@ -177,7 +177,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function removeMail(id) {
     const s = S(), m = s.mail.find(x => x.id === id);
     if (!m) return;
-    if (m.tab === 'official') s.gone.push(m.id);          // official notices come back from the server otherwise
+    if (m.tab === 'official' || m.go === 'quest') s.gone.push(m.id);          // official notices come back from the server otherwise, the letter of a waiting quest at once
     s.mail = s.mail.filter(x => x !== m);
   }
   function openAll(tab) { S().mail.forEach(m => { if (m.tab === tab && shown(m)) m.read = true; }); }
@@ -603,7 +603,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function openWindow(name) {
     events.leave(); if (view === 'duel' && name !== 'duel') duel.gone();
     view = name;
-    if (name === 'mail') mailTab = unread('letters') ? 'letters' : 'official';
+    if (name === 'mail') mailTab = ['game', 'official', 'player'].find(tab => unread(tab)) || 'official';
     $('socialTabs').dataset.page = view;
     $('socialModal').classList.add('open');
   }
@@ -863,8 +863,6 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function renderMail() {
     $('socialTitle').textContent = _t('📮 信息');
     const gm = isGM(), tabs = gm ? { ...TABS, feedback: _t('反馈') } : { ...TABS };
-    if (S().mail.some(m => m.tab === 'letters')) tabs.letters = _t('来信');
-    else if (mailTab === 'letters') mailTab = 'official';
     if (mailTab === 'feedback' && !gm) mailTab = 'official';
     G.pageTop($('socialBody'), mailTab);
     const fbMode = mailTab === 'feedback' && gm;
@@ -1112,7 +1110,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
     const h = H.of(G.state);
     if (h.told) return;
     h.told = true;
-    if (!G.state.open?.all) addMail('game', 'notice', _t('🏆 排行和成就开放了'), _t`餐厅扩建到 ${D.featureLevel(G.state, 'rank')} 级了。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。`);
+    if (!G.state.open?.all) addMail('official', 'notice', _t('🏆 排行和成就开放了'), _t`餐厅扩建到 ${D.featureLevel(G.state, 'rank')} 级了。餐厅、探险和图鉴右上角的「排行」可以和好友、全部玩家比成绩；点左上角的头像，可以领取头像框和勋章。`);
     G.save();
   }
 
@@ -1129,7 +1127,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   for (const letter of LETTERS) letter.old = true;      // the next letter is added after this line
   // Only on the old address. The save carries the letter along to the new one, where it has no key.
   if (window.RIFT_NEW_HOME) LETTERS.push({ id: 'new-home', go: 'move', title: _t('🏠 游戏搬到新地址了，请搬过来'), text: _t('新地址：badlands-diner.pages.dev\n\n· 需要在新地址重新安装一次，主屏幕或桌面上的快捷方式也要重新设置。旧的图标不会自动变成新的。\n· 用 Google 登录的：先同步，到新地址登录同一个账户，进度就会回来。\n· 没登录的：可以先登录，或把进度复制过去。\n· 旧地址暂时还能玩。确认新的那边进度都在，再删掉旧图标。\n\n点下面的按钮，一步步带你搬。') });
+  // Official: news of the game and notices from its makers. Game: what comes from inside it, such as letters of regulars and quests, recipes learned, results of events.
   const LEAD = {
+    quest: [_t('去看委托'), () => { closeModal(); window.RIFT_LESSONS?.openHub('', 'quest'); }],
     duel: [_t('去踢馆'), () => openView('duel')],
     stock: [_t('去看库存'), () => { closeModal(); G.openStock(); }],
     build: [_t('去布置'), () => { closeModal(); G.toRest(); $('btnEditLayout').click(); }],
@@ -1186,7 +1186,8 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, get returning() { return !!back; }, leave, dropped, renamed, lostForGood,
-    postLocal: (title, text, names) => addMail('letters', 'diner', title, text, { names }),
+    postLocal: (title, text, names) => addMail('game', 'diner', title, text, { names }),
+    questLetter: (id, title, text) => addMail('game', 'quest', title, text, { id: 'quest-' + id, go: 'quest' }),
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderPass, openPass, passOfShop, passOfFriend, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, renderFeedback, submitFeedback, pollFeedback, isGM, get fbDraft() { return fbDraft; }, set fbImage(v) { fbImage = v; }, set fbSentAt(v) { fbSentAt = v; }, set gmFeedback(v) { gmFeedback = v; }, set mailTab(v) { mailTab = v; }, get visiting() { return visiting; }, get life() { return life; } }
   };

@@ -278,7 +278,7 @@
     if (!gold) return;
     save.gold = (Number(save.gold) || 0) + gold;
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
-    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'game', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'belt-repaid', tab: 'official', kind: 'notice', title: _t('🧰 快捷道具已取消'), text: _t`你持有的快捷道具已按原价换成 ${gold} 金币。`, at: Date.now(), read: false });
   }
   // Up to v14.18 the pan of the five bosses could be unlocked and taken apart. Whoever lost it that way gets one back, once, with a letter. It works without an account.
   function returnPan(save) {
@@ -287,9 +287,9 @@
     save.panBack = true;
     window.RIFT_ADVENTURE.gainGear(a, id);
     const social = save.social = save.social && typeof save.social === 'object' ? save.social : {};
-    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'game', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
+    (social.mail = Array.isArray(social.mail) ? social.mail : []).unshift({ id: 'pan-back', tab: 'official', kind: 'notice', title: _t('🍳 陨铁星空锅回来了'), text: _t('陨铁星空锅是奇珍，不应该能被拆掉。我们补回了一口，放在装备仓库里。它不占格子，以后也拆不掉。'), at: Date.now(), read: false });
   }
-  // What is new, once, in the game mail of a player who was here before. A new game starts with it read.
+  // What is new, once, in the official mail of a player who was here before. A new game starts with it read.
   function tellNews(save) {
     const had = save.news;
     if (had === '14.17') return;
@@ -302,7 +302,7 @@
       ['14.17', _t('🎉 v14.17 更新啦'), _t('📅 每周活动改成每周六中午 12:00（UTC+8）换新，首领、排行和奖励结算一起换。\n⏰ 这一周提早到 1 月 2 日中午结算，已有的成绩和奖励照算。')]
     ].forEach(([v, title, text]) => {
       if ((had && v <= had) || social.mail.some(m => m.id === 'news-' + v) || (social.gone || []).includes('news-' + v)) return;
-      social.mail.unshift({ id: 'news-' + v, tab: 'game', kind: 'notice', title, text, at: Date.now(), read: false });
+      social.mail.unshift({ id: 'news-' + v, tab: 'official', kind: 'notice', title, text, at: Date.now(), read: false });
     });
   }
   // state.story (story.js). Since v14.14 every level has its scene, and the list says v: 2. In a list from before, two scenes stand under the levels they moved to
@@ -335,6 +335,11 @@
     for (const d of Array.isArray(save.dishes) ? save.dishes : []) if (d) { d.name = plainName(d.name) || _t('无名料理'); if (!d.isUR) _t.own?.(d.name); }
     // The report on the time away is only a card now. Older saves kept a copy of each one as mail.
     if (Array.isArray(save.social?.mail)) save.social.mail = save.social.mail.filter(m => !(m?.tab === 'game' && String(m.title).startsWith('🌙')));
+    // Up to v14.42 the news of a release lay under 游戏 and the letters of regulars had a tab of their own. News is 官方 now, whatever comes from inside the game is 游戏.
+    for (const m of save.social?.mail || []) {
+      if (m?.tab === 'letters') m.tab = 'game';
+      else if (m?.tab === 'game' && (/^(news-|belt-repaid$|pan-back$)/.test(m.id) || String(m.title).startsWith('🏆'))) m.tab = 'official';
+    }
     // The seat cap is gone. Levels bought for it become levels of the skill that took its place. Imported files come through here too.
     const { seats: seatLv, ...ups } = save.upgrades || {};
     save.upgrades = Object.assign({ chef: 1, thrift: Math.max(1, Math.min(D.UPGRADES.thrift.max, seatLv || 1)), decor: 0, gatherSpeed: 1, gatherQty: 1 }, ups);

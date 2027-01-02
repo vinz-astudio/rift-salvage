@@ -244,6 +244,7 @@ const flush = () => new Promise(r => setTimeout(r, 0));
   m.T.clearTab('game'); assert.equal(m.T.S().mail.filter(x => x.tab === 'game').length, 0); assert.equal(m.T.S().mail.filter(x => x.tab === 'player').length, 1);
   m.el('btnMail').onclick(); await flush(); await flush();
   same(m.T.S().mail.filter(x => x.tab === 'official').map(x => x.id), ['n_n2'], 'a deleted notice does not come back');
+  m.T.openAll('player');      // the window opens on a tab with something new, else on 官方
   m.T.clearTab('official'); m.el('btnMail').onclick(); await flush(); await flush();
   assert.equal(m.T.S().mail.filter(x => x.tab === 'official').length, 0);
   assert(m.el('socialBody').innerHTML.includes('没有信息'));
