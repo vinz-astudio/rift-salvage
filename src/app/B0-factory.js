@@ -177,7 +177,6 @@
   }
   // The best tier robots look after goes up with the factory level, always one below the best the factory grows.
   const botTier = () => F.helper.upTo[(state.farmLv || 1) - 1];
-  const robotEnough = () => F.helper.enough * D.YIELD[(state.farmLv || 1) - 1];
   const robotGrows = id => D.ITEMS[id].tier <= botTier() && !D.growPlan(id)?.quick;
   // The factory level from which robots grow it, 0 for never.
   function botLevel(id) {
@@ -239,7 +238,10 @@
       const spots = freeSlots(i).slice(0, slots), all = growSlots(id, times, spots.length);
       // The kitchen may have used some of it since the list was drawn: show what is possible now.
       if (all.block) { toast(slotsShort(id, all)); if (all.fits) drawFarm(); return; }
+      const helper = p?.auto;
       for (const j of spots) plantBatch(j, id, times, now);
+      // A helper cannot look after this food, so it leaves the plot: say so.
+      if (helper && !state.farm[i].auto) toast(_t`帮手管不了「${D.ITEMS[id].name}」，已经离开这块地`, true);
       popped.push(...spots.slice(1));
       if (cost) stock.scrap_wire -= cost;
       cue(cost ? 'upgrade' : 'make');
@@ -441,21 +443,22 @@
   // ---- Robots work by the real clock, also while the game is closed (the same hours as the diner, see D.AWAY).
   const autoPlots = () => farmPlots().filter(p => p.auto).length;
   // What a helper plants next, as [food, batches, why]: what the diner's order lacks, then what the player last chose there, with as many
-  // batches (fewer when short of samples or feed), then corn. It rests when the warehouse has enough.
+  // batches (fewer when short of samples or feed). When not even one batch can start, the plot stands empty and says what is missing.
   function robotChoice(p) {
-    const easy = id => D.growPlan(id) && robotGrows(id) && known(id), room = id => (state.vault[id] || 0) + onTheWay(id) < robotEnough();
-    const can = (id, n) => !growNeeds(id, n, true).block;
+    const easy = id => D.growPlan(id) && robotGrows(id) && known(id), can = (id, n) => !growNeeds(id, n, true).block;
     const want = Object.keys(state.farmOrder?.need || {}).filter(id => easy(id) && hourPieces(id) && orderLeft(id) > onTheWay(id)).sort((a, b) => orderLeft(b) - orderLeft(a)).find(id => can(id, 1));
     if (want) return [want, 1, 'order'];
-    if (p.own && room(p.own)) {
-      const times = bulkSizes(p.own).filter(n => n <= (p.ownN || 1)).reverse().find(n => can(p.own, n));
-      if (times) return [p.own, times, times < (p.ownN || 1) ? 'less' : 'own'];
-    }
-    if (room(F.free) && can(F.free, 1)) return [F.free, 1, p.own === F.free ? 'own' : 'corn'];
+    const times = p.own && bulkSizes(p.own).filter(n => n <= (p.ownN || 1)).reverse().find(n => can(p.own, n));
+    if (times) return [p.own, times, times < (p.ownN || 1) ? 'less' : 'own'];
   }
-  // What a plot of a helper says about itself.
+  // What a plot of a helper says about itself. 'corn': a batch from before v14.50, when a helper grew corn instead.
   const BOT_WHY = { order: _t('补订单'), own: _t('照设定'), less: _t('减批'), corn: _t('改种玉米') };
-  const botWhy = p => !p?.auto ? '' : p.end ? BOT_WHY[p.why || 'own'] : (state.vault[p.own] || 0) + onTheWay(p.own) >= robotEnough() ? _t('够了休息') : _t('缺料休息');
+  function idleWhy(id) {
+    if (!D.growPlan(id)) return _t('还没设作物');
+    const { block, lack } = growNeeds(id, 1, true);
+    return !block ? '' : lack === 'level' ? _t('未开放') : lack === 'feed' ? _t('缺养料') : lack === 'parents' ? _t('缺种源') : _t('缺样本');
+  }
+  const botWhy = p => !p?.auto ? '' : p.end ? BOT_WHY[p.why || 'own'] : idleWhy(p.own);
   function stepRobots(at) {
     let worked = false;
     farmPlots().forEach((p, i) => {
@@ -703,7 +706,7 @@
     const have = state.farmHelpers || 0, next = F.helper.hire[have], lv = state.farmLv || 1, locked = lv < F.helper.lv;
     return farmHead(_t`帮手 ${have}/${F.helper.hire.length}`, _t('点一块正在生长的地，交给帮手照看。')) +
       '<div class="bot-steps" role="list" aria-label="' + _t('帮手能种的最高稀有度') + '">' + F.helper.upTo.map((t, i) => i + 1 < F.helper.lv ? '' : `<div role="listitem" class="${i + 1 === lv ? 'now' : i + 1 < lv ? 'past' : ''}"><small>${_t`工厂 Lv.${i + 1}`}</small>${D.rarity(t)}</div>`).join('') + '</div>' +
-      gains([[_t('正在照看'), _t`${autoPlots()}/${have * F.helper.plots} 块地`], [_t('先种什么'), _t('餐厅订单，再种你交代的')], [_t('种几批'), _t('订单 1 批，其余照你上次')], [_t('种到多少'), _t`仓库有 ${robotEnough()} 份就休息`], [_t('种不了时'), _t('减批数，再改种玉米')], [_t('III 级以上'), _t('要留 1 份样本')], [_t('离线时'), _t`再干 ${D.AWAY.maxHours} 小时`]].map(([a, b]) => [D.rarityText(a), b])) +
+      gains([[_t('正在照看'), _t`${autoPlots()}/${have * F.helper.plots} 块地`], [_t('先种什么'), _t('餐厅订单，再种你交代的')], [_t('种几批'), _t('订单 1 批，其余照你上次')], [_t('种不了时'), _t('先减批数，一批也不够就停')], [_t('III 级以上'), _t('要留 1 份样本')], [_t('离线时'), _t`再干 ${D.AWAY.maxHours} 小时`]].map(([a, b]) => [D.rarityText(a), b])) +
       (next ? partChips(next) + goKey('hireHelper', locked ? _t`工厂 Lv.${F.helper.lv} 解锁` : _t('请一位帮手'), !locked && canPay(next)) : '');
   }
   const NEW = ' <i class="new-tag">' + _t('新') + '</i>';
