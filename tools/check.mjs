@@ -39,7 +39,7 @@ function wordsOnly(base) {
 
 const textAt = (rev, f) => { try { return git('show', `${rev}:${f}`).replaceAll('\r', ''); } catch { return ''; } };
 const now = f => fs.existsSync(f) ? fs.readFileSync(f, 'utf8').replaceAll('\r', '') : '';
-const choose = (diff, from) => select(diff, { textOnly: new Set([...DATA, SAVES].filter(f => diff.includes(f) && textAt(from, f) && wordless(textAt(from, f)) === wordless(now(f)))), texts: f => [textAt(from, f), now(f)] });
+const choose = (diff, from) => select(diff, { added: new Set(git('log', '--format=%B', `${from}..HEAD`).match(/^Save-needed:[ \t]*\S/mi) ? [] : diff.filter(f => f.startsWith('tests/saves/') && !textAt(from, f))), textOnly: new Set([...DATA, SAVES].filter(f => diff.includes(f) && textAt(from, f) && wordless(textAt(from, f)) === wordless(now(f)))), texts: f => [textAt(from, f), now(f)] });
 const end = (text, code) => { console.log(text); process.exit(code); };
 
 let from = '', diff = [], chosen = null;
