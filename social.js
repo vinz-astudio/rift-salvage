@@ -603,7 +603,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   function openWindow(name) {
     events.leave(); if (view === 'duel' && name !== 'duel') duel.gone();
     view = name;
-    if (name === 'mail') mailTab = Object.keys(TABS)[0];
+    if (name === 'mail') mailTab = unread('letters') ? 'letters' : 'official';
     $('socialTabs').dataset.page = view;
     $('socialModal').classList.add('open');
   }
@@ -862,7 +862,9 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
   }
   function renderMail() {
     $('socialTitle').textContent = _t('📮 信息');
-    const gm = isGM(), tabs = gm ? { ...TABS, feedback: _t('反馈') } : TABS;
+    const gm = isGM(), tabs = gm ? { ...TABS, feedback: _t('反馈') } : { ...TABS };
+    if (S().mail.some(m => m.tab === 'letters')) tabs.letters = _t('来信');
+    else if (mailTab === 'letters') mailTab = 'official';
     if (mailTab === 'feedback' && !gm) mailTab = 'official';
     G.pageTop($('socialBody'), mailTab);
     const fbMode = mailTab === 'feedback' && gm;
@@ -922,7 +924,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
       </div>`).join('') : `<div class="social-empty">${empty}</div>${mailTab === 'player' && !signedIn() ? `<button class="pill-btn ok" id="mailSign">${_t('使用 Google 登录')}</button>` : ''}`;
     if ($('mailSign')) $('mailSign').onclick = () => connect('mail');
     $('mailOpenAll').onclick = () => { openAll(mailTab); S().mail.forEach(m => { if (m.tab === mailTab) m.open = true; }); G.save(); renderMail(); paintBadges(); };
-    $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${TABS[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
+    $('mailClear').onclick = async () => { if (!list.length || !await window.RIFT_ASK.sure({ icon: '🗑️', title: _t`清空「${tabs[mailTab]}」里的 ${list.length} 条信息？`, yes: _t('清空'), danger: true })) return; clearTab(mailTab); G.save(); renderMail(); paintBadges(); };
     document.querySelectorAll('[data-mopen]').forEach(b => b.onclick = () => {
       const m = S().mail.find(x => x.id === b.dataset.mopen); if (!m) return;
       m.open = !m.open; openMail(m.id); G.save(); renderMail(); paintBadges();
@@ -1184,6 +1186,7 @@ var _t = globalThis._t || (globalThis._t = function (s) { if (typeof s === 'stri
 
   window.RIFT_SOCIAL = {
     card, code: myCode, open: openView, get returning() { return !!back; }, leave, dropped, renamed, lostForGood,
+    postLocal: (title, text, names) => addMail('letters', 'diner', title, text, { names }),
     _test: { S, codeOf, readShop, readRecipe, receive, learnChance, tryLearn, order, addMail, openAll, clearTab, removeMail, unread,
       requestFriend, answer, enter, stroll, openCard, sendLetters, meetFriends, renderMe, renderPass, openPass, passOfShop, passOfFriend, renderMarks, checkGuests, boards, events, duel, openView, sendReview, connect, goBack, renderFeedback, submitFeedback, pollFeedback, isGM, get fbDraft() { return fbDraft; }, set fbImage(v) { fbImage = v; }, set fbSentAt(v) { fbSentAt = v; }, set gmFeedback(v) { gmFeedback = v; }, set mailTab(v) { mailTab = v; }, get visiting() { return visiting; }, get life() { return life; } }
   };
